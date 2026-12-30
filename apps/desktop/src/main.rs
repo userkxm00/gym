@@ -7,6 +7,7 @@
 mod auth;
 mod db;
 mod i18n;
+mod print;
 mod sync;
 
 use db::{Db, MemberView, User};
@@ -1162,6 +1163,114 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     say_raw(&ui, i18n::pick(st.lang, &format!("Sauvegarde créée : {p}"), &format!("Backup created: {p}")), false);
                 }
                 Err(e) => say_raw(&ui, e.to_string(), true),
+            }
+        });
+    }
+
+
+    // -- printing ----------------------------------------------------------------------------------------------------
+    {
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_print_receipt(move |receipt| {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            match st.db.payment_by_receipt(&receipt) {
+                Ok(pay) => {
+                    let s = st.db.get_settings();
+                    let amount = money(&st, pay.amount);
+                    match print::receipt_html(&s.name, &s.primary_color, &pay.receipt_no, &pay.member_name, &amount, &pay.method, &pay.date) {
+                        Ok(path) => say_raw(&ui, i18n::pick(st.lang, &format!("Recu {} pret a imprimer : {}", pay.receipt_no, path.display()), &format!("Receipt {} ready to print: {}", pay.receipt_no, path.display())), false),
+                        Err(e) => say_raw(&ui, e, true),
+                    }
+                }
+                Err(e) => say_raw(&ui, e, true),
+            }
+        });
+    }
+    {
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_print_card(move || {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            if st.selected_member_id.is_empty() {
+                say(&ui, st.lang, "Selectionnez d'abord un membre.", "Select a member first.", true);
+                return;
+            }
+            match st.db.member_view_by_id(&st.selected_member_id) {
+                Ok(m) => {
+                    let s = st.db.get_settings();
+                    let plan = i18n::plan_name(st.lang, &m.plan_fr, &m.plan_en);
+                    match print::member_card_html(&s.name, &s.primary_color, &m.full_name, &m.member_code, &m.phone, &plan, &m.end_date) {
+                        Ok(path) => say_raw(&ui, i18n::pick(st.lang, &format!("Carte membre prete a imprimer : {}", path.display()), &format!("Member card ready to print: {}", path.display())), false),
+                        Err(e) => say_raw(&ui, e, true),
+                    }
+                }
+                Err(e) => say_raw(&ui, e, true),
+            }
+        });
+    }
+
+    // -- demo seed & backup restore -----------------------------------------------------------------------------------
+    {
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_seed_demo(move || {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            match st.db.seed_demo(&actor(&st)) {
+                Ok(_) => {
+                    refresh_all(&ui, &st);
+                    say(&ui, st.lang, "Donnees de demonstration chargees (plans, membres, paiements, presences).", "Demo data loaded (plans, members, payments, check-ins).", false);
+                }
+                Err(e) => {
+                    if e.contains("not empty") {
+                        say(&ui, st.lang, "La base contient deja des donnees : demonstration refusee.", "The database already has data: demo refused.", true);
+                    } else {
+                        say_raw(&ui, e, true);
+                    }
+                }
+            }
+        });
+    }
+    {
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_restore_backup(move |path| {
+            let ui = weak.unwrap();
+            let mut st = stc.borrow_mut();
+            let src = std::path::PathBuf::from(path.trim());
+            if !src.exists() {
+                say(&ui, st.lang, "Fichier introuvable. Verifiez le chemin.", "File not found. Check the path.", true);
+                return;
+            }
+            let old_email = st.user.as_ref().map(|u| u.email.clone());
+            let tmp = match rusqlite::Connection::open_in_memory() {
+                Ok(c) => c,
+                Err(e) => { say_raw(&ui, e.to_string(), true); return; }
+            };
+            st.db = Db { conn: tmp };
+            if let Err(e) = std::fs::copy(&src, db::Db::db_path()) {
+                let _ = Db::open().map(|d| st.db = d);
+                say_raw(&ui, e.to_string(), true);
+                return;
+            }
+            match Db::open() {
+                Ok(d) => st.db = d,
+                Err(e) => { say_raw(&ui, e, true); return; }
+            }
+            st.user = old_email.and_then(|e| st.db.user_by_email(&e));
+            st.selected_member_id.clear();
+            st.cart.clear();
+            if st.user.is_none() {
+                ui.set_logged_in(false);
+                ui.set_setup_needed(!st.db.has_owner());
+                say(&ui, st.lang, "Sauvegarde restauree. Reconnectez-vous.", "Backup restored. Please sign in again.", false);
+            } else {
+                fill_settings(&ui, &st);
+                refresh_all(&ui, &st);
+                say(&ui, st.lang, "Sauvegarde restauree avec succes.", "Backup restored successfully.", false);
             }
         });
     }

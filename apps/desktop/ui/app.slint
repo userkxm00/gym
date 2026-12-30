@@ -223,6 +223,7 @@ export component MainWindow inherits Window {
     in-out property <string> sb-anon: "";
     in-out property <string> sb-status: "";
     in-out property <string> backup-path: "";
+    in-out property <string> bk-path: "";
 
     animate glow { duration: 2800ms; iteration-count: -1; }
 
@@ -260,6 +261,10 @@ export component MainWindow inherits Window {
     callback set-open-bool(bool);
     callback export-backup();
     callback add-staff(string, string);
+    callback print-receipt(string);
+    callback print-card();
+    callback seed-demo();
+    callback restore-backup(string);
 
     // ---- background --------------------------------------------------------
     Rectangle {
@@ -652,6 +657,11 @@ export component MainWindow inherits Window {
                                 text: root.lang == 0 ? "Supprimer le membre" : "Delete member";
                                 clicked => { root.delete-member(); }
                             }
+                            Button {
+                                height: 38px; primary: true;
+                                text: root.lang == 0 ? "Imprimer la carte membre" : "Print member card";
+                                clicked => { root.print-card(); }
+                            }
                         }
                     }
                 }
@@ -763,6 +773,7 @@ export component MainWindow inherits Window {
                                         Text { text: p.receipt; color: #94a3b8; font-size: 12px; vertical-alignment: center; }
                                         Text { text: p.method; color: #bae6fd; font-size: 12px; vertical-alignment: center; width: 70px; }
                                         Text { text: p.amount; color: #4ade80; font-size: 15px; font-weight: 700; vertical-alignment: center; }
+                                        Button { width: 86px; height: 34px; text: root.lang == 0 ? "Imprimer" : "Print"; clicked => { root.print-receipt(p.receipt); } }
                                     }
                                 }
                             }
@@ -1232,6 +1243,18 @@ export component MainWindow inherits Window {
                                     clicked => { root.export-backup(); }
                                 }
                                 Text { text: root.backup-path; color: #86efac; font-size: 12px; }
+                                Rectangle { height: 1px; background: #ffffff30; }
+                                Field { label: root.lang == 0 ? "Restaurer depuis un fichier (.db)" : "Restore from a (.db) file"; placeholder: "C:\\Users\\...\\gymflow-backup-....db"; value <=> root.bk-path; }
+                                Button {
+                                    height: 42px;
+                                    text: root.lang == 0 ? "Restaurer cette sauvegarde" : "Restore this backup";
+                                    clicked => { root.restore-backup(root.bk-path); }
+                                }
+                                Button {
+                                    height: 42px;
+                                    text: root.lang == 0 ? "Charger les donnees de demonstration" : "Load demo data";
+                                    clicked => { root.seed-demo(); }
+                                }
                             }
                         }
                     }

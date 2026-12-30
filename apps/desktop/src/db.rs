@@ -1379,6 +1379,61 @@ impl Db {
         ids.iter().filter_map(|id| self.member_view_by_id(id).ok()).collect()
     }
 
+    pub fn payment_by_receipt(&self, receipt_no: &str) -> Res<PaymentView> {
+        self.conn
+            .query_row(
+                "SELECT p.id,p.paid_at,COALESCE(m.full_name,''),p.amount,p.method,COALESCE(p.receipt_no,'')
+                 FROM payments p LEFT JOIN members m ON m.id=p.member_id
+                 WHERE p.receipt_no=?1 AND p.deleted_at IS NULL",
+                params![receipt_no],
+                |r| {
+                    let paid_at: String = r.get(1)?;
+                    Ok(PaymentView {
+                        id: r.get(0)?,
+                        date: paid_at.get(..10).unwrap_or("").to_string(),
+                        member_name: r.get(2)?,
+                        amount: r.get(3)?,
+                        method: r.get(4)?,
+                        receipt_no: r.get(5)?,
+                    })
+                },
+            )
+            .optional()
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "receipt not found".to_string())
+    }
+
+    /// Load a small demo dataset (plans, members, subscriptions, payments,
+    /// check-ins, a coach, a class, products and one expense). Only runs on
+    /// an empty database so real data can never be polluted accidentally.
+    pub fn seed_demo(&self, actor: &str) -> Res<String> {
+        if !self.list_plans().is_empty() || !self.list_members("").is_empty() {
+            return Err("database not empty".into());
+        }
+        let p1 = self.add_plan("Mensuel", "Monthly", 3000.0, 30, actor)?;
+        let p2 = self.add_plan("Trimestriel", "Quarterly", 7500.0, 90, actor)?;
+        let _p3 = self.add_plan("Annuel", "Yearly", 24000.0, 365, actor)?;
+
+        let m1 = self.add_member("Karim Benali", "0550000000", "karim@mail.com", actor)?;
+        let m2 = self.add_member("Sara Mansouri", "0661000000", "sara@mail.com", actor)?;
+        let _m3 = self.add_member("Yacine Cherif", "0772000000", "yacine@mail.com", actor)?;
+
+        self.create_subscription(&m1.id, &p2, actor)?;
+        self.record_payment(&m1.id, 7500.0, "cash", actor)?;
+        self.create_subscription(&m2.id, &p1, actor)?;
+        self.record_payment(&m2.id, 3000.0, "cash", actor)?;
+
+        self.checkin(&m1.member_code, actor)?;
+        self.checkin(&m2.phone, actor)?;
+
+        let t1 = self.add_trainer("Sara Mansouri", "Musculation, perte de poids", "Strength, weight loss", actor)?;
+        let _ = self.add_class("Cardio du matin", "Morning cardio", &t1, 0, "07:00", "08:00", actor);
+        let _ = self.add_product("Proteine whey 1kg", 4500.0, 24, actor);
+        let _ = self.add_product("Eau minerale 1L", 100.0, 120, actor);
+        let _ = self.add_expense("Electricite", "utilities", 8500.0, actor);
+
+        Ok("seeded".to_string())
+    }
 }
 
 fn null_if_empty(s: &str) -> Option<String> {
