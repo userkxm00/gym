@@ -30,7 +30,7 @@ SetCompressor /SOLID lzma
 Section "GymFlow" SecMain
   SetOutPath "$INSTDIR"
   ; Built by: cargo build --release  (apps\desktop\target\release\gymflow-desktop.exe)
-  File "..\apps\desktop\target\release\gymflow-desktop.exe"
+  File "${__FILEDIR__}\..\apps\desktop\target\release\gymflow-desktop.exe"
 
   ; Shortcuts
   CreateDirectory "$SMPROGRAMS\GymFlow"
@@ -41,7 +41,7 @@ Section "GymFlow" SecMain
   WriteRegStr HKLM "Software\GymFlow" "InstallDir" "$INSTDIR"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\GymFlow" "DisplayName" "GymFlow"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\GymFlow" "UninstallString" '"$INSTDIR\Uninstall.exe"'
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\GymFlow" "DisplayVersion" "1.0.0"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\GymFlow" "DisplayVersion" "1.1.0"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 SectionEnd
 
