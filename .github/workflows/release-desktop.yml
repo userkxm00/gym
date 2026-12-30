@@ -37,6 +37,8 @@ jobs:
 
       - name: Build release executable
         shell: pwsh
+        env:
+          SLINT_STYLE: fluent
         run: |
           cargo build --release 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\build.log"
           $code = $LASTEXITCODE
