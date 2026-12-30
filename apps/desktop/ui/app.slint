@@ -35,7 +35,7 @@ component Field inherits Rectangle {
         LineEdit {
             height: 42px;
             placeholder-text: root.placeholder;
-            input-type: root.password ? password : text;
+            input-type: root.password ? InputType.password : InputType.text;
             text <=> root.value;
         }
     }
