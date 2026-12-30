@@ -41,7 +41,7 @@ export default function ScheduleClient({ classes }: { classes: GymClass[] }) {
           byDay.map(([day, dayClasses]) => (
             <div className={day === todayIdx ? 'schedule-day today' : 'schedule-day'} key={day}>
               <h3>
-                <span className="card-icon" style={{ width: 36, height: 36, borderRadius: 11, display: 'grid', placeItems: 'center', background: 'linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 55%, #22d3ee))' }}>
+                <span className="card-icon" style={{ width: 36, height: 36, borderRadius: 11 }}>
                   <CalendarIcon size={18} />
                 </span>
                 {weekdayName(day, lang)}{day === todayIdx && (<span className="chip today-badge" style={{ marginInlineStart: 4 }}>{lang === 'fr' ? "Aujourd'hui" : 'Today'}</span>)}
@@ -51,6 +51,7 @@ export default function ScheduleClient({ classes }: { classes: GymClass[] }) {
                   <span className="time">
                     <ClockIcon size={16} /> {fmtTime(c.startTime)}–{fmtTime(c.endTime)}
                   </span>
+                  <span className="leader" aria-hidden="true" />
                   <span className="title">{localize(c.titleEn, c.titleFr, lang)}</span>
                   {c.trainerName && (
                     <span className="meta">

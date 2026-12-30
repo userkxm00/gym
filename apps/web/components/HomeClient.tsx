@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useLang } from './LanguageProvider';
 import StatusBadge from './StatusBadge';
-import CountUp from './CountUp';
 import {
   fmtMoney,
   fmtTime,
@@ -24,7 +23,6 @@ import {
   MessageIcon,
   PhoneIcon,
   SearchIcon,
-  ShieldIcon,
   SparkleIcon,
   UsersIcon,
 } from './icons';
@@ -44,15 +42,6 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
   const { lang, t } = useLang();
   const tagline = localize(settings.taglineEn, settings.taglineFr, lang);
   const wa = whatsappLink(settings);
-
-  const marqueeItems = [
-    settings.name,
-    `${fmtTime(settings.opensAt)} — ${fmtTime(settings.closesAt)}`,
-    initialOpen ? t.open : t.closed,
-    lang === 'fr' ? 'Coachs certifiés' : 'Certified coaches',
-    lang === 'fr' ? 'Vérification en ligne' : 'Online check',
-    lang === 'fr' ? 'Formules pour tous' : 'Plans for everyone',
-  ];
 
   const stats = [
     { value: plans.length, label: t.statPlans },
@@ -79,9 +68,6 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
         <div className="hero-ring r1" aria-hidden="true" />
         <div className="hero-ring r2" aria-hidden="true" />
         <div className="container">
-          <span className="hero-badge hero-anim">
-            <SparkleIcon size={15} /> {t.heroBadge}
-          </span>
           <h1 className="hero-anim-d1"><span className="accent">{settings.name}</span></h1>
           {tagline && <p className="lead hero-anim-d2">{tagline}</p>}
           <div className="hero-actions hero-anim-d3">
@@ -92,30 +78,16 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
               <CalendarIcon size={19} /> {t.ctaPlans}
             </Link>
           </div>
-          <div className="feature-chips hero-anim-d3">
-            <span className="fchip"><ClockIcon size={15} /> {fmtTime(settings.opensAt)} — {fmtTime(settings.closesAt)}</span>
-            <span className="fchip"><ShieldIcon size={15} /> {lang === 'fr' ? 'Vérification privée par téléphone' : 'Private phone check'}</span>
-            <span className="fchip"><SparkleIcon size={15} /> {lang === 'fr' ? 'Coachs, cours et offres en un lieu' : 'Coaches, classes and offers in one place'}</span>
-          </div>
+          <p className="hero-line hero-anim-d3">
+            {fmtTime(settings.opensAt)} — {fmtTime(settings.closesAt)} ·{' '}
+            {lang === 'fr' ? 'Paiement sur place, sans engagement' : 'Pay at the desk, no commitment'} ·{' '}
+            {lang === 'fr' ? 'Premier essai bienvenu' : 'First visit welcome'}
+          </p>
           <div className="hero-status hero-anim-d3">
             <StatusBadge settings={settings} initialOpen={initialOpen} />
           </div>
         </div>
       </section>
-
-      <div className="marquee" aria-hidden="true">
-        <div className="marquee-track">
-          {[0, 1].map((copy) => (
-            <div className="marquee-group" key={copy}>
-              {marqueeItems.map((item, i) => (
-                <span className="marquee-item" key={i}>
-                  {item} <SparkleIcon size={13} />
-                </span>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
 
       <section className="section">
         <div className="container grid-3 reveal">
@@ -169,16 +141,14 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
       {stats.length > 0 && (
         <section className="section" style={{ paddingTop: 0 }}>
           <div className="container">
-            <div className={`stats-strip cols-${stats.length} reveal`}>
-              {stats.map((s) => (
-                <div className="stat-item" key={s.label}>
-                  <div className="stat-num">
-                    <CountUp value={s.value} />
-                  </div>
-                  <div className="stat-label">{s.label}</div>
-                </div>
+            <p className="stats-line">
+              {stats.map((s, i) => (
+                <span key={s.label}>
+                  {i > 0 && ' · '}
+                  <b>{s.value}</b> {s.label}
+                </span>
               ))}
-            </div>
+            </p>
           </div>
         </section>
       )}
@@ -201,6 +171,7 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
                   <span className="time">
                     <ClockIcon size={16} /> {fmtTime(c.startTime)}–{fmtTime(c.endTime)}
                   </span>
+                  <span className="leader" aria-hidden="true" />
                   <span className="title">{localize(c.titleEn, c.titleFr, lang)}</span>
                   {c.trainerName && (
                     <span className="meta">
@@ -218,7 +189,7 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
         <section className="section" style={{ paddingTop: 0 }}>
           <div className="container">
             <div className="card" style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
-              <span className="card-icon" style={{ width: 46, height: 46, borderRadius: 14, display: 'grid', placeItems: 'center', background: 'linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 55%, #22d3ee))', flex: 'none' }}>
+              <span className="card-icon" style={{ width: 46, height: 46, borderRadius: 14, display: 'grid', placeItems: 'center', flex: 'none' }}>
                 <MegaphoneIcon size={22} />
               </span>
               <div>
@@ -247,7 +218,7 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
               <div className={i === 1 ? 'card plan-card featured' : 'card plan-card'} key={p.id}>
                 {i === 1 && (
                   <span className="plan-ribbon">
-                    <SparkleIcon size={13} /> {t.mostPopular}
+                    {t.mostPopular}
                   </span>
                 )}
                 <h3 style={{ marginTop: 6 }}>{localize(p.nameEn, p.nameFr, lang)}</h3>

@@ -30,7 +30,7 @@ export default function PlansClient({ plans, currency }: { plans: Plan[]; curren
               <div className={p.id === featuredId ? 'card plan-card featured' : 'card plan-card'} key={p.id}>
                 {p.id === featuredId && (
                   <span className="plan-ribbon">
-                    <SparkleIcon size={13} /> {t.mostPopular}
+                    {t.mostPopular}
                   </span>
                 )}
                 <h3 style={{ marginTop: 6, fontSize: 21 }}>{localize(p.nameEn, p.nameFr, lang)}</h3>

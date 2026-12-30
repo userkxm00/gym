@@ -72,8 +72,8 @@ export interface Announcement {
 // ---------------------------------------------------------------------------
 export const DEMO_SETTINGS: GymSettings = {
   name: 'Atlas Fitness Club',
-  taglineFr: 'Votre place pour devenir plus fort, chaque jour.',
-  taglineEn: 'Your place to become stronger, every day.',
+  taglineFr: 'Ici, on vous connaît par votre prénom. Matériel simple, coachs présents — pas de chichi.',
+  taglineEn: 'Here, you’re known by your first name. Simple equipment, coaches around — no fuss.',
   logoUrl: '',
   heroImageUrl: '',
   primaryColor: '#06b6d4',
@@ -92,16 +92,16 @@ export const DEMO_SETTINGS: GymSettings = {
 };
 
 export const DEMO_PLANS: Plan[] = [
-  { id: 'demo-1', nameFr: 'Mensuel', nameEn: 'Monthly', descriptionFr: 'Parfait pour commencer.', descriptionEn: 'Perfect to get started.', price: 3000, durationDays: 30, sessionsCount: null },
-  { id: 'demo-2', nameFr: 'Trimestriel', nameEn: 'Quarterly', descriptionFr: 'Le meilleur rapport qualité-prix.', descriptionEn: 'Best value for money.', price: 7500, durationDays: 90, sessionsCount: null },
-  { id: 'demo-3', nameFr: 'Annuel', nameEn: 'Yearly', descriptionFr: 'Un an complet au meilleur prix.', descriptionEn: 'A full year at the best price.', price: 24000, durationDays: 365, sessionsCount: null },
-  { id: 'demo-4', nameFr: '10 séances', nameEn: '10 sessions', descriptionFr: 'Idéal pour les emplois du temps chargés.', descriptionEn: 'Ideal for busy schedules.', price: 2500, durationDays: 90, sessionsCount: 10 },
+  { id: 'demo-1', nameFr: 'Mensuel', nameEn: 'Monthly', descriptionFr: 'Un mois pour essayer, sans engagement.', descriptionEn: 'One month to try it out, no commitment.', price: 3000, durationDays: 30, sessionsCount: null },
+  { id: 'demo-2', nameFr: 'Trimestriel', nameEn: 'Quarterly', descriptionFr: 'Trois mois, le temps de voir de vrais progrès.', descriptionEn: 'Three months — time to see real progress.', price: 7500, durationDays: 90, sessionsCount: null },
+  { id: 'demo-3', nameFr: 'Annuel', nameEn: 'Yearly', descriptionFr: 'L’année entière, et on n’en parle plus.', descriptionEn: 'A full year, and you’re done thinking about it.', price: 24000, durationDays: 365, sessionsCount: null },
+  { id: 'demo-4', nameFr: '10 séances', nameEn: '10 sessions', descriptionFr: 'Pour ceux qui viennent quand ils peuvent.', descriptionEn: 'For people who come when they can.', price: 2500, durationDays: 90, sessionsCount: 10 },
 ];
 
 export const DEMO_TRAINERS: Trainer[] = [
-  { id: 'demo-t1', fullName: 'Sara Mansouri', photoUrl: '', specialtiesFr: 'Musculation, perte de poids', specialtiesEn: 'Strength, weight loss', bioFr: 'Coach certifiée, 8 ans d\'expérience.', bioEn: 'Certified coach, 8 years of experience.' },
-  { id: 'demo-t2', fullName: 'Yacine Cherif', photoUrl: '', specialtiesFr: 'Cross training, cardio', specialtiesEn: 'Cross training, cardio', bioFr: 'Ancien athlète, spécialiste HIIT.', bioEn: 'Former athlete, HIIT specialist.' },
-  { id: 'demo-t3', fullName: 'Lina Haddad', photoUrl: '', specialtiesFr: 'Yoga, mobilité', specialtiesEn: 'Yoga, mobility', bioFr: 'Professeure de yoga et stretching.', bioEn: 'Yoga and stretching instructor.' },
+  { id: 'demo-t1', fullName: 'Sara Mansouri', photoUrl: '', specialtiesFr: 'Musculation, perte de poids', specialtiesEn: 'Strength, weight loss', bioFr: 'Coach depuis 2016. Elle corrige vos squats jusqu’à ce qu’ils soient propres.', bioEn: 'Coaching since 2016. She’ll fix your squat until it’s clean.' },
+  { id: 'demo-t2', fullName: 'Yacine Cherif', photoUrl: '', specialtiesFr: 'Cross training, cardio', specialtiesEn: 'Cross training, cardio', bioFr: 'Ancien crossfitter. Il vous fera transpirer sans crier.', bioEn: 'Former CrossFitter. He’ll make you sweat without shouting.' },
+  { id: 'demo-t3', fullName: 'Lina Haddad', photoUrl: '', specialtiesFr: 'Yoga, mobilité', specialtiesEn: 'Yoga, mobility', bioFr: 'Yoga le matin, mobilité le soir. Elle adapte chaque séance au groupe présent.', bioEn: 'Yoga in the morning, mobility at night. She adapts each session to whoever shows up.' },
 ];
 
 export const DEMO_CLASSES: GymClass[] = [
