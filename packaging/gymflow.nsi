@@ -1,4 +1,4 @@
-; GymFlow Windows installer (NSIS / MUI2)
+﻿; GymFlow Windows installer (NSIS / MUI2)
 ; Build on Windows after:  cargo build --release   (in apps\desktop)
 ; Then:  makensis packaging\gymflow.nsi
 ; Output: packaging\GymFlow-Setup.exe
@@ -14,9 +14,26 @@ InstallDir "$PROGRAMFILES64\GymFlow"
 InstallDirRegKey HKLM "Software\GymFlow" "InstallDir"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
+VIProductVersion "1.3.0.0"
+VIAddVersionKey "ProductName" "GymFlow"
+VIAddVersionKey "FileDescription" "GymFlow - Gestion de salle de sport"
+VIAddVersionKey "CompanyName" "GymFlow"
+VIAddVersionKey "FileVersion" "1.3.0.0"
+VIAddVersionKey "LegalCopyright" "GymFlow"
 
 ; --- Interface pages (FR/EN via MUI language strings would need MUI_LANGUAGE;
 ;     keep the wizard in English labels + French welcome text for DZ users) ---
+!define MUI_ICON "${__FILEDIR__}\app.ico"
+!define MUI_UNICON "${__FILEDIR__}\app.ico"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${__FILEDIR__}\wizard.bmp"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_BITMAP "${__FILEDIR__}\header.bmp"
+!define MUI_WELCOMEPAGE_TITLE "Bienvenue dans l'installation de GymFlow"
+!define MUI_WELCOMEPAGE_TEXT "GymFlow va s'installer sur cet ordinateur.$\r$\n$\r$\nFermez toutes les autres applications avant de continuer.$\r$\n$\r$\nCliquez sur Suivant pour continuer."
+!define MUI_FINISHPAGE_TITLE "Installation terminée"
+!define MUI_FINISHPAGE_TEXT "GymFlow a été installé sur cet ordinateur.$\r$\n$\r$\nVos données locales ne sont jamais supprimées par le désinstallateur."
+!define MUI_FINISHPAGE_RUN "$INSTDIR\gymflow-desktop.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "Lancer GymFlow"
 !define MUI_ABORTWARNING
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
@@ -34,14 +51,14 @@ Section "GymFlow" SecMain
 
   ; Shortcuts
   CreateDirectory "$SMPROGRAMS\GymFlow"
-  CreateShortcut "$SMPROGRAMS\GymFlow\GymFlow.lnk" "$INSTDIR\gymflow-desktop.exe"
-  CreateShortcut "$DESKTOP\GymFlow.lnk" "$INSTDIR\gymflow-desktop.exe"
+  CreateShortcut "$SMPROGRAMS\GymFlow\GymFlow.lnk" "$INSTDIR\gymflow-desktop.exe" "" "$INSTDIR\gymflow-desktop.exe" 0
+  CreateShortcut "$DESKTOP\GymFlow.lnk" "$INSTDIR\gymflow-desktop.exe" "" "$INSTDIR\gymflow-desktop.exe" 0
 
   ; Registry (Add/Remove Programs)
   WriteRegStr HKLM "Software\GymFlow" "InstallDir" "$INSTDIR"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\GymFlow" "DisplayName" "GymFlow"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\GymFlow" "UninstallString" '"$INSTDIR\Uninstall.exe"'
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\GymFlow" "DisplayVersion" "1.1.0"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\GymFlow" "DisplayVersion" "1.3.0"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 SectionEnd
 

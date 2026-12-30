@@ -386,6 +386,23 @@ impl Db {
         n > 0
     }
 
+    /// Erase EVERYTHING (forgotten-password escape hatch): drop all tables
+    /// and recreate the schema. The app returns to first-run setup.
+    pub fn wipe_all(&self) -> Res<()> {
+        const TABLES: &[&str] = &[
+            "sale_items", "sales", "attendance", "payments", "subscriptions",
+            "classes", "trainers", "members", "expenses", "announcements",
+            "audit_log", "sync_outbox", "plans", "app_users", "gym_settings", "meta",
+        ];
+        let mut sql = String::new();
+        for tbl in TABLES {
+            sql.push_str(&format!("DROP TABLE IF EXISTS {tbl};"));
+        }
+        self.conn.execute_batch(&sql).map_err(|e| e.to_string())?;
+        self.conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
     pub fn create_user(&self, name: &str, email: &str, password_hash: &str, role: &str, pin_hash: &str) -> Res<String> {
         let id = uid();
         self.conn

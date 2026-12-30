@@ -463,6 +463,13 @@ fn after_login(ui: &MainWindow, st: &AppState) {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Single-instance guard: hold a loopback port for the process lifetime.
+    // A second launch finds the port taken and exits immediately instead of
+    // opening a duplicate (often black/unpainted) window.
+    let _instance_guard = match std::net::TcpListener::bind("127.0.0.1:47821") {
+        Ok(l) => l,
+        Err(_) => return Ok(()),
+    };
     let db = Db::open()?;
     let setup_needed = !db.has_owner();
     let settings = db.get_settings();
@@ -485,6 +492,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let st = state.borrow();
         refresh_all(&ui, &st);
+    }
+
+    // -- reset app (forgotten owner password escape hatch) ----------------------
+    {
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_reset_app(move || {
+            let ui = weak.unwrap();
+            let mut st = stc.borrow_mut();
+            match st.db.wipe_all() {
+                Ok(()) => {
+                    st.user = None;
+                    st.search.clear();
+                    st.selected_member_id.clear();
+                    st.cart.clear();
+                    drop(st);
+                    ui.set_logged_in(false);
+                    ui.set_setup_needed(true);
+                    ui.set_recovery_mode(false);
+                    ui.set_reset_confirm(false);
+                    ui.set_gym_name("GymFlow".into());
+                    ui.set_user_name("".into());
+                    ui.set_user_role("".into());
+                    ui.set_user_role_code("".into());
+                    ui.set_li_email("".into());
+                    ui.set_li_pass("".into());
+                    ui.set_li_pin("".into());
+                    ui.set_status_msg("".into());
+                    refresh_all(&ui, &stc.borrow());
+                    say_raw(&ui, "Application réinitialisée. Créez un nouveau compte propriétaire.".to_string(), false);
+                }
+                Err(e) => say_raw(&ui, e, true),
+            }
+        });
     }
 
     // -- setup (first run only) -------------------------------------------------
