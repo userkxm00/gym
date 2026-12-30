@@ -37,7 +37,7 @@ struct AppState {
 
 type Shared = Rc<RefCell<AppState>>;
 
-fn models<T: 'static>(v: Vec<T>) -> ModelRc<T> {
+fn models<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
 }
 
@@ -387,20 +387,20 @@ fn parse_hex(hex: &str) -> Option<(u8, u8, u8)> {
 fn apply_theme(ui: &MainWindow, hex: &str) {
     let (r, g, b) = parse_hex(hex).unwrap_or((14, 165, 233));
     let shade = |f: f64| {
-        slint::Color::from_rgb8(
+        slint::Color::from_rgb_u8(
             (r as f64 * f) as u8,
             (g as f64 * f) as u8,
             (b as f64 * f) as u8,
         )
     };
     let tint = |f: f64| {
-        slint::Color::from_rgb8(
+        slint::Color::from_rgb_u8(
             r + ((255 - r) as f64 * f) as u8,
             g + ((255 - g) as f64 * f) as u8,
             b + ((255 - b) as f64 * f) as u8,
         )
     };
-    ui.set_accent(slint::Color::from_rgb8(r, g, b));
+    ui.set_accent(slint::Color::from_rgb_u8(r, g, b));
     ui.set_accent_deep(shade(0.52));
     ui.set_accent_light(tint(0.45));
 }
@@ -514,7 +514,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             s.language = if st.lang == 1 { "en".into() } else { "fr".into() };
             let _ = st.db.save_settings(&s);
-            st.user = st.db.user_by_email(email);
+            st.user = st.db.user_by_email(email.trim());
             drop(st);
             after_login(&ui, &stc.borrow());
             let st = stc.borrow();

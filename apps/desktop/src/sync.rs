@@ -81,9 +81,10 @@ pub fn sign_in(cfg: &SupabaseCfg, email: &str, password: &str) -> Result<String,
         .json(&json!({"email": email, "password": password}))
         .send()
         .map_err(|e| format!("network: {e}"))?;
-    if !resp.status().is_success() {
+    let status = resp.status();
+    if !status.is_success() {
         let body = resp.text().unwrap_or_default();
-        return Err(format!("HTTP {}: {}", resp.status(), truncate(&body, 220)));
+        return Err(format!("HTTP {}: {}", status, truncate(&body, 220)));
     }
     let v: Value = resp.json().map_err(|e| e.to_string())?;
     v.get("access_token")
