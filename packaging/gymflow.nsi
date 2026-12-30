@@ -6,7 +6,7 @@
 ; by the uninstaller.
 
 Unicode True
-Include "MUI2.nsh"
+!include "MUI2.nsh"
 
 Name "GymFlow"
 OutFile "GymFlow-Setup.exe"
