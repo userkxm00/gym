@@ -1,7 +1,7 @@
 // GymFlow desktop — full Slint UI (pure Rust).
 // Apple Liquid Glass design, SVG icons, FR (lang=0) / EN (lang=1) everywhere.
 
-import { Button, LineEdit, ComboBox, CheckBox, ScrollView } from "std-widgets.slint";
+import { ComboBox, CheckBox, ScrollView } from "std-widgets.slint";
 
 // ---------------------------------------------------------------------------
 // Row models (filled from Rust)
@@ -27,17 +27,120 @@ component Field inherits Rectangle {
     in property <string> label;
     in property <string> placeholder;
     in property <bool> password: false;
+    in property <color> accent: #0ea5e9;
+    in property <color> accent-deep: #075985;
+    in property <color> accent-light: #38bdf8;
     height: 64px;
     background: #00000000;
     VerticalLayout {
         spacing: 4px;
-        Text { text: root.label; color: #e0f2fe; font-size: 12px; font-weight: 600; }
-        LineEdit {
+        Text { text: root.label; color: #e0f2fe; font-size: 12px; font-weight: 600; overflow: elide; }
+        GTextField {
+            accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
             height: 42px;
             placeholder-text: root.placeholder;
-            input-type: root.password ? InputType.password : InputType.text;
+            password: root.password;
             text <=> root.value;
         }
+    }
+}
+
+component GTextField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder-text;
+    in property <bool> password: false;
+    in property <color> accent: #0ea5e9;
+    in property <color> accent-deep: #075985;
+    in property <color> accent-light: #38bdf8;
+    callback edited;
+    callback accepted;
+    min-width: 56px;
+    height: 42px;
+    border-radius: 12px;
+    background: #081c33b3;
+    border-width: input.has-focus ? 1.5px : 1px;
+    border-color: input.has-focus ? root.accent : #ffffff33;
+    clip: true;
+    animate border-color { duration: 150ms; }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        input := TextInput {
+            text <=> root.text;
+            single-line: true;
+            input-type: root.password ? InputType.password : InputType.text;
+            vertical-alignment: center;
+            color: #eef6ff;
+            font-size: 14px;
+            selection-background-color: root.accent;
+            selection-foreground-color: #ffffff;
+            edited => { root.edited(); }
+            accepted => { root.accepted(); }
+        }
+    }
+    if root.text.is-empty: Text {
+        x: 12px;
+        y: 0px;
+        width: parent.width - 24px;
+        height: parent.height;
+        vertical-alignment: center;
+        text: root.placeholder-text;
+        color: #8fb3cc;
+        font-size: 14px;
+        overflow: elide;
+    }
+}
+
+component GButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: false;
+    in property <bool> show-icon: false;
+    in property <color> accent: #0ea5e9;
+    in property <color> accent-deep: #075985;
+    in property <color> accent-light: #38bdf8;
+    callback clicked;
+    min-width: 56px;
+    height: 40px;
+    border-radius: 12px;
+    clip: true;
+    opacity: root.enabled ? 1 : 0.45;
+    background: root.primary ? @linear-gradient(135deg, root.accent-light, root.accent 55%, root.accent-deep) : #ffffff1f;
+    border-width: root.primary ? 0px : 1px;
+    border-color: #ffffff42;
+    animate background { duration: 160ms; }
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: 12px;
+        background: touch.pressed ? #00000030 : (touch.has-hover ? #ffffff17 : #00000000);
+        animate background { duration: 120ms; }
+    }
+    if !root.show-icon: Text {
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        text: root.text;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.show-icon: Image {
+        source: @image-url("icons/cloud.svg");
+        width: 20px;
+        height: 20px;
+        x: (parent.width - 20px) / 2;
+        y: (parent.height - 20px) / 2;
+        colorize: #e0f2fe;
+    }
+    touch := TouchArea {
+        width: parent.width;
+        height: parent.height;
+        mouse-cursor: pointer;
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
     }
 }
 
@@ -281,6 +384,12 @@ export component MainWindow inherits Window {
 
     animate glow { duration: 2800ms; iteration-count: -1; }
 
+    Timer {
+        interval: 6s;
+        running: root.status-msg != "";
+        triggered => { root.status-msg = ""; }
+    }
+
     callback setup(string, string, string);
     callback login(string, string);
     callback login-pin(string);
@@ -368,10 +477,10 @@ export component MainWindow inherits Window {
                         text: root.lang == 0 ? "Bienvenue ! Configurez votre salle (une seule fois)." : "Welcome! Set up your gym (only once).";
                         color: #bae6fd; font-size: 14px; horizontal-alignment: center;
                     }
-                    Field { label: root.lang == 0 ? "Nom de la salle" : "Gym name"; placeholder: "Power House"; value <=> root.su-gym; }
-                    Field { label: root.lang == 0 ? "E-mail du propriétaire" : "Owner email"; placeholder: "owner@gymflow.app"; value <=> root.su-email; }
-                    Field { label: root.lang == 0 ? "Mot de passe (propriétaire)" : "Owner password"; placeholder: "••••••••"; password: true; value <=> root.su-pass; }
-                    Button {
+                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Nom de la salle" : "Gym name"; placeholder: "Power House"; value <=> root.su-gym; }
+                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "E-mail du propriétaire" : "Owner email"; placeholder: "owner@gymflow.app"; value <=> root.su-email; }
+                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Mot de passe (propriétaire)" : "Owner password"; placeholder: "••••••••"; password: true; value <=> root.su-pass; }
+                    GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                         height: 48px; primary: true;
                         text: root.lang == 0 ? "Créer le compte et commencer" : "Create account and start";
                         clicked => { root.setup(root.su-gym, root.su-email, root.su-pass); }
@@ -408,9 +517,9 @@ export component MainWindow inherits Window {
                         text: root.lang == 0 ? "Bon retour !" : "Welcome back!";
                         color: #bae6fd; font-size: 15px; horizontal-alignment: center;
                     }
-                    Field { label: root.lang == 0 ? "E-mail" : "Email"; placeholder: "owner@gymflow.app"; value <=> root.li-email; }
-                    Field { label: root.lang == 0 ? "Mot de passe" : "Password"; placeholder: "••••••••"; password: true; value <=> root.li-pass; }
-                    Button {
+                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "E-mail" : "Email"; placeholder: "owner@gymflow.app"; value <=> root.li-email; }
+                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Mot de passe" : "Password"; placeholder: "••••••••"; password: true; value <=> root.li-pass; }
+                    GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                         height: 48px; primary: true;
                         text: root.lang == 0 ? "Se connecter" : "Sign in";
                         clicked => { root.login(root.li-email, root.li-pass); }
@@ -425,15 +534,15 @@ export component MainWindow inherits Window {
                         spacing: 8px;
                         Rectangle {
                             horizontal-stretch: 1;
-                            LineEdit { height: 40px; placeholder-text: "PIN"; input-type: InputType.password; text <=> root.li-pin; }
+                            GTextField { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; placeholder-text: "PIN"; password: true; text <=> root.li-pin; }
                         }
-                        Button {
+                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                             width: 120px; height: 40px;
                             text: root.lang == 0 ? "Entrer" : "Unlock";
                             clicked => { root.login-pin(root.li-pin); }
                         }
                     }
-                    Button {
+                    GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                         height: 40px;
                         text: root.lang == 0 ? "J'ai déjà un compte (récupérer mes données)" : "I already have an account (recover my data)";
                         clicked => { root.recovery-mode = true; }
@@ -461,18 +570,18 @@ export component MainWindow inherits Window {
                     Text {
                         text: root.lang == 0 ? "Entrez les informations Supabase de votre salle (URL + clé service_role), puis vos identifiants."
                                              : "Enter your gym's Supabase info (URL + service_role key), then your credentials.";
-                        color: #bae6fd; font-size: 13px;
+                        color: #bae6fd; font-size: 13px; wrap: word-wrap;
                     }
-                    Field { label: "Supabase URL"; placeholder: "https://xxxx.supabase.co"; value <=> root.rc-url; }
-                    Field { label: root.lang == 0 ? "Clé service_role" : "service_role key"; placeholder: "eyJ..."; password: true; value <=> root.rc-key; }
-                    Field { label: root.lang == 0 ? "E-mail du compte Supabase" : "Supabase account email"; placeholder: "owner@gymflow.app"; value <=> root.rc-email; }
-                    Field { label: root.lang == 0 ? "Mot de passe" : "Password"; placeholder: "••••••••"; password: true; value <=> root.rc-pass; }
-                    Button {
+                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Supabase URL"; placeholder: "https://xxxx.supabase.co"; value <=> root.rc-url; }
+                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Clé service_role" : "service_role key"; placeholder: "eyJ..."; password: true; value <=> root.rc-key; }
+                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "E-mail du compte Supabase" : "Supabase account email"; placeholder: "owner@gymflow.app"; value <=> root.rc-email; }
+                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Mot de passe" : "Password"; placeholder: "••••••••"; password: true; value <=> root.rc-pass; }
+                    GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                         height: 48px; primary: true;
                         text: root.lang == 0 ? "Se connecter et restaurer" : "Sign in and restore";
                         clicked => { root.recover(root.rc-url, root.rc-key, root.rc-email, root.rc-pass); }
                     }
-                    Button {
+                    GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                         height: 38px;
                         text: root.lang == 0 ? "Retour" : "Back";
                         clicked => { root.recovery-mode = false; }
@@ -493,7 +602,7 @@ export component MainWindow inherits Window {
         spacing: 14px;
         // Sidebar
         GlassCard {
-            width: 262px;
+            preferred-width: 262px; min-width: 204px;
             border-radius: 26px;
             background: #ffffff17;
             border-color: #ffffff38;
@@ -513,10 +622,10 @@ export component MainWindow inherits Window {
                 if root.user-role-code != "staff": NavItem { icon: @image-url("icons/megaphone.svg"); label: root.lang == 0 ? "Annonces" : "Announcements"; active: root.page == 8; accent: root.accent; activated => { root.page = 8; } }
                 if root.user-role-code == "owner" || root.user-role-code == "manager": NavItem { icon: @image-url("icons/settings.svg"); label: root.lang == 0 ? "Paramètres" : "Settings"; active: root.page == 9; accent: root.accent; activated => { root.page = 9; } }
                 Rectangle { vertical-stretch: 1; background: #00000000; }
-                Text { text: "GymFlow v1.0"; color: #64748b; font-size: 11px; }
+                Text { text: "GymFlow v1.1"; color: #64748b; font-size: 11px; }
                 Text { text: root.user-name; color: white; font-size: 14px; font-weight: 600; }
                 Text { text: root.user-role; color: #7dd3fc; font-size: 12px; }
-                Button {
+                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                     height: 40px;
                     text: root.lang == 0 ? "Se déconnecter" : "Sign out";
                     clicked => { root.logout(); }
@@ -567,17 +676,17 @@ export component MainWindow inherits Window {
                         }
                     }
                 }
-                Button { width: 64px; height: 38px; text: "FR"; clicked => { root.set-lang(0); } }
-                Button { width: 64px; height: 38px; text: "EN"; clicked => { root.set-lang(1); } }
-                Button {
+                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 64px; height: 38px; primary: root.lang == 0; text: "FR"; clicked => { root.set-lang(0); } }
+                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 64px; height: 38px; primary: root.lang == 1; text: "EN"; clicked => { root.set-lang(1); } }
+                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                     width: 42px; height: 38px;
-                    text: "⟳";
+                    show-icon: true;
                     clicked => { root.sync-now(); }
                 }
             }
 
             // ---------- PAGE 0 : Dashboard ----------
-            if root.page == 0: ScrollView {
+            if root.page == 0: ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                 vertical-stretch: 1;
                 VerticalLayout {
                     spacing: 16px;
@@ -599,10 +708,12 @@ export component MainWindow inherits Window {
                                     for v[i] in root.chart-values: VerticalLayout {
                                         alignment: end; spacing: 8px;
                                         Rectangle {
-                                            width: 52px;
-                                            height: root.chart-max > 0 ? 145px * v / root.chart-max : 0px;
-                                            border-radius: 10px;
-                                            background: @linear-gradient(0deg, root.accent-deep, root.accent-light);
+                                            horizontal-stretch: 1;
+                                            max-width: 56px;
+                                            min-width: 14px;
+                                            height: root.chart-max > 0 ? max(145px * v / root.chart-max, 4px) : 4px;
+                                            border-radius: 7px;
+                                            background: v == 0 ? #ffffff24 : @linear-gradient(0deg, root.accent-deep, root.accent-light);
                                         }
                                         Text {
                                             text: i == 0 ? (root.lang == 0 ? "Lun" : "Mon") : i == 1 ? (root.lang == 0 ? "Mar" : "Tue")
@@ -625,7 +736,7 @@ export component MainWindow inherits Window {
                                 CardTitle { text: root.lang == 0 ? "Expirent bientôt (7 jours)" : "Expiring soon (7 days)"; }
                                 for r in root.expiring: HorizontalLayout {
                                     spacing: 8px;
-                                    Text { text: r.name; color: white; font-size: 14px; horizontal-stretch: 1; }
+                                    Text { text: r.name; color: white; font-size: 14px; horizontal-stretch: 1 overflow: elide; }
                                     Text { text: r.info; color: #bae6fd; font-size: 12px; }
                                     HorizontalLayout { spacing: 2px; Text { text: r.days; color: #fbbf24; font-size: 13px; font-weight: 700; } Text { text: root.lang == 0 ? "jours" : "days"; color: #fbbf24; font-size: 12px; } }
                                 }
@@ -636,7 +747,7 @@ export component MainWindow inherits Window {
                             }
                         }
                         GlassCard {
-                            width: 300px;
+                            preferred-width: 300px; min-width: 232px;
                             VerticalLayout {
                                 padding: 24px; spacing: 14px;
                                 CardTitle { text: root.lang == 0 ? "Actions rapides" : "Quick actions"; }
@@ -649,14 +760,14 @@ export component MainWindow inherits Window {
                                     Text { text: root.is-open-effective ? (root.lang == 0 ? "Salle ouverte" : "Gym open") : (root.lang == 0 ? "Salle fermée" : "Gym closed"); color: white; font-size: 17px; font-weight: 700; }
                                 }
                                 Text { text: root.open-hours; color: #7dd3fc; font-size: 12px; }
-                                Button {
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 42px; primary: true;
                                     text: root.is-open-effective ? (root.lang == 0 ? "Marquer fermé" : "Mark closed") : (root.lang == 0 ? "Marquer ouvert" : "Mark open");
                                     clicked => { root.set-open-bool(!root.is-open-effective); }
                                 }
-                                Button { height: 40px; text: root.lang == 0 ? "+ Nouveau membre" : "+ New member"; clicked => { root.page = 1; } }
-                                Button { height: 40px; text: root.lang == 0 ? "Enregistrer une présence" : "Check in a member"; clicked => { root.page = 4; } }
-                                Button { height: 40px; text: root.lang == 0 ? "Actualiser" : "Refresh"; clicked => { root.refresh-all(); } }
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; text: root.lang == 0 ? "+ Nouveau membre" : "+ New member"; clicked => { root.page = 1; } }
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; text: root.lang == 0 ? "Enregistrer une présence" : "Check in a member"; clicked => { root.page = 4; } }
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; text: root.lang == 0 ? "Actualiser" : "Refresh"; clicked => { root.refresh-all(); } }
                             }
                         }
                     }
@@ -675,7 +786,7 @@ export component MainWindow inherits Window {
                             spacing: 8px;
                             Rectangle {
                                 horizontal-stretch: 1;
-                                LineEdit {
+                                GTextField { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 40px;
                                     placeholder-text: root.lang == 0 ? "Rechercher (nom, téléphone, code)..." : "Search (name, phone, code)...";
                                     text <=> root.mem-search;
@@ -683,10 +794,15 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
-                        ScrollView {
+                        ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
                                 spacing: 6px;
+                                if root.members.length == 0: VerticalLayout {
+                                    spacing: 4px; padding-top: 20px;
+                                    Text { text: root.lang == 0 ? "Aucun membre pour le moment." : "No members yet."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.lang == 0 ? "Ajoutez votre premier membre avec le formulaire à droite." : "Add your first member with the form on the right."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                }
                                 for m in root.members: Rectangle {
                                     height: 56px; border-radius: 14px;
                                     background: root.selected-member-id == m.id ? #0284c780 : ta.has-hover ? #ffffff24 : #ffffff1e;
@@ -699,8 +815,8 @@ export component MainWindow inherits Window {
                                         }
                                         VerticalLayout {
                                             alignment: center; spacing: 2px;
-                                            Text { text: m.name; color: white; font-size: 15px; font-weight: 600; }
-                                            Text { text: m.phone + "  ·  " + m.code; color: #7dd3fc; font-size: 12px; }
+                                            Text { text: m.name; color: white; font-size: 15px; font-weight: 600 overflow: elide; }
+                                            Text { text: m.phone + "  ·  " + m.code; color: #7dd3fc; font-size: 12px overflow: elide; }
                                         }
                                         Rectangle { horizontal-stretch: 1; background: #00000000; }
                                         VerticalLayout {
@@ -722,15 +838,15 @@ export component MainWindow inherits Window {
                     }
                 }
                 GlassCard {
-                    width: 340px;
-                    ScrollView {
+                    preferred-width: 340px; min-width: 256px;
+                    ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                         VerticalLayout {
                             padding: 24px; spacing: 12px;
                             CardTitle { text: root.lang == 0 ? "Nouveau membre" : "New member"; }
-                            Field { label: root.lang == 0 ? "Nom complet" : "Full name"; placeholder: "Karim B."; value <=> root.mf-name; }
-                            Field { label: root.lang == 0 ? "Téléphone" : "Phone"; placeholder: "0550 00 00 00"; value <=> root.mf-phone; }
-                            Field { label: "E-mail"; placeholder: "membre@mail.com"; value <=> root.mf-email; }
-                            Button {
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Nom complet" : "Full name"; placeholder: "Karim B."; value <=> root.mf-name; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Téléphone" : "Phone"; placeholder: "0550 00 00 00"; value <=> root.mf-phone; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "E-mail"; placeholder: "membre@mail.com"; value <=> root.mf-email; }
+                            GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 42px; primary: true;
                                 text: root.lang == 0 ? "Ajouter le membre" : "Add member";
                                 clicked => { root.add-member(root.mf-name, root.mf-phone, root.mf-email); }
@@ -749,7 +865,7 @@ export component MainWindow inherits Window {
                             if root.sel-name == "": Text { text: root.lang == 0 ? "Cliquez sur un membre dans la liste." : "Click a member in the list."; color: #7dd3fc; font-size: 13px; }
                             Text { text: root.lang == 0 ? "Formule (pour un nouvel abonnement)" : "Plan (for a new subscription)"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
                             ComboBox { height: 42px; model: root.plans-model; current-index <=> root.selected-plan; }
-                            Button {
+                            GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 42px; primary: true;
                                 text: root.lang == 0 ? "Créer l'abonnement" : "Create subscription";
                                 clicked => { root.create-subscription(root.selected-plan); }
@@ -757,19 +873,19 @@ export component MainWindow inherits Window {
                             Text { text: root.lang == 0 ? "Montant reçu (DA)" : "Amount received (DZD)"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
                             HorizontalLayout {
                                 spacing: 8px;
-                                Rectangle { horizontal-stretch: 1; LineEdit { height: 40px; placeholder-text: "3000"; text <=> root.pay-amount; } }
-                                Button {
+                                Rectangle { horizontal-stretch: 1; GTextField { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; placeholder-text: "3000"; text <=> root.pay-amount; } }
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     width: 110px; height: 40px;
                                     text: root.lang == 0 ? "Encaisser" : "Charge";
                                     clicked => { root.record-payment(root.pay-amount, root.pay-method); }
                                 }
                             }
-                            if root.user-role-code != "staff": Button {
+                            if root.user-role-code != "staff": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 38px;
                                 text: root.lang == 0 ? "Supprimer le membre" : "Delete member";
                                 clicked => { root.delete-member(); }
                             }
-                            Button {
+                            GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 38px; primary: true;
                                 text: root.lang == 0 ? "Imprimer la carte membre" : "Print member card";
                                 clicked => { root.print-card(); }
@@ -791,13 +907,18 @@ export component MainWindow inherits Window {
                         HorizontalLayout {
                             padding-left: 14px; padding-right: 14px; spacing: 8px;
                             Text { text: root.lang == 0 ? "MEMBRE" : "MEMBER"; color: #64748b; font-size: 11px; font-weight: 700; horizontal-stretch: 1; }
-                            Text { text: root.lang == 0 ? "JOURS" : "DAYS"; color: #64748b; font-size: 11px; font-weight: 700; width: 120px; }
-                            Text { text: "ACTIONS"; color: #64748b; font-size: 11px; font-weight: 700; width: 205px; }
+                            Text { text: root.lang == 0 ? "JOURS" : "DAYS"; color: #64748b; font-size: 11px; font-weight: 700; min-width: 64px; }
+                            Text { text: "ACTIONS"; color: #64748b; font-size: 11px; font-weight: 700; min-width: 118px; }
                         }
-                        ScrollView {
+                        ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
                                 spacing: 6px;
+                                if root.subs.length == 0: VerticalLayout {
+                                    spacing: 4px; padding-top: 20px;
+                                    Text { text: root.lang == 0 ? "Aucun abonnement actif." : "No active subscriptions."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.lang == 0 ? "Sélectionnez un membre, puis créez un abonnement." : "Select a member, then create a subscription."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                }
                                 for s in root.subs: Rectangle {
                                     height: 52px; border-radius: 14px;
                                     background: #ffffff1e; border-width: 1px; border-color: #ffffff38;
@@ -805,7 +926,7 @@ export component MainWindow inherits Window {
                                         padding-left: 14px; padding-right: 10px; spacing: 8px;
                                         VerticalLayout {
                                             alignment: center; spacing: 2px;
-                                            Text { text: s.member; color: white; font-size: 14px; font-weight: 600; }
+                                            Text { text: s.member; color: white; font-size: 14px; font-weight: 600 overflow: elide; }
                                             Text { text: s.plan + " · " + (root.lang == 0 ? "fin" : "end") + " " + s.end-date; color: #7dd3fc; font-size: 12px; }
                                         }
                                         Rectangle { horizontal-stretch: 1; background: #00000000; }
@@ -814,9 +935,9 @@ export component MainWindow inherits Window {
                                             Text { text: s.days; color: s.days < 0 ? #f87171 : #4ade80; font-size: 13px; font-weight: 700; vertical-alignment: center; }
                                             Text { text: root.lang == 0 ? "jours restants" : "days left"; color: s.days < 0 ? #f87171 : #4ade80; font-size: 12px; vertical-alignment: center; }
                                         }
-                                        if s.status == "active" && root.user-role-code != "staff": Button { width: 92px; height: 34px; text: root.lang == 0 ? "Geler" : "Freeze"; clicked => { root.freeze-sub(s.id); } }
-                                        if s.status == "frozen" && root.user-role-code != "staff": Button { width: 104px; height: 34px; primary: true; text: root.lang == 0 ? "Réactiver" : "Reactivate"; clicked => { root.unfreeze-sub(s.id); } }
-                                        if root.user-role-code != "staff": Button { width: 104px; height: 34px; text: root.lang == 0 ? "Renouveler" : "Renew"; clicked => { root.renew-sub(s.id); } }
+                                        if s.status == "active" && root.user-role-code != "staff": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 92px; height: 34px; text: root.lang == 0 ? "Geler" : "Freeze"; clicked => { root.freeze-sub(s.id); } }
+                                        if s.status == "frozen" && root.user-role-code != "staff": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 104px; height: 34px; primary: true; text: root.lang == 0 ? "Réactiver" : "Reactivate"; clicked => { root.unfreeze-sub(s.id); } }
+                                        if root.user-role-code != "staff": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 104px; height: 34px; text: root.lang == 0 ? "Renouveler" : "Renew"; clicked => { root.renew-sub(s.id); } }
                                     }
                                 }
                             }
@@ -824,16 +945,16 @@ export component MainWindow inherits Window {
                     }
                 }
                 GlassCard {
-                    width: 330px;
-                    ScrollView {
+                    preferred-width: 330px; min-width: 252px;
+                    ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                         VerticalLayout {
                             padding: 24px; spacing: 12px;
                             CardTitle { text: root.lang == 0 ? "Nouvelle formule" : "New plan"; }
-                            Field { label: root.lang == 0 ? "Nom (français)" : "Name (French)"; placeholder: "Mensuel"; value <=> root.np-name-fr; }
-                            Field { label: "Name (English)"; placeholder: "Monthly"; value <=> root.np-name-en; }
-                            Field { label: root.lang == 0 ? "Prix" : "Price"; placeholder: "3000"; value <=> root.np-price; }
-                            Field { label: root.lang == 0 ? "Durée (jours)" : "Duration (days)"; placeholder: "30"; value <=> root.np-days; }
-                            Button {
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Nom (français)" : "Name (French)"; placeholder: "Mensuel"; value <=> root.np-name-fr; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Name (English)"; placeholder: "Monthly"; value <=> root.np-name-en; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Prix" : "Price"; placeholder: "3000"; value <=> root.np-price; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Durée (jours)" : "Duration (days)"; placeholder: "30"; value <=> root.np-days; }
+                            GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 42px; primary: true;
                                 text: root.lang == 0 ? "Ajouter la formule" : "Add plan";
                                 clicked => { root.add-plan(root.np-name-fr, root.np-name-en, root.np-price, root.np-days); }
@@ -842,7 +963,7 @@ export component MainWindow inherits Window {
                             Text {
                                 text: root.lang == 0 ? "Astuce : sélectionnez un membre (page Membres), choisissez la formule, puis « Créer l'abonnement »."
                                                      : "Tip: select a member (Members page), pick the plan, then « Create subscription ».";
-                                color: #7dd3fc; font-size: 12px;
+                                color: #7dd3fc; font-size: 12px; wrap: word-wrap;
                             }
                         }
                     }
@@ -854,7 +975,7 @@ export component MainWindow inherits Window {
                 vertical-stretch: 1;
                 spacing: 14px;
                 GlassCard {
-                    width: 340px;
+                    preferred-width: 340px; min-width: 256px;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
                         CardTitle { text: root.lang == 0 ? "Enregistrer un paiement" : "Record a payment"; }
@@ -863,10 +984,10 @@ export component MainWindow inherits Window {
                             color: #7dd3fc; font-size: 12px; font-weight: 600;
                         }
                         Text { text: root.selected-member-name == "" ? (root.lang == 0 ? "(aucun — sélectionnez dans Membres)" : "(none — select in Members)") : root.selected-member-name; color: white; font-size: 15px; font-weight: 600; }
-                        Field { label: root.lang == 0 ? "Montant" : "Amount"; placeholder: "3000"; value <=> root.pay-amount; }
+                        Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Montant" : "Amount"; placeholder: "3000"; value <=> root.pay-amount; }
                         Text { text: root.lang == 0 ? "Moyen de paiement" : "Payment method"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
                         ComboBox { height: 42px; model: root.methods-model; current-index <=> root.pay-method; }
-                        Button {
+                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                             height: 44px; primary: true;
                             text: root.lang == 0 ? "Encaisser et générer le reçu" : "Charge and issue receipt";
                             clicked => { root.record-payment(root.pay-amount, root.pay-method); }
@@ -874,13 +995,13 @@ export component MainWindow inherits Window {
                         Text {
                             text: root.lang == 0 ? "Un numéro de reçu unique est généré automatiquement. Imprimez-le ensuite depuis l'historique."
                                                  : "A unique receipt number is generated automatically. Print it later from the history.";
-                            color: #7dd3fc; font-size: 12px;
+                            color: #7dd3fc; font-size: 12px; wrap: word-wrap;
                         }
                         Rectangle { vertical-stretch: 1; background: #00000000; }
                         Text {
                             text: root.lang == 0 ? "Astuce : sélectionnez le membre dans la page Membres avant d'encaisser."
                                                  : "Tip: select the member on the Members page before charging.";
-                            color: #64748b; font-size: 12px;
+                            color: #64748b; font-size: 12px; wrap: word-wrap;
                         }
                     }
                 }
@@ -889,21 +1010,26 @@ export component MainWindow inherits Window {
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
                         CardTitle { text: root.lang == 0 ? "Historique des paiements" : "Payment history"; }
-                        ScrollView {
+                        ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
                                 spacing: 6px;
+                                if root.payments.length == 0: VerticalLayout {
+                                    spacing: 4px; padding-top: 20px;
+                                    Text { text: root.lang == 0 ? "Aucun paiement enregistré." : "No payments yet."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.lang == 0 ? "Les encaissements apparaîtront ici." : "Charges will appear here."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                }
                                 for p in root.payments: Rectangle {
                                     height: 46px; border-radius: 12px;
                                     background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
                                     HorizontalLayout {
                                         padding-left: 14px; padding-right: 14px; spacing: 10px;
                                         Text { text: p.date; color: #7dd3fc; font-size: 12px; vertical-alignment: center; width: 84px; }
-                                        Text { text: p.member; color: white; font-size: 14px; horizontal-stretch: 1; vertical-alignment: center; }
+                                        Text { text: p.member; color: white; font-size: 14px; horizontal-stretch: 1; vertical-alignment: center overflow: elide; }
                                         Text { text: p.receipt; color: #94a3b8; font-size: 12px; vertical-alignment: center; }
                                         Text { text: p.method; color: #bae6fd; font-size: 12px; vertical-alignment: center; width: 70px; }
                                         Text { text: p.amount; color: #4ade80; font-size: 15px; font-weight: 700; vertical-alignment: center; }
-                                        Button { width: 86px; height: 34px; text: root.lang == 0 ? "Imprimer" : "Print"; clicked => { root.print-receipt(p.receipt); } }
+                                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 86px; height: 34px; text: root.lang == 0 ? "Imprimer" : "Print"; clicked => { root.print-receipt(p.receipt); } }
                                     }
                                 }
                             }
@@ -917,7 +1043,7 @@ export component MainWindow inherits Window {
                 vertical-stretch: 1;
                 spacing: 14px;
                 GlassCard {
-                    width: 380px;
+                    preferred-width: 380px; min-width: 280px;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
                         HorizontalLayout {
@@ -933,15 +1059,15 @@ export component MainWindow inherits Window {
                         Text {
                             text: root.lang == 0 ? "Scannez la carte (douchette) ou tapez le code membre / le téléphone, puis Entrée."
                                                  : "Scan the card (barcode reader) or type the member code / phone, then Enter.";
-                            color: #bae6fd; font-size: 13px;
+                            color: #bae6fd; font-size: 13px; wrap: word-wrap;
                         }
-                        LineEdit {
+                        GTextField { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                             height: 54px;
                             placeholder-text: root.lang == 0 ? "Code ou téléphone..." : "Code or phone...";
                             text <=> root.att-code;
                             accepted => { root.checkin(root.att-code); }
                         }
-                        Button {
+                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                             height: 48px; primary: true;
                             text: root.lang == 0 ? "Valider la présence" : "Check in";
                             clicked => { root.checkin(root.att-code); }
@@ -956,10 +1082,15 @@ export component MainWindow inherits Window {
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
                         CardTitle { text: root.lang == 0 ? "Présences du jour" : "Today's check-ins"; }
-                        ScrollView {
+                        ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
                                 spacing: 6px;
+                                if root.attendance.length == 0: VerticalLayout {
+                                    spacing: 4px; padding-top: 20px;
+                                    Text { text: root.lang == 0 ? "Aucune présence aujourd'hui." : "No check-ins today."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.lang == 0 ? "Scannez une carte ou saisissez un code pour enregistrer une présence." : "Scan a card or type a code to check in a member."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                }
                                 for a in root.attendance: Rectangle {
                                     height: 44px; border-radius: 12px;
                                     background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
@@ -985,16 +1116,21 @@ export component MainWindow inherits Window {
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
                         CardTitle { text: root.lang == 0 ? "Coachs" : "Coaches"; }
-                        ScrollView {
+                        ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
                                 spacing: 6px;
+                                if root.trainers.length == 0: VerticalLayout {
+                                    spacing: 4px; padding-top: 20px;
+                                    Text { text: root.lang == 0 ? "Aucun coach pour le moment." : "No coaches yet."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.lang == 0 ? "Ajoutez un coach avec le formulaire." : "Add a coach with the form."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                }
                                 for t in root.trainers: Rectangle {
                                     height: 52px; border-radius: 14px;
                                     background: #ffffff1e; border-width: 1px; border-color: #ffffff38;
                                     HorizontalLayout {
                                         padding-left: 14px; spacing: 10px;
-                                        Text { text: t.name; color: white; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+                                        Text { text: t.name; color: white; font-size: 15px; font-weight: 600; vertical-alignment: center overflow: elide; }
                                         Rectangle { horizontal-stretch: 1; background: #00000000; }
                                         Text { text: t.specialty; color: #7dd3fc; font-size: 13px; vertical-alignment: center; }
                                     }
@@ -1003,10 +1139,15 @@ export component MainWindow inherits Window {
                         }
                         Rectangle { height: 1px; background: #ffffff42; }
                         CardTitle { text: root.lang == 0 ? "Planning des cours" : "Class schedule"; }
-                        ScrollView {
+                        ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             height: 220px;
                             VerticalLayout {
                                 spacing: 6px;
+                                if root.classes.length == 0: VerticalLayout {
+                                    spacing: 4px; padding-top: 20px;
+                                    Text { text: root.lang == 0 ? "Aucun cours planifié." : "No classes scheduled."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.lang == 0 ? "Ajoutez un cours avec le formulaire." : "Add a class with the form."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                }
                                 for c in root.classes: Rectangle {
                                     height: 44px; border-radius: 12px;
                                     background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
@@ -1029,33 +1170,33 @@ export component MainWindow inherits Window {
                     }
                 }
                 GlassCard {
-                    width: 340px;
-                    ScrollView {
+                    preferred-width: 340px; min-width: 256px;
+                    ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                         VerticalLayout {
                             padding: 24px; spacing: 12px;
                             CardTitle { text: root.lang == 0 ? "Nouveau coach" : "New coach"; }
-                            Field { label: root.lang == 0 ? "Nom" : "Name"; placeholder: "Sara M."; value <=> root.tr-name; }
-                            Field { label: root.lang == 0 ? "Spécialité (fr)" : "Specialty (FR)"; placeholder: "Musculation"; value <=> root.tr-spec-fr; }
-                            Field { label: "Specialty (EN)"; placeholder: "Strength"; value <=> root.tr-spec-en; }
-                            Button {
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Nom" : "Name"; placeholder: "Sara M."; value <=> root.tr-name; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Spécialité (fr)" : "Specialty (FR)"; placeholder: "Musculation"; value <=> root.tr-spec-fr; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Specialty (EN)"; placeholder: "Strength"; value <=> root.tr-spec-en; }
+                            GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 42px; primary: true;
                                 text: root.lang == 0 ? "Ajouter le coach" : "Add coach";
                                 clicked => { root.add-trainer(root.tr-name, root.tr-spec-fr, root.tr-spec-en); }
                             }
                             Rectangle { height: 1px; background: #ffffff42; }
                             CardTitle { text: root.lang == 0 ? "Nouveau cours" : "New class"; }
-                            Field { label: root.lang == 0 ? "Titre (fr)" : "Title (FR)"; placeholder: "Cardio du matin"; value <=> root.cl-title-fr; }
-                            Field { label: "Title (EN)"; placeholder: "Morning cardio"; value <=> root.cl-title-en; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Titre (fr)" : "Title (FR)"; placeholder: "Cardio du matin"; value <=> root.cl-title-fr; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Title (EN)"; placeholder: "Morning cardio"; value <=> root.cl-title-en; }
                             Text { text: root.lang == 0 ? "Jour" : "Day"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
                             ComboBox { height: 42px; model: root.days-model; current-index <=> root.class-day; }
                             Text { text: root.lang == 0 ? "Coach" : "Coach"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
                             ComboBox { height: 42px; model: root.trainers-names; current-index <=> root.class-trainer; }
                             HorizontalLayout {
                                 spacing: 8px;
-                                Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Début" : "Start"; placeholder: "10:00"; value <=> root.cl-start; } }
-                                Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Fin" : "End"; placeholder: "11:00"; value <=> root.cl-end; } }
+                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Début" : "Start"; placeholder: "10:00"; value <=> root.cl-start; } }
+                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Fin" : "End"; placeholder: "11:00"; value <=> root.cl-end; } }
                             }
-                            Button {
+                            GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 42px; primary: true;
                                 text: root.lang == 0 ? "Ajouter le cours" : "Add class";
                                 clicked => { root.add-class(root.cl-title-fr, root.cl-title-en, root.class-day, root.cl-start, root.cl-end, root.class-trainer); }
@@ -1074,10 +1215,15 @@ export component MainWindow inherits Window {
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
                         CardTitle { text: root.lang == 0 ? "Produits" : "Products"; }
-                        ScrollView {
+                        ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
                                 spacing: 6px;
+                                if root.products.length == 0: VerticalLayout {
+                                    spacing: 4px; padding-top: 20px;
+                                    Text { text: root.lang == 0 ? "Aucun produit en boutique." : "No products yet."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.lang == 0 ? "Ajoutez un produit avec le formulaire ci-dessous." : "Add a product with the form below."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                }
                                 for p in root.products: Rectangle {
                                     height: 68px; border-radius: 16px;
                                     background: #ffffff1e; border-width: 1px; border-color: #ffffff38;
@@ -1089,13 +1235,13 @@ export component MainWindow inherits Window {
                                         }
                                         VerticalLayout {
                                             alignment: center; spacing: 3px; horizontal-stretch: 1;
-                                            Text { text: p.name; color: white; font-size: 16px; font-weight: 700; }
+                                            Text { text: p.name; color: white; font-size: 16px; font-weight: 700 overflow: elide; }
                                             HorizontalLayout { spacing: 3px; Text { text: p.stock; color: p.stock == 0 ? #f87171 : #7dd3fc; font-size: 12px; font-weight: 700; } Text { text: root.lang == 0 ? "en stock" : "in stock"; color: p.stock == 0 ? #f87171 : #7dd3fc; font-size: 12px; } }
                                         }
                                         Text { text: p.price; color: #4ade80; font-size: 16px; font-weight: 800; vertical-alignment: center; }
-                                        Button { width: 44px; height: 44px; text: "−"; clicked => { root.cart-remove(p.id); } }
-                                        Button { width: 44px; height: 44px; primary: true; text: "+"; clicked => { root.cart-add(p.id); } }
-                                        Button { width: 98px; height: 44px; primary: true; text: root.lang == 0 ? "VENDRE" : "SELL"; clicked => { root.quick-sell(p.id, root.shop-method); } }
+                                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 44px; height: 44px; text: "−"; clicked => { root.cart-remove(p.id); } }
+                                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 44px; height: 44px; primary: true; text: "+"; clicked => { root.cart-add(p.id); } }
+                                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 98px; height: 44px; primary: true; text: root.lang == 0 ? "VENDRE" : "SELL"; clicked => { root.quick-sell(p.id, root.shop-method); } }
                                     }
                                 }
                             }
@@ -1104,10 +1250,10 @@ export component MainWindow inherits Window {
                         if root.user-role-code != "staff": CardTitle { text: root.lang == 0 ? "Ajouter un produit" : "Add a product"; }
                         if root.user-role-code != "staff": HorizontalLayout {
                             spacing: 8px;
-                            Rectangle { horizontal-stretch: 2; Field { label: root.lang == 0 ? "Nom" : "Name"; placeholder: "Protéine whey"; value <=> root.pr-name; } }
-                            Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Prix" : "Price"; placeholder: "4500"; value <=> root.pr-price; } }
-                            Rectangle { horizontal-stretch: 1; Field { label: "Stock"; placeholder: "20"; value <=> root.pr-stock; } }
-                            Button {
+                            Rectangle { horizontal-stretch: 2; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Nom" : "Name"; placeholder: "Protéine whey"; value <=> root.pr-name; } }
+                            Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Prix" : "Price"; placeholder: "4500"; value <=> root.pr-price; } }
+                            Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Stock"; placeholder: "20"; value <=> root.pr-stock; } }
+                            GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 width: 130px; height: 42px;
                                 text: root.lang == 0 ? "Ajouter" : "Add";
                                 clicked => { root.add-product(root.pr-name, root.pr-price, root.pr-stock); }
@@ -1116,7 +1262,7 @@ export component MainWindow inherits Window {
                     }
                 }
                 GlassCard {
-                    width: 340px;
+                    preferred-width: 340px; min-width: 256px;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
                         HorizontalLayout {
@@ -1125,7 +1271,7 @@ export component MainWindow inherits Window {
                             CardTitle { text: root.lang == 0 ? "Panier" : "Cart"; }
                         }
                         Text { text: (root.lang == 0 ? "Ventes du jour : " : "Sales today: ") + root.stat-sales; color: #7dd3fc; font-size: 12px; }
-                        ScrollView {
+                        ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
                                 spacing: 6px;
@@ -1134,10 +1280,10 @@ export component MainWindow inherits Window {
                                     background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
                                     HorizontalLayout {
                                         padding-left: 12px; padding-right: 8px; spacing: 8px;
-                                        Text { text: c.name; color: white; font-size: 13px; horizontal-stretch: 1; vertical-alignment: center; }
+                                        Text { text: c.name; color: white; font-size: 13px; horizontal-stretch: 1; vertical-alignment: center overflow: elide; }
                                         HorizontalLayout { spacing: 1px; Text { text: "×"; color: #bae6fd; font-size: 13px; vertical-alignment: center; } Text { text: c.qty; color: #bae6fd; font-size: 13px; vertical-alignment: center; } }
                                         Text { text: c.line; color: #4ade80; font-size: 13px; font-weight: 700; vertical-alignment: center; }
-                                        Button { width: 34px; height: 32px; text: "−"; clicked => { root.cart-remove(c.id); } }
+                                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 34px; height: 32px; text: "−"; clicked => { root.cart-remove(c.id); } }
                                     }
                                 }
                                 if root.cart.length == 0: Text {
@@ -1154,7 +1300,7 @@ export component MainWindow inherits Window {
                             Text { text: root.cart-total; color: #4ade80; font-size: 18px; font-weight: 800; }
                         }
                         ComboBox { height: 42px; model: root.methods-model; current-index <=> root.shop-method; }
-                        Button {
+                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                             height: 46px; primary: true;
                             text: root.lang == 0 ? "Encaisser la vente" : "Complete sale";
                             clicked => { root.checkout(root.shop-method); }
@@ -1168,14 +1314,14 @@ export component MainWindow inherits Window {
                 vertical-stretch: 1;
                 spacing: 14px;
                 GlassCard {
-                    width: 340px;
+                    preferred-width: 340px; min-width: 256px;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
                         CardTitle { text: root.lang == 0 ? "Nouvelle dépense" : "New expense"; }
-                        Field { label: root.lang == 0 ? "Titre" : "Title"; placeholder: "Électricité"; value <=> root.ex-title; }
-                        Field { label: root.lang == 0 ? "Catégorie" : "Category"; placeholder: "Utilities / Énergie"; value <=> root.ex-category; }
-                        Field { label: root.lang == 0 ? "Montant" : "Amount"; placeholder: "8500"; value <=> root.ex-amount; }
-                        Button {
+                        Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Titre" : "Title"; placeholder: "Électricité"; value <=> root.ex-title; }
+                        Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Catégorie" : "Category"; placeholder: "Utilities / Énergie"; value <=> root.ex-category; }
+                        Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Montant" : "Amount"; placeholder: "8500"; value <=> root.ex-amount; }
+                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                             height: 44px; primary: true;
                             text: root.lang == 0 ? "Enregistrer" : "Save";
                             clicked => { root.add-expense(root.ex-title, root.ex-category, root.ex-amount); }
@@ -1183,7 +1329,7 @@ export component MainWindow inherits Window {
                         Text {
                             text: root.lang == 0 ? "Les dépenses apparaissent dans l'historique et sont journalisées."
                                                  : "Expenses appear in the history and are audit-logged.";
-                            color: #7dd3fc; font-size: 12px;
+                            color: #7dd3fc; font-size: 12px; wrap: word-wrap;
                         }
                         Rectangle { vertical-stretch: 1; background: #00000000; }
                     }
@@ -1193,17 +1339,22 @@ export component MainWindow inherits Window {
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
                         CardTitle { text: root.lang == 0 ? "Dépenses récentes" : "Recent expenses"; }
-                        ScrollView {
+                        ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
                                 spacing: 6px;
+                                if root.expenses.length == 0: VerticalLayout {
+                                    spacing: 4px; padding-top: 20px;
+                                    Text { text: root.lang == 0 ? "Aucune dépense récente." : "No recent expenses."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.lang == 0 ? "Enregistrez une dépense avec le formulaire." : "Record an expense with the form."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                }
                                 for e in root.expenses: Rectangle {
                                     height: 46px; border-radius: 12px;
                                     background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
                                     HorizontalLayout {
                                         padding-left: 14px; padding-right: 14px; spacing: 10px;
                                         Text { text: e.date; color: #7dd3fc; font-size: 12px; vertical-alignment: center; width: 84px; }
-                                        Text { text: e.title; color: white; font-size: 14px; horizontal-stretch: 1; vertical-alignment: center; }
+                                        Text { text: e.title; color: white; font-size: 14px; horizontal-stretch: 1; vertical-alignment: center overflow: elide; }
                                         Text { text: e.category; color: #bae6fd; font-size: 12px; vertical-alignment: center; }
                                         Text { text: e.amount; color: #f87171; font-size: 14px; font-weight: 700; vertical-alignment: center; }
                                     }
@@ -1223,10 +1374,15 @@ export component MainWindow inherits Window {
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
                         CardTitle { text: root.lang == 0 ? "Annonces (visibles sur le site)" : "Announcements (shown on the website)"; }
-                        ScrollView {
+                        ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
                                 spacing: 6px;
+                                if root.announcements.length == 0: VerticalLayout {
+                                    spacing: 4px; padding-top: 20px;
+                                    Text { text: root.lang == 0 ? "Aucune annonce." : "No announcements."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.lang == 0 ? "Créez une annonce avec le formulaire." : "Create an announcement with the form."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                }
                                 for a in root.announcements: Rectangle {
                                     height: 58px; border-radius: 14px;
                                     background: #ffffff1e; border-width: 1px; border-color: #ffffff38;
@@ -1234,15 +1390,15 @@ export component MainWindow inherits Window {
                                         padding-left: 14px; padding-right: 10px; spacing: 10px;
                                         VerticalLayout {
                                             alignment: center; spacing: 2px;
-                                            Text { text: a.title; color: white; font-size: 14px; font-weight: 600; }
-                                            Text { text: a.body; color: #7dd3fc; font-size: 12px; }
+                                            Text { text: a.title; color: white; font-size: 14px; font-weight: 600 overflow: elide; }
+                                            Text { text: a.body; color: #7dd3fc; font-size: 12px overflow: elide; }
                                         }
                                         Rectangle { horizontal-stretch: 1; background: #00000000; }
                                         Text {
                                             text: a.published ? (root.lang == 0 ? "Publiée" : "Published") : (root.lang == 0 ? "Brouillon" : "Draft");
                                             color: a.published ? #4ade80 : #94a3b8; font-size: 12px; font-weight: 700; vertical-alignment: center;
                                         }
-                                        Button {
+                                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                             width: 120px; height: 36px;
                                             text: a.published ? (root.lang == 0 ? "Dépublier" : "Unpublish") : (root.lang == 0 ? "Publier" : "Publish");
                                             clicked => { root.toggle-announcement(a.id); }
@@ -1254,17 +1410,17 @@ export component MainWindow inherits Window {
                     }
                 }
                 GlassCard {
-                    width: 340px;
-                    ScrollView {
+                    preferred-width: 340px; min-width: 256px;
+                    ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                         VerticalLayout {
                             padding: 24px; spacing: 12px;
                             CardTitle { text: root.lang == 0 ? "Nouvelle annonce" : "New announcement"; }
-                            Field { label: root.lang == 0 ? "Titre (fr)" : "Title (FR)"; placeholder: "Promo été -20%"; value <=> root.an-title-fr; }
-                            Field { label: "Title (EN)"; placeholder: "Summer sale -20%"; value <=> root.an-title-en; }
-                            Field { label: root.lang == 0 ? "Texte (fr)" : "Body (FR)"; placeholder: "..."; value <=> root.an-body-fr; }
-                            Field { label: "Body (EN)"; placeholder: "..."; value <=> root.an-body-en; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Titre (fr)" : "Title (FR)"; placeholder: "Promo été -20%"; value <=> root.an-title-fr; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Title (EN)"; placeholder: "Summer sale -20%"; value <=> root.an-title-en; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Texte (fr)" : "Body (FR)"; placeholder: "..."; value <=> root.an-body-fr; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Body (EN)"; placeholder: "..."; value <=> root.an-body-en; }
                             CheckBox { text: root.lang == 0 ? "Publier tout de suite" : "Publish now"; checked <=> root.an-publish; }
-                            Button {
+                            GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 44px; primary: true;
                                 text: root.lang == 0 ? "Créer l'annonce" : "Create announcement";
                                 clicked => { root.add-announcement(root.an-title-fr, root.an-title-en, root.an-body-fr, root.an-body-en, root.an-publish); }
@@ -1272,7 +1428,7 @@ export component MainWindow inherits Window {
                             Text {
                                 text: root.lang == 0 ? "Publiez maintenant pour la voir immédiatement sur le site (nécessite la liaison Supabase)."
                                                      : "Publish now to see it on the website immediately (requires the Supabase link).";
-                                color: #7dd3fc; font-size: 12px;
+                                color: #7dd3fc; font-size: 12px; wrap: word-wrap;
                             }
                         }
                     }
@@ -1280,7 +1436,7 @@ export component MainWindow inherits Window {
             }
 
             // ---------- PAGE 9 : Settings ----------
-            if root.page == 9: ScrollView {
+            if root.page == 9: ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                 vertical-stretch: 1;
                 VerticalLayout {
                     spacing: 14px;
@@ -1290,22 +1446,22 @@ export component MainWindow inherits Window {
                             CardTitle { text: root.lang == 0 ? "Profil de la salle & horaires" : "Gym profile & hours"; }
                             HorizontalLayout {
                                 spacing: 10px;
-                                Rectangle { horizontal-stretch: 2; Field { label: root.lang == 0 ? "Nom de la salle" : "Gym name"; value <=> root.s-name; } }
-                                Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Téléphone" : "Phone"; value <=> root.s-phone; } }
-                                Rectangle { horizontal-stretch: 1; Field { label: "WhatsApp"; value <=> root.s-whatsapp; } }
+                                Rectangle { horizontal-stretch: 2; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Nom de la salle" : "Gym name"; value <=> root.s-name; } }
+                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Téléphone" : "Phone"; value <=> root.s-phone; } }
+                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "WhatsApp"; value <=> root.s-whatsapp; } }
                             }
                             HorizontalLayout {
                                 spacing: 10px;
-                                Rectangle { horizontal-stretch: 2; Field { label: root.lang == 0 ? "Adresse" : "Address"; value <=> root.s-address; } }
-                                Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Ouverture" : "Opens at"; placeholder: "06:00"; value <=> root.s-opens; } }
-                                Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Fermeture" : "Closes at"; placeholder: "22:00"; value <=> root.s-closes; } }
+                                Rectangle { horizontal-stretch: 2; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Adresse" : "Address"; value <=> root.s-address; } }
+                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Ouverture" : "Opens at"; placeholder: "06:00"; value <=> root.s-opens; } }
+                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Fermeture" : "Closes at"; placeholder: "22:00"; value <=> root.s-closes; } }
                             }
                             HorizontalLayout {
                                 spacing: 10px;
-                                Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Devise" : "Currency"; placeholder: "DZD"; value <=> root.s-currency; } }
-                                Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Couleur principale" : "Primary color"; placeholder: "#0EA5E9"; value <=> root.s-color; } }
-                                Rectangle { horizontal-stretch: 1; Field { label: "Instagram"; value <=> root.s-instagram; } }
-                                Rectangle { horizontal-stretch: 1; Field { label: "Facebook"; value <=> root.s-facebook; } }
+                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Devise" : "Currency"; placeholder: "DZD"; value <=> root.s-currency; } }
+                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Couleur principale" : "Primary color"; placeholder: "#0EA5E9"; value <=> root.s-color; } }
+                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Instagram"; value <=> root.s-instagram; } }
+                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Facebook"; value <=> root.s-facebook; } }
                             }
                             HorizontalLayout {
                                 spacing: 10px;
@@ -1320,7 +1476,7 @@ export component MainWindow inherits Window {
                             }
                             HorizontalLayout {
                                 spacing: 10px;
-                                Rectangle { horizontal-stretch: 2; Field { label: root.lang == 0 ? "Lien Google Maps" : "Google Maps link"; value <=> root.s-maps; } }
+                                Rectangle { horizontal-stretch: 2; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Lien Google Maps" : "Google Maps link"; value <=> root.s-maps; } }
                                 VerticalLayout {
                                     spacing: 4px;
                                     Text { text: root.lang == 0 ? "Langue de l'interface" : "Interface language"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
@@ -1329,17 +1485,17 @@ export component MainWindow inherits Window {
                             }
                             HorizontalLayout {
                                 spacing: 10px;
-                                Button {
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 44px; primary: true; horizontal-stretch: 1;
                                     text: root.lang == 0 ? "Enregistrer les paramètres" : "Save settings";
                                     clicked => { root.save-settings(); }
                                 }
-                                Button {
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 44px; horizontal-stretch: 1;
                                     text: root.lang == 0 ? "Marquer OUVERT (site)" : "Mark OPEN (website)";
                                     clicked => { root.set-open-bool(true); }
                                 }
-                                Button {
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 44px; horizontal-stretch: 1;
                                     text: root.lang == 0 ? "Marquer FERMÉ (site)" : "Mark CLOSED (website)";
                                     clicked => { root.set-open-bool(false); }
@@ -1356,19 +1512,19 @@ export component MainWindow inherits Window {
                             Text {
                                 text: root.lang == 0 ? "1) Créez un projet sur supabase.com  2) SQL Editor : collez supabase/schema.sql puis Run  3) Copiez URL + clés (Settings → API) ici."
                                                      : "1) Create a project on supabase.com  2) SQL Editor: paste supabase/schema.sql then Run  3) Copy URL + keys (Settings → API) here.";
-                                color: #bae6fd; font-size: 13px;
+                                color: #bae6fd; font-size: 13px; wrap: word-wrap;
                             }
-                            Field { label: "Project URL"; placeholder: "https://xxxx.supabase.co"; value <=> root.sb-url; }
-                            Field { label: root.lang == 0 ? "Clé service_role (PC uniquement)" : "service_role key (PC only)"; placeholder: "eyJ..."; password: true; value <=> root.sb-service; }
-                            Field { label: root.lang == 0 ? "Clé anon (pour le site)" : "anon key (for the website)"; placeholder: "eyJ..."; password: true; value <=> root.sb-anon; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Project URL"; placeholder: "https://xxxx.supabase.co"; value <=> root.sb-url; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Clé service_role (PC uniquement)" : "service_role key (PC only)"; placeholder: "eyJ..."; password: true; value <=> root.sb-service; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Clé anon (pour le site)" : "anon key (for the website)"; placeholder: "eyJ..."; password: true; value <=> root.sb-anon; }
                             HorizontalLayout {
                                 spacing: 10px;
-                                Button {
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 44px; horizontal-stretch: 1;
                                     text: root.lang == 0 ? "Tester la connexion" : "Test connection";
                                     clicked => { root.test-supabase(root.sb-url, root.sb-service, root.sb-anon); }
                                 }
-                                Button {
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 44px; primary: true; horizontal-stretch: 1;
                                     text: root.lang == 0 ? "Lier la base et synchroniser" : "Link database and sync";
                                     clicked => { root.link-supabase(root.sb-url, root.sb-service, root.sb-anon); }
@@ -1380,14 +1536,19 @@ export component MainWindow inherits Window {
                     HorizontalLayout {
                         spacing: 14px;
                         if root.user-role-code == "owner": GlassCard {
-                            horizontal-stretch: 1;
+                            horizontal-stretch: 1; min-width: 252px;
                             VerticalLayout {
                                 padding: 24px; spacing: 12px;
                                 CardTitle { text: root.lang == 0 ? "Utilisateurs & rôles" : "Users & roles"; }
-                                ScrollView {
+                                ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                                     height: 176px;
                                     VerticalLayout {
                                         spacing: 6px;
+                                        if root.users.length == 0: VerticalLayout {
+                                            spacing: 4px; padding-top: 20px;
+                                            Text { text: root.lang == 0 ? "Aucun utilisateur." : "No users."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                            Text { text: root.lang == 0 ? "Créez un nouvel utilisateur ci-dessous." : "Create a new user below."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                        }
                                         for u in root.users: Rectangle {
                                             height: 48px; border-radius: 12px;
                                             background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
@@ -1399,30 +1560,30 @@ export component MainWindow inherits Window {
                                                 }
                                                 VerticalLayout {
                                                     alignment: center; spacing: 1px; horizontal-stretch: 1;
-                                                    Text { text: u.name; color: white; font-size: 13px; font-weight: 600; }
+                                                    Text { text: u.name; color: white; font-size: 13px; font-weight: 600 overflow: elide; }
                                                     Text { text: u.email == "" ? "PIN" : u.email; color: #7dd3fc; font-size: 11px; }
                                                 }
                                                 Text {
                                                     text: u.role == "owner" ? (root.lang == 0 ? "Propriétaire" : "Owner") : u.role == "manager" ? "Manager" : (root.lang == 0 ? "Employé" : "Staff");
                                                     color: #bae6fd; font-size: 12px; font-weight: 700; vertical-alignment: center;
                                                 }
-                                                Button { width: 104px; height: 34px; text: u.active ? (root.lang == 0 ? "Désactiver" : "Disable") : (root.lang == 0 ? "Activer" : "Enable"); clicked => { root.toggle-user(u.id, !u.active); } }
+                                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 104px; height: 34px; text: u.active ? (root.lang == 0 ? "Désactiver" : "Disable") : (root.lang == 0 ? "Activer" : "Enable"); clicked => { root.toggle-user(u.id, !u.active); } }
                                             }
                                         }
                                     }
                                 }
                                 Rectangle { height: 1px; background: #ffffff42; }
                                 CardTitle { text: root.lang == 0 ? "Nouvel utilisateur" : "New user"; }
-                                Field { label: root.lang == 0 ? "Nom complet" : "Full name"; placeholder: "Sofiane M."; value <=> root.us-name; }
-                                Field { label: root.lang == 0 ? "E-mail (connexion)" : "Email (sign-in)"; placeholder: "manager@gymflow.app"; value <=> root.us-email; }
+                                Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Nom complet" : "Full name"; placeholder: "Sofiane M."; value <=> root.us-name; }
+                                Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "E-mail (connexion)" : "Email (sign-in)"; placeholder: "manager@gymflow.app"; value <=> root.us-email; }
                                 HorizontalLayout {
                                     spacing: 8px;
-                                    Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Mot de passe" : "Password"; placeholder: "••••••••"; password: true; value <=> root.us-pass; } }
-                                    Rectangle { horizontal-stretch: 1; Field { label: "PIN (optionnel)"; placeholder: "1234"; password: true; value <=> root.us-pin; } }
+                                    Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Mot de passe" : "Password"; placeholder: "••••••••"; password: true; value <=> root.us-pass; } }
+                                    Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "PIN (optionnel)"; placeholder: "1234"; password: true; value <=> root.us-pin; } }
                                 }
                                 Text { text: root.lang == 0 ? "Rôle" : "Role"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
                                 ComboBox { height: 42px; model: root.roles-model; current-index <=> root.us-role; }
-                                Button {
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 44px; primary: true;
                                     text: root.lang == 0 ? "Créer l'utilisateur" : "Create user";
                                     clicked => { root.add-user(root.us-name, root.us-email, root.us-pass, root.us-pin, root.us-role); }
@@ -1430,34 +1591,34 @@ export component MainWindow inherits Window {
                                 Text {
                                     text: root.lang == 0 ? "Manager : tout sauf les utilisateurs, le lien Supabase et la restauration. Employé : présences, paiements et boutique uniquement."
                                                          : "Manager: everything except users, Supabase linking and restore. Staff: check-ins, payments and shop only.";
-                                    color: #7dd3fc; font-size: 12px;
+                                    color: #7dd3fc; font-size: 12px; wrap: word-wrap;
                                 }
                             }
                         }
                         GlassCard {
-                            horizontal-stretch: 1;
+                            horizontal-stretch: 1; min-width: 252px;
                             VerticalLayout {
                                 padding: 24px; spacing: 14px;
                                 CardTitle { text: root.lang == 0 ? "Sauvegarde locale" : "Local backup"; }
                                 Text {
                                     text: root.lang == 0 ? "Copie complète de la base locale (.db) dans le dossier GymFlow\\backups."
                                                          : "Full copy of the local database (.db) into the GymFlow\\backups folder.";
-                                    color: #bae6fd; font-size: 13px;
+                                    color: #bae6fd; font-size: 13px; wrap: word-wrap;
                                 }
-                                Button {
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 42px; primary: true;
                                     text: root.lang == 0 ? "Créer une sauvegarde" : "Create backup";
                                     clicked => { root.export-backup(); }
                                 }
                                 Text { text: root.backup-path; color: #86efac; font-size: 12px; }
                                 Rectangle { height: 1px; background: #ffffff42; }
-                                Field { label: root.lang == 0 ? "Restaurer depuis un fichier (.db)" : "Restore from a (.db) file"; placeholder: "C:\\Users\\...\\gymflow-backup-....db"; value <=> root.bk-path; }
-                                Button {
+                                Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Restaurer depuis un fichier (.db)" : "Restore from a (.db) file"; placeholder: "C:\\Users\\...\\gymflow-backup-....db"; value <=> root.bk-path; }
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 42px;
                                     text: root.lang == 0 ? "Restaurer cette sauvegarde" : "Restore this backup";
                                     clicked => { root.restore-backup(root.bk-path); }
                                 }
-                                Button {
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 42px;
                                     text: root.lang == 0 ? "Charger les donnees de demonstration" : "Load demo data";
                                     clicked => { root.seed-demo(); }
@@ -1475,7 +1636,7 @@ export component MainWindow inherits Window {
                 border-width: 1px; border-color: root.msg-error ? #f87171 : #4ade80;
                 HorizontalLayout {
                     padding-left: 14px; spacing: 8px;
-                    Image { source: @image-url("icons/check.svg"); width: 18px; height: 18px; colorize: root.msg-error ? #fca5a5 : #86efac; }
+                    Image { source: root.msg-error ? @image-url("icons/x.svg") : @image-url("icons/check.svg"); width: 18px; height: 18px; colorize: root.msg-error ? #fca5a5 : #86efac; }
                     Text { text: root.status-msg; color: white; font-size: 13px; vertical-alignment: center; }
                 }
             }
