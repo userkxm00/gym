@@ -30,7 +30,7 @@ export default function NewsClient({ announcements }: { announcements: Announcem
         {announcements.length === 0 ? (
           <div className="empty">{t.newsEmpty}</div>
         ) : (
-          <div className="grid-2">
+          <div className="grid-2 reveal">
             {announcements.map((a) => (
               <article className="card news-card" key={a.id}>
                 {a.publishedAt && (

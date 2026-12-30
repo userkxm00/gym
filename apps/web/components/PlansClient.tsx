@@ -20,7 +20,7 @@ export default function PlansClient({ plans, currency }: { plans: Plan[]; curren
         {plans.length === 0 ? (
           <div className="empty">{t.plansEmpty}</div>
         ) : (
-          <div className="grid-2">
+          <div className="grid-2 reveal">
             {plans.map((p) => (
               <div className="card plan-card" key={p.id}>
                 <h3 style={{ marginTop: 6, fontSize: 21 }}>{localize(p.nameEn, p.nameFr, lang)}</h3>

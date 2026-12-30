@@ -20,7 +20,7 @@ export default function TrainersClient({ trainers }: { trainers: Trainer[] }) {
         {trainers.length === 0 ? (
           <div className="empty">{t.trainersEmpty}</div>
         ) : (
-          <div className="grid-3">
+          <div className="grid-3 reveal">
             {trainers.map((tr) => (
               <div className="card trainer-card" key={tr.id}>
                 <div className="avatar">

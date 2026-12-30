@@ -47,9 +47,9 @@ component NavItem inherits Rectangle {
     callback activated;
     height: 44px;
     border-radius: 12px;
-    background: root.active ? #ffffff26 : #00000000;
+    background: root.active ? #ffffff2e : ta.has-hover ? #ffffff14 : #00000000;
     border-width: root.active ? 1px : 0px;
-    border-color: #ffffff30;
+    border-color: root.active ? #ffffff40 : #ffffff1f;
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 12px;
@@ -68,7 +68,7 @@ component NavItem inherits Rectangle {
             vertical-alignment: center;
         }
     }
-    TouchArea { clicked => { root.activated(); } }
+    ta := TouchArea { clicked => { root.activated(); } }
 }
 
 component StatTile inherits Rectangle {
@@ -79,6 +79,8 @@ component StatTile inherits Rectangle {
     background: #ffffff1a;
     border-width: 1px;
     border-color: #ffffff26;
+    drop-shadow-blur: 18px;
+    drop-shadow-color: #00000040;
     VerticalLayout {
         padding: 16px;
         spacing: 6px;
@@ -279,6 +281,10 @@ export component MainWindow inherits Window {
         x: root.width - 380px; y: root.height - 300px; width: 340px; height: 340px; border-radius: 170px;
         background: #22d3ee26; opacity: 1.0 - root.glow;
     }
+    Rectangle {
+        x: 180px; y: root.height - 180px; width: 220px; height: 220px; border-radius: 110px;
+        background: #818cf82e; opacity: root.glow;
+    }
 
     // ---- first-run setup -----------------------------------------------------
     if root.setup-needed: VerticalLayout {
@@ -289,6 +295,15 @@ export component MainWindow inherits Window {
                 width: 460px;
                 VerticalLayout {
                     padding: 32px; spacing: 12px;
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 64px; height: 64px; border-radius: 18px;
+                            background: @linear-gradient(135deg, #38bdf8, #0284c7);
+                            drop-shadow-blur: 22px; drop-shadow-color: #0284c766;
+                            Image { source: @image-url("icons/dumbbell.svg"); width: 34px; height: 34px; x: 15px; y: 15px; colorize: white; }
+                        }
+                    }
                     Text { text: "GymFlow"; color: white; font-size: 32px; font-weight: 800; horizontal-alignment: center; }
                     Text {
                         text: root.lang == 0 ? "Bienvenue ! Configurez votre salle (une seule fois)." : "Welcome! Set up your gym (only once).";
@@ -320,6 +335,15 @@ export component MainWindow inherits Window {
                 width: 440px;
                 VerticalLayout {
                     padding: 32px; spacing: 12px;
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 64px; height: 64px; border-radius: 18px;
+                            background: @linear-gradient(135deg, #38bdf8, #0284c7);
+                            drop-shadow-blur: 22px; drop-shadow-color: #0284c766;
+                            Image { source: @image-url("icons/dumbbell.svg"); width: 34px; height: 34px; x: 15px; y: 15px; colorize: white; }
+                        }
+                    }
                     Text { text: root.gym-name; color: white; font-size: 30px; font-weight: 800; horizontal-alignment: center; }
                     Text {
                         text: root.lang == 0 ? "Bon retour !" : "Welcome back!";
@@ -462,6 +486,7 @@ export component MainWindow inherits Window {
                     width: 170px; height: 36px; border-radius: 18px;
                     background: root.is-open-effective ? #14532d99 : #7f1d1d99;
                     border-width: 1px; border-color: root.is-open-effective ? #4ade80 : #f87171;
+                    drop-shadow-blur: 14px; drop-shadow-color: #00000050;
                     HorizontalLayout {
                         padding-left: 12px; spacing: 8px;
                         Rectangle {
@@ -534,7 +559,7 @@ export component MainWindow inherits Window {
                                     spacing: 8px;
                                     Text { text: r.name; color: white; font-size: 14px; horizontal-stretch: 1; }
                                     Text { text: r.info; color: #bae6fd; font-size: 12px; }
-                                    Text { text: r.days + (root.lang == 0 ? " j" : " d"); color: #fbbf24; font-size: 13px; font-weight: 700; }
+                                    HorizontalLayout { spacing: 2px; Text { text: r.days; color: #fbbf24; font-size: 13px; font-weight: 700; } Text { text: root.lang == 0 ? "jours" : "days"; color: #fbbf24; font-size: 12px; } }
                                 }
                                 if root.expiring.length == 0: Text {
                                     text: root.lang == 0 ? "Aucun abonnement n'expire bientôt." : "No subscriptions expiring soon.";
@@ -691,9 +716,10 @@ export component MainWindow inherits Window {
                                             Text { text: s.plan + " · " + (root.lang == 0 ? "fin" : "end") + " " + s.end-date; color: #7dd3fc; font-size: 12px; }
                                         }
                                         Rectangle { horizontal-stretch: 1; background: #00000000; }
-                                        Text {
-                                            text: s.days + (root.lang == 0 ? " j restants" : " d left");
-                                            color: s.days < 0 ? #f87171 : #4ade80; font-size: 13px; font-weight: 700; vertical-alignment: center;
+                                        HorizontalLayout {
+                                            spacing: 3px;
+                                            Text { text: s.days; color: s.days < 0 ? #f87171 : #4ade80; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+                                            Text { text: root.lang == 0 ? "jours restants" : "days left"; color: s.days < 0 ? #f87171 : #4ade80; font-size: 12px; vertical-alignment: center; }
                                         }
                                         if s.status == "active": Button { width: 92px; height: 34px; text: root.lang == 0 ? "Geler" : "Freeze"; clicked => { root.freeze-sub(s.id); } }
                                         if s.status == "frozen": Button { width: 104px; height: 34px; primary: true; text: root.lang == 0 ? "Réactiver" : "Reactivate"; clicked => { root.unfreeze-sub(s.id); } }
@@ -947,7 +973,7 @@ export component MainWindow inherits Window {
                                         VerticalLayout {
                                             alignment: center; spacing: 2px;
                                             Text { text: p.name; color: white; font-size: 14px; font-weight: 600; }
-                                            Text { text: p.stock + (root.lang == 0 ? " en stock" : " in stock"); color: p.stock == 0 ? #f87171 : #7dd3fc; font-size: 12px; }
+                                            HorizontalLayout { spacing: 3px; Text { text: p.stock; color: p.stock == 0 ? #f87171 : #7dd3fc; font-size: 12px; font-weight: 700; } Text { text: root.lang == 0 ? "en stock" : "in stock"; color: p.stock == 0 ? #f87171 : #7dd3fc; font-size: 12px; } }
                                         }
                                         Rectangle { horizontal-stretch: 1; background: #00000000; }
                                         Text { text: p.price; color: #4ade80; font-size: 15px; font-weight: 700; vertical-alignment: center; }
@@ -986,7 +1012,7 @@ export component MainWindow inherits Window {
                                     HorizontalLayout {
                                         padding-left: 12px; padding-right: 8px; spacing: 8px;
                                         Text { text: c.name; color: white; font-size: 13px; horizontal-stretch: 1; vertical-alignment: center; }
-                                        Text { text: "×" + c.qty; color: #bae6fd; font-size: 13px; vertical-alignment: center; }
+                                        HorizontalLayout { spacing: 1px; Text { text: "×"; color: #bae6fd; font-size: 13px; vertical-alignment: center; } Text { text: c.qty; color: #bae6fd; font-size: 13px; vertical-alignment: center; } }
                                         Text { text: c.line; color: #4ade80; font-size: 13px; font-weight: 700; vertical-alignment: center; }
                                         Button { width: 34px; height: 32px; text: "−"; clicked => { root.cart-remove(c.id); } }
                                     }

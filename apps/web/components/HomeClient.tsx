@@ -21,6 +21,7 @@ import {
   MessageIcon,
   PhoneIcon,
   SearchIcon,
+  ShieldIcon,
   SparkleIcon,
 } from './icons';
 
@@ -50,13 +51,15 @@ export default function HomeClient({ settings, plans, announcement, initialOpen 
             : undefined
         }
       >
+        <div className="hero-orb a" aria-hidden="true" />
+        <div className="hero-orb b" aria-hidden="true" />
         <div className="container">
-          <span className="hero-badge">
+          <span className="hero-badge hero-anim">
             <SparkleIcon size={15} /> {t.heroBadge}
           </span>
-          <h1>{settings.name}</h1>
-          {tagline && <p className="lead">{tagline}</p>}
-          <div className="hero-actions">
+          <h1 className="hero-anim-d1"><span className="accent">{settings.name}</span></h1>
+          {tagline && <p className="lead hero-anim-d2">{tagline}</p>}
+          <div className="hero-actions hero-anim-d3">
             <Link href="/check" className="btn btn-primary">
               <SearchIcon size={19} /> {t.ctaCheck}
             </Link>
@@ -64,14 +67,19 @@ export default function HomeClient({ settings, plans, announcement, initialOpen 
               <CalendarIcon size={19} /> {t.ctaPlans}
             </Link>
           </div>
-          <div className="hero-status">
+          <div className="feature-chips hero-anim-d3">
+            <span className="fchip"><ClockIcon size={15} /> {fmtTime(settings.opensAt)} — {fmtTime(settings.closesAt)}</span>
+            <span className="fchip"><ShieldIcon size={15} /> {lang === 'fr' ? 'Vérification privée par téléphone' : 'Private phone check'}</span>
+            <span className="fchip"><SparkleIcon size={15} /> {lang === 'fr' ? 'Coachs, cours et offres en un lieu' : 'Coaches, classes and offers in one place'}</span>
+          </div>
+          <div className="hero-status hero-anim-d3">
             <StatusBadge settings={settings} initialOpen={initialOpen} />
           </div>
         </div>
       </section>
 
       <section className="section">
-        <div className="container grid-3">
+        <div className="container grid-3 reveal">
           <div className="card">
             <h3>
               <span className="card-icon"><ClockIcon size={19} /></span> {t.hoursTitle}
@@ -143,9 +151,9 @@ export default function HomeClient({ settings, plans, announcement, initialOpen 
               {t.ctaPlans} <ArrowRightIcon size={14} />
             </Link>
           </h2>
-          <div className="grid-3">
-            {plans.slice(0, 3).map((p) => (
-              <div className="card plan-card" key={p.id}>
+          <div className="grid-3 reveal">
+            {plans.slice(0, 3).map((p, i) => (
+              <div className={i === 1 ? 'card plan-card featured' : 'card plan-card'} key={p.id}>
                 <h3 style={{ marginTop: 6 }}>{localize(p.nameEn, p.nameFr, lang)}</h3>
                 <div className="plan-price">{fmtMoney(p.price, settings.currency, lang)}</div>
                 <p>{localize(p.descriptionEn, p.descriptionFr, lang)}</p>

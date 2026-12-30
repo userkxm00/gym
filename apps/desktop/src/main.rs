@@ -290,8 +290,9 @@ fn refresh_all(ui: &MainWindow, st: &AppState) {
     ui.set_stat_active(stats.active_members.to_string().into());
     ui.set_stat_expiring(stats.expiring_today.to_string().into());
     ui.set_stat_checkins(stats.checkins_today.to_string().into());
-    ui.set_chart_values(models(stats.chart.to_vec()));
-    ui.set_chart_max(stats.chart.iter().cloned().fold(0.0f32, f32::max));
+    let chart32: Vec<f32> = stats.chart.iter().map(|v| *v as f32).collect();
+    ui.set_chart_max(chart32.iter().cloned().fold(0.0f32, f32::max));
+    ui.set_chart_values(models(chart32));
 
     // expiring soon
     let exp: Vec<MiniRow> = db
