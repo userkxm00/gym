@@ -36,7 +36,24 @@ jobs:
           workspaces: apps/desktop
 
       - name: Build release executable
-        run: cargo build --release
+        shell: pwsh
+        run: |
+          cargo build --release 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\build.log"
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $lines = Get-Content "$env:RUNNER_TEMP\build.log"
+            $emitted = 0
+            for ($i = 0; $i -lt $lines.Count -and $emitted -lt 40; $i++) {
+              if ($lines[$i] -match '(?i)(^|\s)error(\[|:)' -or $lines[$i] -match '(?i)fatal error') {
+                $end = [Math]::Min($i + 2, $lines.Count - 1)
+                $msg = (($lines[$i..$end]) -join ' ').Trim()
+                Write-Host "::error::$msg"
+                $emitted++
+              }
+            }
+            Write-Host "::error::Build failed with exit code $code (see annotations; full cargo log is in the step output)."
+            exit 1
+          }
 
       - name: Collect release files
         shell: pwsh
