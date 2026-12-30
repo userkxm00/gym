@@ -16,6 +16,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+slint::include_modules!();
+
 #[derive(Clone)]
 struct CartItem {
     id: String,
