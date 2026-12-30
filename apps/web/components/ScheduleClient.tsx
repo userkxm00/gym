@@ -34,7 +34,7 @@ export default function ScheduleClient({ classes }: { classes: GymClass[] }) {
         <p>{t.scheduleSubtitle}</p>
       </div>
 
-      <section className="section" style={{ paddingTop: 0, maxWidth: 860, margin: '0 auto' }}>
+      <section className="section timeline" style={{ paddingTop: 0, maxWidth: 860, margin: '0 auto' }}>
         {byDay.length === 0 ? (
           <div className="empty">{t.scheduleEmpty}</div>
         ) : (

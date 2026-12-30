@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useLang } from '@/components/LanguageProvider';
 import { getSupabase, supabaseConfigured } from '@/lib/supabase';
+import CountUp from '@/components/CountUp';
 import { initials, localize } from '@/lib/data';
 import { localeFor } from '@/lib/i18n';
 import {
@@ -85,13 +86,13 @@ export default function CheckPage() {
   const statusMeta = (s: string) => {
     switch (s) {
       case 'active':
-        return { label: t.statusActive, cls: 'active', Icon: CheckIcon };
+        return { label: t.statusActive, cls: 'active', Icon: CheckIcon, color: '#4ade80' };
       case 'frozen':
-        return { label: t.statusFrozen, cls: 'frozen', Icon: SnowflakeIcon };
+        return { label: t.statusFrozen, cls: 'frozen', Icon: SnowflakeIcon, color: '#38bdf8' };
       case 'expired':
-        return { label: t.statusExpired, cls: 'expired', Icon: XIcon };
+        return { label: t.statusExpired, cls: 'expired', Icon: XIcon, color: '#f87171' };
       default:
-        return { label: t.statusNone, cls: 'none', Icon: AlertIcon };
+        return { label: t.statusNone, cls: 'none', Icon: AlertIcon, color: '#fbbf24' };
     }
   };
 
@@ -150,7 +151,17 @@ export default function CheckPage() {
           {result && meta && (
             <div className="card result-card" role="status">
               <div className="result-head">
-                <span className="avatar" style={{ width: 62, height: 62, fontSize: 21, margin: 0 }}>
+                <span
+                  className="avatar"
+                  style={{
+                    width: 62,
+                    height: 62,
+                    fontSize: 21,
+                    margin: 0,
+                    border: `3px solid ${meta.color}`,
+                    boxShadow: `0 12px 28px ${meta.color}44, inset 0 1px 0 rgba(255,255,255,.35)`,
+                  }}
+                >
                   {initials(result.first_name)}
                 </span>
                 <span className="result-name">{result.first_name}</span>
@@ -161,7 +172,9 @@ export default function CheckPage() {
 
               {result.days_remaining !== null && result.status !== 'none' && (
                 <>
-                  <div className="big-days">{Math.max(0, result.days_remaining)}</div>
+                  <div className="big-days">
+                    <CountUp value={Math.max(0, result.days_remaining)} duration={1100} />
+                  </div>
                   <div className="big-days-label">{t.daysLeft}</div>
                 </>
               )}

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useLang } from './LanguageProvider';
 import StatusBadge from './StatusBadge';
+import CountUp from './CountUp';
 import {
   fmtMoney,
   fmtTime,
@@ -35,12 +36,29 @@ interface Props {
   initialOpen: boolean;
   todayClasses: GymClass[];
   todayIndex: number;
+  trainersCount: number;
+  classesCount: number;
 }
 
-export default function HomeClient({ settings, plans, announcement, initialOpen, todayClasses, todayIndex }: Props) {
+export default function HomeClient({ settings, plans, announcement, initialOpen, todayClasses, todayIndex, trainersCount, classesCount }: Props) {
   const { lang, t } = useLang();
   const tagline = localize(settings.taglineEn, settings.taglineFr, lang);
   const wa = whatsappLink(settings);
+
+  const marqueeItems = [
+    settings.name,
+    `${fmtTime(settings.opensAt)} — ${fmtTime(settings.closesAt)}`,
+    initialOpen ? t.open : t.closed,
+    lang === 'fr' ? 'Coachs certifiés' : 'Certified coaches',
+    lang === 'fr' ? 'Vérification en ligne' : 'Online check',
+    lang === 'fr' ? 'Formules pour tous' : 'Plans for everyone',
+  ];
+
+  const stats = [
+    { value: plans.length, label: t.statPlans },
+    { value: trainersCount, label: t.statCoaches },
+    { value: classesCount, label: t.statClasses },
+  ].filter((s) => s.value > 0);
 
   return (
     <>
@@ -58,6 +76,8 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
       >
         <div className="hero-orb a" aria-hidden="true" />
         <div className="hero-orb b" aria-hidden="true" />
+        <div className="hero-ring r1" aria-hidden="true" />
+        <div className="hero-ring r2" aria-hidden="true" />
         <div className="container">
           <span className="hero-badge hero-anim">
             <SparkleIcon size={15} /> {t.heroBadge}
@@ -82,6 +102,20 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
           </div>
         </div>
       </section>
+
+      <div className="marquee" aria-hidden="true">
+        <div className="marquee-track">
+          {[0, 1].map((copy) => (
+            <div className="marquee-group" key={copy}>
+              {marqueeItems.map((item, i) => (
+                <span className="marquee-item" key={i}>
+                  {item} <SparkleIcon size={13} />
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
 
       <section className="section">
         <div className="container grid-3 reveal">
@@ -132,6 +166,23 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
         </div>
       </section>
 
+      {stats.length > 0 && (
+        <section className="section" style={{ paddingTop: 0 }}>
+          <div className="container">
+            <div className={`stats-strip cols-${stats.length} reveal`}>
+              {stats.map((s) => (
+                <div className="stat-item" key={s.label}>
+                  <div className="stat-num">
+                    <CountUp value={s.value} />
+                  </div>
+                  <div className="stat-label">{s.label}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {todayClasses.length > 0 && (
         <section className="section" style={{ paddingTop: 0 }}>
           <div className="container" style={{ maxWidth: 780, margin: '0 auto' }}>
@@ -171,6 +222,9 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
                 <MegaphoneIcon size={22} />
               </span>
               <div>
+                <span className="chip today-badge" style={{ marginBottom: 8 }}>
+                  <SparkleIcon size={13} /> {t.newBadge}
+                </span>
                 <h3 style={{ margin: '2px 0 6px' }}>{localize(announcement.titleEn, announcement.titleFr, lang)}</h3>
                 <p>{localize(announcement.bodyEn, announcement.bodyFr, lang)}</p>
               </div>
@@ -181,6 +235,7 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
 
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="container">
+          <div className="eyebrow">{lang === 'fr' ? 'Rejoignez le club' : 'Join the club'}</div>
           <h2 style={{ fontSize: 30, letterSpacing: '-0.02em', margin: '0 0 20px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             {t.navPlans}
             <Link href="/plans" className="chip" style={{ marginInlineStart: 'auto' }}>
@@ -190,8 +245,18 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
           <div className="grid-3 reveal">
             {plans.slice(0, 3).map((p, i) => (
               <div className={i === 1 ? 'card plan-card featured' : 'card plan-card'} key={p.id}>
+                {i === 1 && (
+                  <span className="plan-ribbon">
+                    <SparkleIcon size={13} /> {t.mostPopular}
+                  </span>
+                )}
                 <h3 style={{ marginTop: 6 }}>{localize(p.nameEn, p.nameFr, lang)}</h3>
                 <div className="plan-price">{fmtMoney(p.price, settings.currency, lang)}</div>
+                {p.durationDays > 0 && (
+                  <div className="plan-perday">
+                    ≈ {fmtMoney(Math.round(p.price / p.durationDays), settings.currency, lang)} {t.perDay}
+                  </div>
+                )}
                 <p>{localize(p.descriptionEn, p.descriptionFr, lang)}</p>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
                   <span className="chip">

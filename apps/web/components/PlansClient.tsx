@@ -28,11 +28,21 @@ export default function PlansClient({ plans, currency }: { plans: Plan[]; curren
           <div className="grid-2 reveal">
             {plans.map((p) => (
               <div className={p.id === featuredId ? 'card plan-card featured' : 'card plan-card'} key={p.id}>
+                {p.id === featuredId && (
+                  <span className="plan-ribbon">
+                    <SparkleIcon size={13} /> {t.mostPopular}
+                  </span>
+                )}
                 <h3 style={{ marginTop: 6, fontSize: 21 }}>{localize(p.nameEn, p.nameFr, lang)}</h3>
                 <div className="plan-price">
                   {fmtMoney(p.price, currency, lang)}
                   <small> / {p.durationDays} {t.daysWord}</small>
                 </div>
+                {p.durationDays > 0 && (
+                  <div className="plan-perday">
+                    ≈ {fmtMoney(Math.round(p.price / p.durationDays), currency, lang)} {t.perDay}
+                  </div>
+                )}
                 <p>{localize(p.descriptionEn, p.descriptionFr, lang)}</p>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
                   <span className="chip">

@@ -90,5 +90,8 @@ export const SunIcon = (p: IconProps) =>
 export const MoonIcon = (p: IconProps) =>
   base({ ...p, children: (<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />) });
 
+export const ArrowUpIcon = (p: IconProps) =>
+  base({ ...p, children: (<><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></>) });
+
 export const PaletteIcon = (p: IconProps) =>
   base({ ...p, children: (<><path d="M12 22a10 10 0 1 1 10-10c0 2.4-1.9 4-4.2 4h-2.1a2.4 2.4 0 0 0-1.9 3.9c.5.7.1 1.8-.8 2.1" /><path d="M7.5 11v.01" /><path d="M12 7.5v.01" /><path d="M16.5 10.5v.01" /></>) });

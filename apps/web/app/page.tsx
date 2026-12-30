@@ -4,17 +4,19 @@ import {
   fetchClasses,
   fetchPlans,
   fetchSettings,
+  fetchTrainers,
   isOpenNow,
 } from '@/lib/data';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const [settings, plans, announcements, classes] = await Promise.all([
+  const [settings, plans, announcements, classes, trainers] = await Promise.all([
     fetchSettings(),
     fetchPlans(),
     fetchAnnouncements(),
     fetchClasses(),
+    fetchTrainers(),
   ]);
 
   // Today's classes in the gym timezone (dayOfWeek: 0 = Monday ... 6 = Sunday)
@@ -40,6 +42,8 @@ export default async function HomePage() {
       initialOpen={isOpenNow(settings)}
       todayClasses={todayClasses}
       todayIndex={todayIndex}
+      trainersCount={trainers.length}
+      classesCount={classes.length}
     />
   );
 }

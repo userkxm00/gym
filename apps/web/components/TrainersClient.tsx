@@ -23,13 +23,15 @@ export default function TrainersClient({ trainers }: { trainers: Trainer[] }) {
           <div className="grid-3 reveal">
             {trainers.map((tr) => (
               <div className="card trainer-card" key={tr.id}>
-                <div className="avatar">
-                  {tr.photoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={tr.photoUrl} alt={tr.fullName} />
-                  ) : (
-                    initials(tr.fullName)
-                  )}
+                <div className="avatar-wrap">
+                  <div className="avatar">
+                    {tr.photoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={tr.photoUrl} alt={tr.fullName} />
+                    ) : (
+                      initials(tr.fullName)
+                    )}
+                  </div>
                 </div>
                 <h3 style={{ justifyContent: 'center' }}>{tr.fullName}</h3>
                 <div className="spec">{localize(tr.specialtiesEn, tr.specialtiesFr, lang)}</div>

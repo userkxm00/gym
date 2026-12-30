@@ -64,6 +64,12 @@ export const dict = {
     // footer
     footerText: 'Votre salle, vos horaires et votre abonnement — en un coup d\'œil.',
     rights: 'Tous droits réservés.',
+    mostPopular: 'Le plus populaire',
+    perDay: 'par jour',
+    statPlans: 'formules',
+    statCoaches: 'coachs',
+    statClasses: 'cours / semaine',
+    newBadge: 'Nouveauté',
   },
   en: {
     navHome: 'Home',
@@ -122,6 +128,12 @@ export const dict = {
     newsEmpty: 'No news yet.',
     footerText: 'Your gym, its hours and your subscription — at a glance.',
     rights: 'All rights reserved.',
+    mostPopular: 'Most popular',
+    perDay: 'per day',
+    statPlans: 'plans',
+    statCoaches: 'coaches',
+    statClasses: 'classes / week',
+    newBadge: 'New',
   },
 } as const;
 

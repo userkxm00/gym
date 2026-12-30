@@ -20,6 +20,9 @@ export default function Footer({ settings }: { settings: GymSettings }) {
   return (
     <footer className="site-footer">
       <div className="container">
+        <div className="footer-giant" aria-hidden="true">
+          {settings.name}
+        </div>
         <div className="footer-inner">
           <div>
             <h4>{settings.name}</h4>
@@ -50,15 +53,19 @@ export default function Footer({ settings }: { settings: GymSettings }) {
             <p style={{ display: 'flex', gap: 9, alignItems: 'center', margin: 0 }}>
               <ClockIcon size={17} /> {fmtTime(settings.opensAt)} — {fmtTime(settings.closesAt)}
             </p>
-            {settings.instagram && (
-              <a href={settings.instagram} target="_blank" rel="noreferrer">
-                <InstagramIcon size={17} /> Instagram
-              </a>
-            )}
-            {settings.facebook && (
-              <a href={settings.facebook} target="_blank" rel="noreferrer">
-                <FacebookIcon size={17} /> Facebook
-              </a>
+            {(settings.instagram || settings.facebook) && (
+              <div className="social-row">
+                {settings.instagram && (
+                  <a className="social-btn" href={settings.instagram} target="_blank" rel="noreferrer" aria-label="Instagram">
+                    <InstagramIcon size={18} />
+                  </a>
+                )}
+                {settings.facebook && (
+                  <a className="social-btn" href={settings.facebook} target="_blank" rel="noreferrer" aria-label="Facebook">
+                    <FacebookIcon size={18} />
+                  </a>
+                )}
+              </div>
             )}
             <Link href="/check">{t.navCheck}</Link>
           </div>

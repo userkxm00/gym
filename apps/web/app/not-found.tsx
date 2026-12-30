@@ -2,23 +2,26 @@
 
 import Link from 'next/link';
 import { useLang } from '@/components/LanguageProvider';
-import { AlertIcon, ArrowRightIcon } from '@/components/icons';
+import { ArrowRightIcon } from '@/components/icons';
 
 export default function NotFound() {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   return (
-    <div className="container">
-      <div className="page-head">
-        <h1>
-          <span className="page-icon"><AlertIcon size={26} /></span> 404
-        </h1>
-        <p>—</p>
+    <div className="container notfound">
+      <div className="notfound-num" aria-hidden="true">
+        404
       </div>
-      <div style={{ textAlign: 'center', paddingBottom: 40 }}>
-        <Link href="/" className="btn btn-primary">
-          {t.navHome} <ArrowRightIcon size={17} />
-        </Link>
-      </div>
+      <h1 style={{ fontSize: 30, letterSpacing: '-0.02em', margin: '18px 0 10px' }}>
+        {lang === 'fr' ? 'Page introuvable' : 'Page not found'}
+      </h1>
+      <p style={{ color: 'var(--muted)', maxWidth: 460, margin: '0 auto 28px', lineHeight: 1.65 }}>
+        {lang === 'fr'
+          ? 'Oups — cette page n\'existe pas ou a été déplacée. Revenez à l\'accueil pour continuer.'
+          : 'Oops — this page doesn\'t exist or was moved. Head back home to continue.'}
+      </p>
+      <Link href="/" className="btn btn-primary">
+        {t.navHome} <ArrowRightIcon size={17} />
+      </Link>
     </div>
   );
 }
