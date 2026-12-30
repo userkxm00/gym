@@ -30,10 +30,11 @@ jobs:
       - name: Install Rust (stable, MSVC)
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: apps/desktop
+
+      - name: Show resolved Slint versions
+        shell: pwsh
+        run: |
+          cargo tree --depth 1 2>&1 | Select-String -Pattern 'slint' | ForEach-Object { Write-Host "::notice::$_" }
 
       - name: Build release executable
         shell: pwsh
