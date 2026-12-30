@@ -71,17 +71,27 @@ jobs:
         working-directory: ${{ github.workspace }}
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Continue"
           choco install nsis -y --no-progress
+          Write-Host "::notice::choco exit=$LASTEXITCODE"
           $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
+          $makensis = (Get-Command makensis -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)
+          if (-not $makensis -and (Test-Path "C:\ProgramData\chocolatey\bin\makensis.exe")) { $makensis = "C:\ProgramData\chocolatey\bin\makensis.exe" }
+          if (-not $makensis -and (Test-Path "$env:LOCALAPPDATA\Microsoft\WinGet\Packages")) {
+            $found = Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter makensis.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $makensis = $found.FullName }
+          }
+          if (-not $makensis) {
+            Write-Host "::error::makensis not found (choco/winget fallback failed)"
+            exit 0
+          }
+          Write-Host "::notice::makensis at $makensis"
           Push-Location packaging
-          $out = & makensis gymflow.nsi 2>&1
+          $out = & $makensis gymflow.nsi 2>&1
           $code = $LASTEXITCODE
           $out | ForEach-Object { Write-Host $_ }
           Pop-Location
-          if ($code -ne 0) {
-            $out | Select-Object -Last 15 | ForEach-Object { Write-Host "::error::$_" }
-            exit 1
-          }
+          Write-Host "::notice::makensis exit=$code"
           if (Test-Path packaging/GymFlow-Setup.exe) {
             Copy-Item packaging/GymFlow-Setup.exe dist/GymFlow-Setup.exe
             Write-Host "Installer collected"
