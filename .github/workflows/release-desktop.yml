@@ -1,0 +1,85 @@
+name: Release GymFlow desktop
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows .exe
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/desktop
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust (stable, MSVC)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop
+
+      - name: Build release executable
+        run: cargo build --release
+
+      - name: Collect release files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path ../../dist | Out-Null
+          Copy-Item target/release/gymflow-desktop.exe ../../dist/GymFlow.exe
+          Write-Host "Exe collected:"
+          Get-ChildItem ../../dist | Format-Table Name, Length
+
+      - name: Build NSIS installer (optional)
+        continue-on-error: true
+        working-directory: ${{ github.workspace }}
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          & makensis packaging/gymflow.nsi
+          if (Test-Path packaging/GymFlow-Setup.exe) {
+            Copy-Item packaging/GymFlow-Setup.exe dist/GymFlow-Setup.exe
+            Write-Host "Installer collected"
+          }
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: GymFlow ${{ inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          body: |
+            ## GymFlow — desktop Windows
+
+            **Téléchargement / Download**
+            - `GymFlow-Setup.exe` — installateur (recommandé, avec raccourcis)
+            - `GymFlow.exe` — exécutable portable (sans installation)
+
+            > Premier lancement : Windows SmartScreen peut afficher un avertissement
+            > (exécutable non signé). Cliquez sur « Informations supplémentaires » puis « Exécuter quand même ».
+            >
+            > First run: Windows SmartScreen may warn (unsigned binary). Click "More info" then "Run anyway".
+
+            Au premier lancement, GymFlow crée le compte propriétaire localement, une seule fois.
+            Le site web du club compagnon est dans le dépôt (`apps/web`), hébergeable gratuitement sur Vercel.
+          files: |
+            dist/GymFlow.exe
+            dist/GymFlow-Setup.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
