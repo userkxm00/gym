@@ -94,11 +94,15 @@ jobs:
           }
           Write-Host "::notice::makensis at $makensis"
           Push-Location packaging
+          Write-Host "::notice::exe exists here: $(Test-Path ..\apps\desktop\target\release\gymflow-desktop.exe)"
           $out = & $makensis gymflow.nsi 2>&1
           $code = $LASTEXITCODE
           $out | ForEach-Object { Write-Host $_ }
           Pop-Location
           Write-Host "::notice::makensis exit=$code"
+          if ($code -ne 0) {
+            $out | Select-Object -Last 20 | ForEach-Object { Write-Host "::error::$_" }
+          }
           if (Test-Path packaging/GymFlow-Setup.exe) {
             Copy-Item packaging/GymFlow-Setup.exe dist/GymFlow-Setup.exe
             Write-Host "Installer collected"
