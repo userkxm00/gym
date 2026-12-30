@@ -1,0 +1,20 @@
+{
+  "name": "gymos",
+  "private": true,
+  "version": "1.0.0",
+  "description": "GYM OS — offline-first gym management (Rust + Tauri) with an optional Supabase backend and a customer web portal.",
+  "workspaces": [
+    "apps/desktop",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm --workspace @gymos/desktop run dev",
+    "dev:web": "npm --workspace @gymos/portal run dev",
+    "app": "npm --workspace @gymos/desktop run app:dev",
+    "app:build": "npm --workspace @gymos/desktop run app:build",
+    "build": "npm run sql && npm --workspace @gymos/desktop run build && npm --workspace @gymos/portal run build",
+    "typecheck": "npm --workspace @gymos/desktop exec tsc -- --noEmit && npm --workspace @gymos/portal exec tsc -- --noEmit",
+    "sql": "node tools/bundle-sql.mjs",
+    "icons": "python3 tools/make-icons.py"
+  }
+}

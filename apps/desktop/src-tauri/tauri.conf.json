@@ -1,0 +1,49 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "GYM OS",
+  "version": "1.0.0",
+  "identifier": "dz.gymos.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "GYM OS — إدارة الصالات الرياضية",
+        "width": 1320,
+        "height": 860,
+        "minWidth": 1024,
+        "minHeight": 680,
+        "center": true,
+        "resizable": true,
+        "fullscreen": false,
+        "theme": "Dark"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' asset: http: https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://*.supabase.co ws://localhost:5173",
+      "dangerousDisableAssetCspModification": false
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "shortDescription": "إدارة الصالات الرياضية — يعمل بلا إنترنت",
+    "longDescription": "GYM OS: أعضاء، اشتراكات، مدفوعات، حضور، موقع زبائن ونسخ سحابي اختياري إلى Supabase. يعمل بالكامل على جهازك.",
+    "windows": {
+      "nsis": { "installMode": "perMachine", "languages": ["Arabic", "English", "French"] }
+    },
+    "macOS": { "minimumSystemVersion": "10.15" },
+    "linux": { "deb": { "depends": [] } }
+  }
+}
