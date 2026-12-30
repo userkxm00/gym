@@ -113,6 +113,15 @@ impl Default for Settings {
 }
 
 #[derive(Clone, Default)]
+pub struct UserView {
+    pub id: String,
+    pub name: String,
+    pub email: String,
+    pub role: String, // owner | manager | staff
+    pub active: bool,
+}
+
+#[derive(Clone, Default)]
 pub struct MemberView {
     pub id: String,
     pub full_name: String,
@@ -214,6 +223,7 @@ pub struct AnnouncementView {
 #[derive(Clone, Default)]
 pub struct Stats {
     pub revenue_today: f64,
+    pub sales_today: f64,
     pub active_members: i64,
     pub expiring_today: i64,
     pub checkins_today: i64,
@@ -409,7 +419,7 @@ impl Db {
 
     pub fn staff_users(&self) -> Vec<User> {
         let mut stmt = match self.conn.prepare(
-            "SELECT id,name,email,role,password_hash FROM app_users WHERE role='staff' AND is_active=1 ORDER BY name",
+            "SELECT id,name,email,role,password_hash FROM app_users WHERE role IN ('staff','manager') AND is_active=1 ORDER BY name",
         ) {
             Ok(s) => s,
             Err(_) => return Vec::new(),
@@ -427,6 +437,48 @@ impl Db {
             Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
             Err(_) => Vec::new(),
         }
+    }
+
+    pub fn list_users(&self) -> Vec<UserView> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT id,name,email,role,is_active FROM app_users ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'manager' THEN 1 ELSE 2 END, name",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            Ok(UserView {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                email: r.get(2)?,
+                role: r.get(3)?,
+                active: r.get::<_, i64>(4).unwrap_or(1) != 0,
+            })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn set_user_active(&self, id: &str, active: bool) -> Res<()> {
+        self.conn
+            .execute(
+                "UPDATE app_users SET is_active=?1 WHERE id=?2",
+                params![if active { 1 } else { 0 }, id],
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    pub fn active_owner_count(&self) -> i64 {
+        self.conn
+            .query_row(
+                "SELECT COUNT(*) FROM app_users WHERE role='owner' AND is_active=1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(0)
     }
 
     pub fn pin_hash_of_staff(&self, user_id: &str) -> String {
@@ -1306,7 +1358,7 @@ impl Db {
 
     // -- dashboard -------------------------------------------------------------------------
     pub fn stats(&self) -> Stats {
-        let revenue: f64 = self
+        let mut revenue: f64 = self
             .conn
             .query_row(
                 "SELECT COALESCE(SUM(amount),0) FROM payments WHERE deleted_at IS NULL AND date(paid_at)=date('now','localtime')",
@@ -1314,6 +1366,15 @@ impl Db {
                 |r| r.get(0),
             )
             .unwrap_or(0.0);
+        let sales_today: f64 = self
+            .conn
+            .query_row(
+                "SELECT COALESCE(SUM(total),0) FROM sales WHERE deleted_at IS NULL AND date(sold_at)=date('now','localtime')",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(0.0);
+        revenue += sales_today;
         let active: i64 = self
             .conn
             .query_row(
@@ -1355,6 +1416,7 @@ impl Db {
         let _ = today().year();
         Stats {
             revenue_today: revenue,
+            sales_today,
             active_members: active,
             expiring_today: expiring,
             checkins_today: checkins,

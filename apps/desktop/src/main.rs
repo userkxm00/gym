@@ -66,6 +66,40 @@ fn parse_int(s: &str, def: i64) -> i64 {
     s.trim().parse::<i64>().unwrap_or(def)
 }
 
+/// Role permissions. owner = everything; manager = operations except
+/// user administration, Supabase linking and backup restore; staff =
+/// check-ins, payments and shop sales only.
+/// Enforced in Rust on every sensitive callback (UI hiding is cosmetic only).
+fn can(st: &AppState, perm: &str) -> bool {
+    let role = st.user.as_ref().map(|u| u.role.as_str()).unwrap_or("");
+    match role {
+        "owner" => true,
+        "manager" => matches!(
+            perm,
+            "manage_subs"
+                | "record_payment"
+                | "checkin"
+                | "pos"
+                | "pos_manage"
+                | "manage_trainers"
+                | "manage_expenses"
+                | "announcements"
+                | "settings"
+        ),
+        "staff" => matches!(perm, "record_payment" | "checkin" | "pos"),
+        _ => false,
+    }
+}
+
+fn require(ui: &MainWindow, st: &AppState, perm: &str) -> bool {
+    if can(st, perm) {
+        true
+    } else {
+        say(ui, st.lang, "Permission refusée pour votre rôle.", "Permission denied for your role.", true);
+        false
+    }
+}
+
 fn try_sync(st: &AppState) -> Option<String> {
     let cfg = sync::load_cfg()?;
     if cfg.url.is_empty() || cfg.service_key.is_empty() {
@@ -143,6 +177,27 @@ fn refresh_all(ui: &MainWindow, st: &AppState) {
         .iter()
         .map(|s| slint::SharedString::from(*s))
         .collect(),
+    ));
+
+    // users & roles combo (localized)
+    ui.set_roles_model(models(
+        if lang == 1 {
+            vec!["Manager".into(), "Staff".into()]
+        } else {
+            vec!["Manager".into(), "Employé".into()]
+        },
+    ));
+    ui.set_users(models(
+        db.list_users()
+            .iter()
+            .map(|u| UserRow {
+                id: u.id.clone().into(),
+                name: u.name.clone().into(),
+                email: u.email.clone().into(),
+                role: u.role.clone().into(),
+                active: u.active,
+            })
+            .collect(),
     ));
 
     // members
@@ -287,6 +342,7 @@ fn refresh_all(ui: &MainWindow, st: &AppState) {
     // dashboard stats + chart
     let stats = db.stats();
     ui.set_stat_revenue(money(st, stats.revenue_today).into());
+    ui.set_stat_sales(money(st, stats.sales_today).into());
     ui.set_stat_active(stats.active_members.to_string().into());
     ui.set_stat_expiring(stats.expiring_today.to_string().into());
     ui.set_stat_checkins(stats.checkins_today.to_string().into());
@@ -394,6 +450,7 @@ fn after_login(ui: &MainWindow, st: &AppState) {
     ui.set_recovery_mode(false);
     ui.set_user_name(name.into());
     ui.set_user_role(role_label.into());
+    ui.set_user_role_code(st.user.as_ref().map(|u| u.role.clone()).unwrap_or_default().into());
     ui.set_page(0);
     fill_settings(ui, st);
     refresh_all(ui, st);
@@ -519,6 +576,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             st.selected_member_id.clear();
             st.cart.clear();
             ui.set_logged_in(false);
+            ui.set_user_role_code("".into());
             ui.set_page(0);
         });
     }
@@ -643,6 +701,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_delete_member(move || {
             let ui = weak.unwrap();
             let mut st = stc.borrow_mut();
+            if !require(&ui, &st, "delete_member") { return; }
             if st.selected_member_id.is_empty() {
                 say(&ui, st.lang, "Sélectionnez d'abord un membre.", "Select a member first.", true);
                 return;
@@ -666,6 +725,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_create_subscription(move |plan_idx| {
             let ui = weak.unwrap();
             let mut st = stc.borrow_mut();
+            if !require(&ui, &st, "manage_subs") { return; }
             if st.selected_member_id.is_empty() {
                 say(&ui, st.lang, "Sélectionnez un membre (page Membres).", "Select a member (Members page).", true);
                 return;
@@ -694,6 +754,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_add_plan(move |name_fr, name_en, price, days| {
             let ui = weak.unwrap();
             let mut st = stc.borrow_mut();
+            if !require(&ui, &st, "manage_subs") { return; }
             let p = parse_amount(&price);
             let d = parse_int(&days, 30);
             match st.db.add_plan(&name_fr, &name_en, p, d, &actor(&st)) {
@@ -715,6 +776,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_freeze_sub(move |id| {
             let ui = weak.unwrap();
             let st = stc.borrow();
+            if !require(&ui, &st, "manage_subs") { return; }
             match st.db.freeze_subscription(&id, &actor(&st)) {
                 Ok(()) => {
                     refresh_all(&ui, &st);
@@ -730,6 +792,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_unfreeze_sub(move |id| {
             let ui = weak.unwrap();
             let st = stc.borrow();
+            if !require(&ui, &st, "manage_subs") { return; }
             match st.db.unfreeze_subscription(&id, &actor(&st)) {
                 Ok(()) => {
                     refresh_all(&ui, &st);
@@ -745,6 +808,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_renew_sub(move |id| {
             let ui = weak.unwrap();
             let st = stc.borrow();
+            if !require(&ui, &st, "manage_subs") { return; }
             match st.db.renew_subscription(&id, &actor(&st)) {
                 Ok(_) => {
                     refresh_all(&ui, &st);
@@ -762,6 +826,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_record_payment(move |amount, method_idx| {
             let ui = weak.unwrap();
             let mut st = stc.borrow_mut();
+            if !require(&ui, &st, "record_payment") { return; }
             if st.selected_member_id.is_empty() {
                 say(&ui, st.lang, "Sélectionnez un membre (page Membres).", "Select a member (Members page).", true);
                 return;
@@ -792,6 +857,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_checkin(move |code| {
             let ui = weak.unwrap();
             let st = stc.borrow();
+            if !require(&ui, &st, "checkin") { return; }
             match st.db.checkin(&code, &actor(&st)) {
                 Ok(name) => {
                     ui.set_att_code("".into());
@@ -818,6 +884,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_add_trainer(move |name, spec_fr, spec_en| {
             let ui = weak.unwrap();
             let st = stc.borrow();
+            if !require(&ui, &st, "manage_trainers") { return; }
             match st.db.add_trainer(&name, &spec_fr, &spec_en, &actor(&st)) {
                 Ok(_) => {
                     ui.set_tr_name("".into());
@@ -836,6 +903,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_add_class(move |title_fr, title_en, day, start, end, trainer_idx| {
             let ui = weak.unwrap();
             let st = stc.borrow();
+            if !require(&ui, &st, "manage_trainers") { return; }
             let trainers = st.db.list_trainers();
             let tid = if trainer_idx <= 0 {
                 String::new()
@@ -864,6 +932,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_add_product(move |name, price, stock| {
             let ui = weak.unwrap();
             let st = stc.borrow();
+            if !require(&ui, &st, "pos_manage") { return; }
             match st.db.add_product(&name, parse_amount(&price), parse_int(&stock, 0), &actor(&st)) {
                 Ok(_) => {
                     ui.set_pr_name("".into());
@@ -884,6 +953,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut st = stc.borrow_mut();
             let found = st.db.list_products().into_iter().find(|p| p.id == id.to_string());
             if let Some(p) = found {
+                let in_cart = st.cart.iter().find(|c| c.id == p.id).map(|c| c.qty).unwrap_or(0);
+                if p.stock <= in_cart {
+                    say(&ui, st.lang, "Rupture de stock.", "Out of stock.", true);
+                    return;
+                }
                 if let Some(item) = st.cart.iter_mut().find(|c| c.id == p.id) {
                     item.qty += 1;
                 } else {
@@ -915,6 +989,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_checkout(move |method_idx| {
             let ui = weak.unwrap();
             let mut st = stc.borrow_mut();
+            if !require(&ui, &st, "pos") { return; }
             if st.cart.is_empty() {
                 say(&ui, st.lang, "Le panier est vide.", "Cart is empty.", true);
                 return;
@@ -946,6 +1021,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_add_expense(move |title, category, amount| {
             let ui = weak.unwrap();
             let st = stc.borrow();
+            if !require(&ui, &st, "manage_expenses") { return; }
             let cat = if category.trim().is_empty() { "other" } else { category.trim() };
             match st.db.add_expense(&title, cat, parse_amount(&amount), &actor(&st)) {
                 Ok(_) => {
@@ -967,6 +1043,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_add_announcement(move |title_fr, title_en, body_fr, body_en, publish| {
             let ui = weak.unwrap();
             let st = stc.borrow();
+            if !require(&ui, &st, "announcements") { return; }
             let tfr = if title_fr.trim().is_empty() { title_en.trim() } else { title_fr.trim() };
             let ten = if title_en.trim().is_empty() { title_fr.trim() } else { title_en.trim() };
             match st.db.add_announcement(tfr, ten, &body_fr, &body_en, publish, &actor(&st)) {
@@ -993,6 +1070,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_toggle_announcement(move |id| {
             let ui = weak.unwrap();
             let st = stc.borrow();
+            if !require(&ui, &st, "announcements") { return; }
             match st.db.toggle_announcement(&id, &actor(&st)) {
                 Ok(()) => {
                     let _ = try_sync(&st);
@@ -1011,6 +1089,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_save_settings(move || {
             let ui = weak.unwrap();
             let st = stc.borrow();
+            if !require(&ui, &st, "settings") { return; }
             let mut s = st.db.get_settings();
             let name = ui.get_s_name().to_string();
             if !name.trim().is_empty() {
@@ -1053,6 +1132,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_set_open_bool(move |open| {
             let ui = weak.unwrap();
             let st = stc.borrow();
+            if !require(&ui, &st, "settings") { return; }
             let mut s = st.db.get_settings();
             s.is_open = open;
             s.open_mode = "manual".into();
@@ -1083,6 +1163,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_test_supabase(move |url, service, anon| {
             let ui = weak.unwrap();
             let st = stc.borrow();
+            if !require(&ui, &st, "link_supabase") { return; }
             let cfg = sync::SupabaseCfg {
                 url: url.to_string(),
                 service_key: service.to_string(),
@@ -1106,6 +1187,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_link_supabase(move |url, service, anon| {
             let ui = weak.unwrap();
             let st = stc.borrow();
+            if !require(&ui, &st, "link_supabase") { return; }
             let cfg = sync::SupabaseCfg {
                 url: url.to_string(),
                 service_key: service.to_string(),
@@ -1165,6 +1247,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_add_staff(move |name, pin| {
             let ui = weak.unwrap();
             let st = stc.borrow();
+            if !require(&ui, &st, "manage_users") { return; }
             if pin.len() < 4 {
                 say(&ui, st.lang, "PIN trop court (4+ chiffres).", "PIN too short (4+ digits).", true);
                 return;
@@ -1186,6 +1269,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_export_backup(move || {
             let ui = weak.unwrap();
             let st = stc.borrow();
+            if !require(&ui, &st, "settings") { return; }
             let dir = db::app_data_dir().join("backups");
             let _ = std::fs::create_dir_all(&dir);
             let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
@@ -1253,6 +1337,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_seed_demo(move || {
             let ui = weak.unwrap();
             let st = stc.borrow();
+            if !require(&ui, &st, "manage_users") { return; }
             match st.db.seed_demo(&actor(&st)) {
                 Ok(_) => {
                     refresh_all(&ui, &st);
@@ -1274,6 +1359,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_restore_backup(move |path| {
             let ui = weak.unwrap();
             let mut st = stc.borrow_mut();
+            if !require(&ui, &st, "backup_restore") { return; }
             let src = std::path::PathBuf::from(path.trim());
             if !src.exists() {
                 say(&ui, st.lang, "Fichier introuvable. Verifiez le chemin.", "File not found. Check the path.", true);
@@ -1305,6 +1391,128 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 fill_settings(&ui, &st);
                 refresh_all(&ui, &st);
                 say(&ui, st.lang, "Sauvegarde restauree avec succes.", "Backup restored successfully.", false);
+            }
+        });
+    }
+
+
+    // -- user administration (owner only) ----------------------------------------------------------------------------------
+    {
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_add_user(move |name, email, password, pin, role_idx| {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            if !require(&ui, &st, "manage_users") {
+                return;
+            }
+            if name.trim().is_empty() {
+                say(&ui, st.lang, "Nom requis.", "Name required.", true);
+                return;
+            }
+            if email.trim().is_empty() && pin.trim().is_empty() {
+                say(&ui, st.lang, "Donnez un e-mail/mot de passe ou un PIN.", "Provide an email/password or a PIN.", true);
+                return;
+            }
+            if !password.is_empty() && password.len() < 4 {
+                say(&ui, st.lang, "Mot de passe trop court (4+).", "Password too short (4+).", true);
+                return;
+            }
+            if !pin.trim().is_empty() && pin.trim().len() < 4 {
+                say(&ui, st.lang, "PIN trop court (4+).", "PIN too short (4+).", true);
+                return;
+            }
+            if !email.trim().is_empty() && st.db.user_by_email(email.trim()).is_some() {
+                say(&ui, st.lang, "Cet e-mail est déjà utilisé.", "This email is already in use.", true);
+                return;
+            }
+            let role = if role_idx == 0 { "manager" } else { "staff" };
+            let pw_hash = if password.is_empty() { String::new() } else { auth::hash_secret(&password) };
+            let pin_hash = if pin.trim().is_empty() { String::new() } else { auth::hash_secret(pin.trim()) };
+            match st.db.create_user(name.trim(), email.trim(), &pw_hash, role, &pin_hash) {
+                Ok(_) => {
+                    ui.set_us_name("".into());
+                    ui.set_us_email("".into());
+                    ui.set_us_pass("".into());
+                    ui.set_us_pin("".into());
+                    ui.set_us_role(0);
+                    refresh_all(&ui, &st);
+                    let role_label = i18n::pick(st.lang, "Manager", "Manager");
+                    let role_label = if role == "manager" {
+                        role_label
+                    } else {
+                        i18n::pick(st.lang, "Employé", "Staff")
+                    };
+                    say_raw(&ui, i18n::pick(st.lang, &format!("Utilisateur créé : {} ({role_label})", name.trim()), &format!("User created: {} ({role_label})", name.trim())), false);
+                }
+                Err(e) => say_raw(&ui, e, true),
+            }
+        });
+    }
+    {
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_toggle_user(move |id, active| {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            if !require(&ui, &st, "manage_users") {
+                return;
+            }
+            let my_id = st.user.as_ref().map(|u| u.id.clone()).unwrap_or_default();
+            if id.to_string() == my_id {
+                say(&ui, st.lang, "Vous ne pouvez pas désactiver votre propre compte.", "You cannot disable your own account.", true);
+                return;
+            }
+            let users = st.db.list_users();
+            if let Some(target) = users.iter().find(|u| u.id == id.to_string()) {
+                if target.role == "owner" && !active && st.db.active_owner_count() <= 1 {
+                    say(&ui, st.lang, "Dernier propriétaire actif : activation requise.", "Last active owner cannot be disabled.", true);
+                    return;
+                }
+            }
+            match st.db.set_user_active(&id, active) {
+                Ok(()) => {
+                    refresh_all(&ui, &st);
+                    say(&ui, st.lang, "Statut du compte mis à jour.", "Account status updated.", false);
+                }
+                Err(e) => say_raw(&ui, e, true),
+            }
+        });
+    }
+
+    // -- quick sell (one click = one sale) -----------------------------------------------------------------------------------
+    {
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_quick_sell(move |id, method_idx| {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            if !require(&ui, &st, "pos") {
+                return;
+            }
+            let found = st.db.list_products().into_iter().find(|p| p.id == id.to_string());
+            let prod = match found {
+                Some(p) => p,
+                None => {
+                    say(&ui, st.lang, "Produit introuvable.", "Product not found.", true);
+                    return;
+                }
+            };
+            if prod.stock <= 0 {
+                say_raw(&ui, i18n::pick(st.lang, &format!("Rupture de stock : {}", prod.name), &format!("Out of stock: {}", prod.name)), true);
+                return;
+            }
+            let methods = ["cash", "card", "transfer", "other"];
+            let method = methods.get(method_idx.max(0) as usize).copied().unwrap_or("cash");
+            let items = vec![(prod.id.clone(), prod.name.clone(), prod.price, 1)];
+            match st.db.create_sale(&items, method, &actor(&st)) {
+                Ok(total) => {
+                    let label = money(&st, total);
+                    let pname = prod.name.clone();
+                    refresh_all(&ui, &st);
+                    say_raw(&ui, i18n::pick(st.lang, &format!("Vendu : {pname} — {label}"), &format!("Sold: {pname} — {label}")), false);
+                }
+                Err(e) => say_raw(&ui, e, true),
             }
         });
     }

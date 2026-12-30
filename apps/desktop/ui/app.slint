@@ -17,6 +17,7 @@ export struct CartRow    { id: string, name: string, qty: int, line: string }
 export struct ExpenseRow { title: string, category: string, amount: string, date: string }
 export struct AnnouncementRow { id: string, title: string, body: string, published: bool }
 export struct MiniRow    { name: string, info: string, days: int }
+export struct UserRow    { id: string, name: string, email: string, role: string, active: bool }
 
 // ---------------------------------------------------------------------------
 // Reusable components
@@ -217,6 +218,11 @@ export component MainWindow inherits Window {
     in-out property <bool> an-publish: false;
     in-out property <string> st-name: "";
     in-out property <string> st-pin: "";
+    in-out property <string> us-name: "";
+    in-out property <string> us-email: "";
+    in-out property <string> us-pass: "";
+    in-out property <string> us-pin: "";
+    in-out property <int> us-role: 0;
 
     // settings fields
     in-out property <string> s-name: "";
@@ -237,6 +243,10 @@ export component MainWindow inherits Window {
     in-out property <string> sb-status: "";
     in-out property <string> backup-path: "";
     in-out property <string> bk-path: "";
+    in-out property <[UserRow]> users;
+    in-out property <[string]> roles-model;
+    in-out property <string> stat-sales: "0";
+    in-out property <string> user-role-code: "";
 
     animate glow { duration: 2800ms; iteration-count: -1; }
 
@@ -274,6 +284,9 @@ export component MainWindow inherits Window {
     callback set-open-bool(bool);
     callback export-backup();
     callback add-staff(string, string);
+    callback add-user(string, string, string, string, int);
+    callback toggle-user(string, bool);
+    callback quick-sell(string, int);
     callback print-receipt(string);
     callback print-card();
     callback seed-demo();
@@ -455,11 +468,11 @@ export component MainWindow inherits Window {
                 NavItem { icon: @image-url("icons/calendar-check.svg"); label: root.lang == 0 ? "Abonnements" : "Subscriptions"; active: root.page == 2; accent: root.accent; activated => { root.page = 2; } }
                 NavItem { icon: @image-url("icons/credit-card.svg"); label: root.lang == 0 ? "Paiements" : "Payments"; active: root.page == 3; accent: root.accent; activated => { root.page = 3; } }
                 NavItem { icon: @image-url("icons/qr.svg"); label: root.lang == 0 ? "Présences" : "Attendance"; active: root.page == 4; accent: root.accent; activated => { root.page = 4; } }
-                NavItem { icon: @image-url("icons/dumbbell.svg"); label: root.lang == 0 ? "Coachs & cours" : "Coaches & classes"; active: root.page == 5; accent: root.accent; activated => { root.page = 5; } }
+                if root.user-role-code != "staff": NavItem { icon: @image-url("icons/dumbbell.svg"); label: root.lang == 0 ? "Coachs & cours" : "Coaches & classes"; active: root.page == 5; accent: root.accent; activated => { root.page = 5; } }
                 NavItem { icon: @image-url("icons/cart.svg"); label: root.lang == 0 ? "Boutique" : "Shop"; active: root.page == 6; accent: root.accent; activated => { root.page = 6; } }
-                NavItem { icon: @image-url("icons/wallet.svg"); label: root.lang == 0 ? "Dépenses" : "Expenses"; active: root.page == 7; accent: root.accent; activated => { root.page = 7; } }
-                NavItem { icon: @image-url("icons/megaphone.svg"); label: root.lang == 0 ? "Annonces" : "Announcements"; active: root.page == 8; accent: root.accent; activated => { root.page = 8; } }
-                NavItem { icon: @image-url("icons/settings.svg"); label: root.lang == 0 ? "Paramètres" : "Settings"; active: root.page == 9; accent: root.accent; activated => { root.page = 9; } }
+                if root.user-role-code != "staff": NavItem { icon: @image-url("icons/wallet.svg"); label: root.lang == 0 ? "Dépenses" : "Expenses"; active: root.page == 7; accent: root.accent; activated => { root.page = 7; } }
+                if root.user-role-code != "staff": NavItem { icon: @image-url("icons/megaphone.svg"); label: root.lang == 0 ? "Annonces" : "Announcements"; active: root.page == 8; accent: root.accent; activated => { root.page = 8; } }
+                if root.user-role-code == "owner" || root.user-role-code == "manager": NavItem { icon: @image-url("icons/settings.svg"); label: root.lang == 0 ? "Paramètres" : "Settings"; active: root.page == 9; accent: root.accent; activated => { root.page = 9; } }
                 Rectangle { vertical-stretch: 1; background: #00000000; }
                 Text { text: "GymFlow v1.0"; color: #64748b; font-size: 11px; }
                 Text { text: root.user-name; color: white; font-size: 14px; font-weight: 600; }
@@ -708,7 +721,7 @@ export component MainWindow inherits Window {
                                     clicked => { root.record-payment(root.pay-amount, root.pay-method); }
                                 }
                             }
-                            Button {
+                            if root.user-role-code != "staff": Button {
                                 height: 38px;
                                 text: root.lang == 0 ? "Supprimer le membre" : "Delete member";
                                 clicked => { root.delete-member(); }
@@ -758,9 +771,9 @@ export component MainWindow inherits Window {
                                             Text { text: s.days; color: s.days < 0 ? #f87171 : #4ade80; font-size: 13px; font-weight: 700; vertical-alignment: center; }
                                             Text { text: root.lang == 0 ? "jours restants" : "days left"; color: s.days < 0 ? #f87171 : #4ade80; font-size: 12px; vertical-alignment: center; }
                                         }
-                                        if s.status == "active": Button { width: 92px; height: 34px; text: root.lang == 0 ? "Geler" : "Freeze"; clicked => { root.freeze-sub(s.id); } }
-                                        if s.status == "frozen": Button { width: 104px; height: 34px; primary: true; text: root.lang == 0 ? "Réactiver" : "Reactivate"; clicked => { root.unfreeze-sub(s.id); } }
-                                        Button { width: 104px; height: 34px; text: root.lang == 0 ? "Renouveler" : "Renew"; clicked => { root.renew-sub(s.id); } }
+                                        if s.status == "active" && root.user-role-code != "staff": Button { width: 92px; height: 34px; text: root.lang == 0 ? "Geler" : "Freeze"; clicked => { root.freeze-sub(s.id); } }
+                                        if s.status == "frozen" && root.user-role-code != "staff": Button { width: 104px; height: 34px; primary: true; text: root.lang == 0 ? "Réactiver" : "Reactivate"; clicked => { root.unfreeze-sub(s.id); } }
+                                        if root.user-role-code != "staff": Button { width: 104px; height: 34px; text: root.lang == 0 ? "Renouveler" : "Renew"; clicked => { root.renew-sub(s.id); } }
                                     }
                                 }
                             }
@@ -1023,25 +1036,30 @@ export component MainWindow inherits Window {
                             VerticalLayout {
                                 spacing: 6px;
                                 for p in root.products: Rectangle {
-                                    height: 50px; border-radius: 14px;
+                                    height: 68px; border-radius: 16px;
                                     background: #ffffff14; border-width: 1px; border-color: #ffffff26;
                                     HorizontalLayout {
-                                        padding-left: 14px; padding-right: 10px; spacing: 10px;
+                                        padding-left: 8px; padding-right: 10px; spacing: 10px;
                                         VerticalLayout {
-                                            alignment: center; spacing: 2px;
-                                            Text { text: p.name; color: white; font-size: 14px; font-weight: 600; }
+                                            alignment: center;
+                                            Rectangle { width: 5px; height: 38px; border-radius: 3px; background: root.accent; }
+                                        }
+                                        VerticalLayout {
+                                            alignment: center; spacing: 3px; horizontal-stretch: 1;
+                                            Text { text: p.name; color: white; font-size: 16px; font-weight: 700; }
                                             HorizontalLayout { spacing: 3px; Text { text: p.stock; color: p.stock == 0 ? #f87171 : #7dd3fc; font-size: 12px; font-weight: 700; } Text { text: root.lang == 0 ? "en stock" : "in stock"; color: p.stock == 0 ? #f87171 : #7dd3fc; font-size: 12px; } }
                                         }
-                                        Rectangle { horizontal-stretch: 1; background: #00000000; }
-                                        Text { text: p.price; color: #4ade80; font-size: 15px; font-weight: 700; vertical-alignment: center; }
-                                        Button { width: 40px; height: 36px; primary: true; text: "+"; clicked => { root.cart-add(p.id); } }
+                                        Text { text: p.price; color: #4ade80; font-size: 16px; font-weight: 800; vertical-alignment: center; }
+                                        Button { width: 44px; height: 44px; text: "−"; clicked => { root.cart-remove(p.id); } }
+                                        Button { width: 44px; height: 44px; primary: true; text: "+"; clicked => { root.cart-add(p.id); } }
+                                        Button { width: 98px; height: 44px; primary: true; text: root.lang == 0 ? "VENDRE" : "SELL"; clicked => { root.quick-sell(p.id, root.shop-method); } }
                                     }
                                 }
                             }
                         }
                         Rectangle { height: 1px; background: #ffffff30; }
-                        CardTitle { text: root.lang == 0 ? "Ajouter un produit" : "Add a product"; }
-                        HorizontalLayout {
+                        if root.user-role-code != "staff": CardTitle { text: root.lang == 0 ? "Ajouter un produit" : "Add a product"; }
+                        if root.user-role-code != "staff": HorizontalLayout {
                             spacing: 8px;
                             Rectangle { horizontal-stretch: 2; Field { label: root.lang == 0 ? "Nom" : "Name"; placeholder: "Protéine whey"; value <=> root.pr-name; } }
                             Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Prix" : "Price"; placeholder: "4500"; value <=> root.pr-price; } }
@@ -1063,6 +1081,7 @@ export component MainWindow inherits Window {
                             Image { source: @image-url("icons/cart.svg"); width: 24px; height: 24px; colorize: root.accent-light; }
                             CardTitle { text: root.lang == 0 ? "Panier" : "Cart"; }
                         }
+                        Text { text: (root.lang == 0 ? "Ventes du jour : " : "Sales today: ") + root.stat-sales; color: #7dd3fc; font-size: 12px; }
                         ScrollView {
                             vertical-stretch: 1;
                             VerticalLayout {
@@ -1287,7 +1306,7 @@ export component MainWindow inherits Window {
                             Text { text: root.is-open-effective ? (root.lang == 0 ? "Ouvert" : "Open") : (root.lang == 0 ? "Fermé" : "Closed"); color: root.is-open-effective ? #4ade80 : #f87171; font-size: 16px; font-weight: 800; }
                         }
                     }
-                    GlassCard {
+                    if root.user-role-code == "owner": GlassCard {
                         VerticalLayout {
                             padding: 24px; spacing: 14px;
                             CardTitle { text: "Supabase (synchronisation & récupération)"; }
@@ -1317,21 +1336,57 @@ export component MainWindow inherits Window {
                     }
                     HorizontalLayout {
                         spacing: 14px;
-                        GlassCard {
+                        if root.user-role-code == "owner": GlassCard {
                             horizontal-stretch: 1;
                             VerticalLayout {
-                                padding: 24px; spacing: 14px;
-                                CardTitle { text: root.lang == 0 ? "Employés (PIN)" : "Staff (PIN)"; }
-                                Field { label: root.lang == 0 ? "Nom de l'employé" : "Staff name"; value <=> root.st-name; }
-                                Field { label: "PIN"; placeholder: "1234"; password: true; value <=> root.st-pin; }
+                                padding: 24px; spacing: 12px;
+                                CardTitle { text: root.lang == 0 ? "Utilisateurs & rôles" : "Users & roles"; }
+                                ScrollView {
+                                    height: 176px;
+                                    VerticalLayout {
+                                        spacing: 6px;
+                                        for u in root.users: Rectangle {
+                                            height: 48px; border-radius: 12px;
+                                            background: #ffffff12; border-width: 1px; border-color: #ffffff22;
+                                            HorizontalLayout {
+                                                padding-left: 12px; padding-right: 8px; spacing: 9px;
+                                                VerticalLayout {
+                                                    alignment: center;
+                                                    Rectangle { width: 10px; height: 10px; border-radius: 5px; background: u.active ? #4ade80 : #64748b; }
+                                                }
+                                                VerticalLayout {
+                                                    alignment: center; spacing: 1px; horizontal-stretch: 1;
+                                                    Text { text: u.name; color: white; font-size: 13px; font-weight: 600; }
+                                                    Text { text: u.email == "" ? "PIN" : u.email; color: #7dd3fc; font-size: 11px; }
+                                                }
+                                                Text {
+                                                    text: u.role == "owner" ? (root.lang == 0 ? "Propriétaire" : "Owner") : u.role == "manager" ? "Manager" : (root.lang == 0 ? "Employé" : "Staff");
+                                                    color: #bae6fd; font-size: 12px; font-weight: 700; vertical-alignment: center;
+                                                }
+                                                Button { width: 104px; height: 34px; text: u.active ? (root.lang == 0 ? "Désactiver" : "Disable") : (root.lang == 0 ? "Activer" : "Enable"); clicked => { root.toggle-user(u.id, !u.active); } }
+                                            }
+                                        }
+                                    }
+                                }
+                                Rectangle { height: 1px; background: #ffffff30; }
+                                CardTitle { text: root.lang == 0 ? "Nouvel utilisateur" : "New user"; }
+                                Field { label: root.lang == 0 ? "Nom complet" : "Full name"; placeholder: "Sofiane M."; value <=> root.us-name; }
+                                Field { label: root.lang == 0 ? "E-mail (connexion)" : "Email (sign-in)"; placeholder: "manager@gymflow.app"; value <=> root.us-email; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Mot de passe" : "Password"; placeholder: "••••••••"; password: true; value <=> root.us-pass; } }
+                                    Rectangle { horizontal-stretch: 1; Field { label: "PIN (optionnel)"; placeholder: "1234"; password: true; value <=> root.us-pin; } }
+                                }
+                                Text { text: root.lang == 0 ? "Rôle" : "Role"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                                ComboBox { height: 42px; model: root.roles-model; current-index <=> root.us-role; }
                                 Button {
-                                    height: 42px; primary: true;
-                                    text: root.lang == 0 ? "Ajouter l'employé" : "Add staff member";
-                                    clicked => { root.add-staff(root.st-name, root.st-pin); }
+                                    height: 44px; primary: true;
+                                    text: root.lang == 0 ? "Créer l'utilisateur" : "Create user";
+                                    clicked => { root.add-user(root.us-name, root.us-email, root.us-pass, root.us-pin, root.us-role); }
                                 }
                                 Text {
-                                    text: root.lang == 0 ? "Le compte propriétaire est créé une seule fois au premier lancement. Les employés se connectent par PIN sur ce PC."
-                                                         : "The owner account is created only once at first launch. Staff sign in with a PIN on this PC.";
+                                    text: root.lang == 0 ? "Manager : tout sauf les utilisateurs, le lien Supabase et la restauration. Employé : présences, paiements et boutique uniquement."
+                                                         : "Manager: everything except users, Supabase linking and restore. Staff: check-ins, payments and shop only.";
                                     color: #7dd3fc; font-size: 12px;
                                 }
                             }
