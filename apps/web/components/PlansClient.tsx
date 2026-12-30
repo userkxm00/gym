@@ -1,0 +1,53 @@
+'use client';
+
+import { useLang } from './LanguageProvider';
+import { fmtMoney, localize, type Plan } from '@/lib/data';
+import { CalendarIcon, CreditCardIcon, SparkleIcon } from './icons';
+
+export default function PlansClient({ plans, currency }: { plans: Plan[]; currency: string }) {
+  const { lang, t } = useLang();
+
+  return (
+    <div className="container">
+      <div className="page-head">
+        <h1>
+          <span className="page-icon"><CreditCardIcon size={26} /></span> {t.plansTitle}
+        </h1>
+        <p>{t.plansSubtitle}</p>
+      </div>
+
+      <section className="section" style={{ paddingTop: 0 }}>
+        {plans.length === 0 ? (
+          <div className="empty">{t.plansEmpty}</div>
+        ) : (
+          <div className="grid-2">
+            {plans.map((p) => (
+              <div className="card plan-card" key={p.id}>
+                <h3 style={{ marginTop: 6, fontSize: 21 }}>{localize(p.nameEn, p.nameFr, lang)}</h3>
+                <div className="plan-price">
+                  {fmtMoney(p.price, currency, lang)}
+                  <small> / {p.durationDays} {t.daysWord}</small>
+                </div>
+                <p>{localize(p.descriptionEn, p.descriptionFr, lang)}</p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+                  <span className="chip">
+                    <CalendarIcon size={14} /> {p.durationDays} {t.daysWord}
+                  </span>
+                  {p.sessionsCount ? (
+                    <span className="chip">
+                      <CreditCardIcon size={14} /> {p.sessionsCount} {t.sessionsWord}
+                    </span>
+                  ) : (
+                    <span className="chip">
+                      <SparkleIcon size={14} /> {t.unlimited}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

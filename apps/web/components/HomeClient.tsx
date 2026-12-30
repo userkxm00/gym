@@ -1,0 +1,169 @@
+'use client';
+
+import Link from 'next/link';
+import { useLang } from './LanguageProvider';
+import StatusBadge from './StatusBadge';
+import {
+  fmtMoney,
+  fmtTime,
+  localize,
+  whatsappLink,
+  type Announcement,
+  type GymSettings,
+  type Plan,
+} from '@/lib/data';
+import {
+  ArrowRightIcon,
+  CalendarIcon,
+  ClockIcon,
+  MapPinIcon,
+  MegaphoneIcon,
+  MessageIcon,
+  PhoneIcon,
+  SearchIcon,
+  SparkleIcon,
+} from './icons';
+
+interface Props {
+  settings: GymSettings;
+  plans: Plan[];
+  announcement: Announcement | null;
+  initialOpen: boolean;
+}
+
+export default function HomeClient({ settings, plans, announcement, initialOpen }: Props) {
+  const { lang, t } = useLang();
+  const tagline = localize(settings.taglineEn, settings.taglineFr, lang);
+  const wa = whatsappLink(settings);
+
+  return (
+    <>
+      <section
+        className="hero"
+        style={
+          settings.heroImageUrl
+            ? {
+                backgroundImage: `linear-gradient(rgba(2,6,23,.72), rgba(2,6,23,.72)), url(${settings.heroImageUrl})`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              }
+            : undefined
+        }
+      >
+        <div className="container">
+          <span className="hero-badge">
+            <SparkleIcon size={15} /> {t.heroBadge}
+          </span>
+          <h1>{settings.name}</h1>
+          {tagline && <p className="lead">{tagline}</p>}
+          <div className="hero-actions">
+            <Link href="/check" className="btn btn-primary">
+              <SearchIcon size={19} /> {t.ctaCheck}
+            </Link>
+            <Link href="/plans" className="btn">
+              <CalendarIcon size={19} /> {t.ctaPlans}
+            </Link>
+          </div>
+          <div className="hero-status">
+            <StatusBadge settings={settings} initialOpen={initialOpen} />
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="container grid-3">
+          <div className="card">
+            <h3>
+              <span className="card-icon"><ClockIcon size={19} /></span> {t.hoursTitle}
+            </h3>
+            <p className="big">
+              {fmtTime(settings.opensAt)} — {fmtTime(settings.closesAt)}
+            </p>
+            <p>
+              {t.hoursToday} : {initialOpen ? t.open : t.closed}
+            </p>
+          </div>
+
+          <div className="card">
+            <h3>
+              <span className="card-icon"><MapPinIcon size={19} /></span> {t.locationTitle}
+            </h3>
+            <p className="big" style={{ fontSize: 18 }}>{settings.address || '—'}</p>
+            {settings.googleMapsUrl && (
+              <p>
+                <a href={settings.googleMapsUrl} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', gap: 7, alignItems: 'center', fontWeight: 700 }}>
+                  {t.getDirections} <ArrowRightIcon size={16} />
+                </a>
+              </p>
+            )}
+          </div>
+
+          <div className="card">
+            <h3>
+              <span className="card-icon"><PhoneIcon size={19} /></span> {t.contactTitle}
+            </h3>
+            <p className="big" style={{ fontSize: 18 }}>{settings.phone || '—'}</p>
+            <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {settings.phone && (
+                <a className="btn" href={`tel:${settings.phone.replace(/\s/g, '')}`} style={{ padding: '9px 16px', fontSize: 14 }}>
+                  <PhoneIcon size={16} /> {t.callUs}
+                </a>
+              )}
+              {wa !== '#' && (
+                <a className="btn" href={wa} target="_blank" rel="noreferrer" style={{ padding: '9px 16px', fontSize: 14 }}>
+                  <MessageIcon size={16} /> {t.whatsappUs}
+                </a>
+              )}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {announcement && (
+        <section className="section" style={{ paddingTop: 0 }}>
+          <div className="container">
+            <div className="card" style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+              <span className="card-icon" style={{ width: 46, height: 46, borderRadius: 14, display: 'grid', placeItems: 'center', background: 'linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 55%, #22d3ee))', flex: 'none' }}>
+                <MegaphoneIcon size={22} />
+              </span>
+              <div>
+                <h3 style={{ margin: '2px 0 6px' }}>{localize(announcement.titleEn, announcement.titleFr, lang)}</h3>
+                <p>{localize(announcement.bodyEn, announcement.bodyFr, lang)}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="container">
+          <h2 style={{ fontSize: 30, letterSpacing: '-0.02em', margin: '0 0 20px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            {t.navPlans}
+            <Link href="/plans" className="chip" style={{ marginInlineStart: 'auto' }}>
+              {t.ctaPlans} <ArrowRightIcon size={14} />
+            </Link>
+          </h2>
+          <div className="grid-3">
+            {plans.slice(0, 3).map((p) => (
+              <div className="card plan-card" key={p.id}>
+                <h3 style={{ marginTop: 6 }}>{localize(p.nameEn, p.nameFr, lang)}</h3>
+                <div className="plan-price">{fmtMoney(p.price, settings.currency, lang)}</div>
+                <p>{localize(p.descriptionEn, p.descriptionFr, lang)}</p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+                  <span className="chip">
+                    <CalendarIcon size={14} /> {p.durationDays} {t.daysWord}
+                  </span>
+                  {p.sessionsCount ? (
+                    <span className="chip">{p.sessionsCount} {t.sessionsWord}</span>
+                  ) : (
+                    <span className="chip">{t.unlimited}</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}

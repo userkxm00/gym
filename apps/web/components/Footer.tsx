@@ -1,0 +1,76 @@
+'use client';
+
+import Link from 'next/link';
+import { useLang } from './LanguageProvider';
+import { fmtTime, whatsappLink, type GymSettings } from '@/lib/data';
+import {
+  ClockIcon,
+  FacebookIcon,
+  InstagramIcon,
+  MapPinIcon,
+  MessageIcon,
+  PhoneIcon,
+} from './icons';
+
+export default function Footer({ settings }: { settings: GymSettings }) {
+  const { t } = useLang();
+  const year = new Date().getFullYear();
+  const wa = whatsappLink(settings);
+
+  return (
+    <footer className="site-footer">
+      <div className="container">
+        <div className="footer-inner">
+          <div>
+            <h4>{settings.name}</h4>
+            <p>{t.footerText}</p>
+          </div>
+
+          <div className="footer-col">
+            <h4>{t.contactTitle}</h4>
+            {settings.phone && (
+              <a href={`tel:${settings.phone.replace(/\s/g, '')}`}>
+                <PhoneIcon size={17} /> {settings.phone}
+              </a>
+            )}
+            {wa !== '#' && (
+              <a href={wa} target="_blank" rel="noreferrer">
+                <MessageIcon size={17} /> {t.whatsappUs}
+              </a>
+            )}
+            {settings.address && (
+              <a href={settings.googleMapsUrl || undefined} target={settings.googleMapsUrl ? '_blank' : undefined} rel="noreferrer">
+                <MapPinIcon size={17} /> {settings.address}
+              </a>
+            )}
+          </div>
+
+          <div className="footer-col">
+            <h4>{t.hoursTitle}</h4>
+            <p style={{ display: 'flex', gap: 9, alignItems: 'center', margin: 0 }}>
+              <ClockIcon size={17} /> {fmtTime(settings.opensAt)} — {fmtTime(settings.closesAt)}
+            </p>
+            {settings.instagram && (
+              <a href={settings.instagram} target="_blank" rel="noreferrer">
+                <InstagramIcon size={17} /> Instagram
+              </a>
+            )}
+            {settings.facebook && (
+              <a href={settings.facebook} target="_blank" rel="noreferrer">
+                <FacebookIcon size={17} /> Facebook
+              </a>
+            )}
+            <Link href="/check">{t.navCheck}</Link>
+          </div>
+        </div>
+
+        <div className="footer-bottom">
+          <span>
+            © {year} {settings.name} — {t.rights}
+          </span>
+          <span>GymFlow</span>
+        </div>
+      </div>
+    </footer>
+  );
+}
