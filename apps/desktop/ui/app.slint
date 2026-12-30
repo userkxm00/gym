@@ -1,5 +1,5 @@
 // GymFlow desktop — full Slint UI (pure Rust).
-// Native Windows design, SVG icons, FR (lang=0) / EN (lang=1) everywhere.
+// Apple Liquid Glass design, SVG icons, FR (lang=0) / EN (lang=1) everywhere.
 
 import { Button, LineEdit, ComboBox, CheckBox, ScrollView } from "std-widgets";
 
@@ -48,7 +48,7 @@ component NavItem inherits Rectangle {
     in property <color> accent: #0ea5e9;
     callback activated;
     height: 44px;
-    border-radius: 14px;
+    border-radius: 22px;
     background: root.active ? #ffffff3d : ta.has-hover ? #ffffff1e : #00000000;
     border-width: root.active ? 1px : 0px;
     border-color: root.active ? #ffffff40 : #ffffff1f;
@@ -116,7 +116,7 @@ component StatTile inherits Rectangle {
         width: parent.width - 28px;
         height: 1px;
         border-radius: 1px;
-        background: #ffffff40;
+        background: #ffffff59;
     }
 }
 
@@ -135,7 +135,7 @@ component GlassCard inherits Rectangle {
         width: parent.width - 36px;
         height: 1px;
         border-radius: 1px;
-        background: #ffffff40;
+        background: #ffffff59;
     }
 }
 
@@ -149,7 +149,6 @@ component CardTitle inherits Text {
 // Main window
 // ---------------------------------------------------------------------------
 export component MainWindow inherits Window {
-    default-font-family: "Segoe UI";
     title: "GymFlow";
     width: 1280px;
     height: 820px;
@@ -327,23 +326,23 @@ export component MainWindow inherits Window {
     // ---- background --------------------------------------------------------
     Rectangle {
         x: 0px; y: 0px; width: root.width; height: root.height;
-        background: @linear-gradient(135deg, #030b1d 0%, root.accent-deep 58%, #081120 100%);
+        background: @linear-gradient(135deg, #030b1d 0%, root.accent-deep 46%, root.accent 100%);
     }
     Rectangle {
         x: 60px; y: -90px; width: 420px; height: 420px; border-radius: 210px;
-        background: root.accent; opacity: root.glow * 0.2;
+        background: root.accent; opacity: root.glow * 0.48;
     }
     Rectangle {
         x: root.width - 380px; y: root.height - 300px; width: 340px; height: 340px; border-radius: 170px;
-        background: root.accent-light; opacity: (1.0 - root.glow) * 0.18;
+        background: root.accent-light; opacity: (1.0 - root.glow) * 0.4;
     }
     Rectangle {
         x: 180px; y: root.height - 180px; width: 220px; height: 220px; border-radius: 110px;
-        background: root.accent-deep; opacity: root.glow * 0.3;
+        background: root.accent-deep; opacity: root.glow * 0.7;
     }
     Rectangle {
         x: root.width - 520px; y: -160px; width: 380px; height: 380px; border-radius: 190px;
-        background: #ffffff; opacity: 0.03;
+        background: #ffffff; opacity: 0.1;
     }
 
     // ---- first-run setup -----------------------------------------------------
@@ -554,7 +553,7 @@ export component MainWindow inherits Window {
                     drop-shadow-blur: 14px; drop-shadow-color: #00000050;
                     Rectangle {
                         x: 14px; y: 1px; width: parent.width - 28px; height: 1px; border-radius: 1px;
-                        background: #ffffff40;
+                        background: #ffffff59;
                     }
                     HorizontalLayout {
                         padding-left: 12px; spacing: 8px;

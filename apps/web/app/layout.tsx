@@ -2,8 +2,6 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { Metadata } from 'next';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/manrope';
-import '@fontsource-variable/newsreader';
-import '@fontsource-variable/newsreader/wght-italic.css';
 import './globals.css';
 import LanguageProvider from '@/components/LanguageProvider';
 import ThemeProvider from '@/components/ThemeProvider';
@@ -11,6 +9,7 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import RevealOnScroll from '@/components/RevealOnScroll';
 import BackToTop from '@/components/BackToTop';
+import GlassLight from '@/components/GlassLight';
 import { fetchSettings } from '@/lib/data';
 
 export const dynamic = 'force-dynamic';
@@ -36,6 +35,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <Footer settings={settings} />
             <RevealOnScroll />
             <BackToTop />
+            <GlassLight />
           </ThemeProvider>
         </LanguageProvider>
       </body>

@@ -20,6 +20,9 @@ export default function Footer({ settings }: { settings: GymSettings }) {
   return (
     <footer className="site-footer">
       <div className="container">
+        <div className="footer-giant" aria-hidden="true">
+          {settings.name}
+        </div>
         <div className="footer-inner">
           <div>
             <h4>{settings.name}</h4>
