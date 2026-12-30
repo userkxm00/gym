@@ -22,29 +22,6 @@ export struct UserRow    { id: string, name: string, email: string, role: string
 // ---------------------------------------------------------------------------
 // Reusable components
 // ---------------------------------------------------------------------------
-component Field inherits Rectangle {
-    in-out property <string> value;
-    in property <string> label;
-    in property <string> placeholder;
-    in property <bool> password: false;
-    in property <color> accent: #0ea5e9;
-    in property <color> accent-deep: #075985;
-    in property <color> accent-light: #38bdf8;
-    height: 64px;
-    background: #00000000;
-    VerticalLayout {
-        spacing: 4px;
-        Text { text: root.label; color: #e0f2fe; font-size: 12px; font-weight: 600; overflow: elide; }
-        GTextField {
-            accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
-            height: 42px;
-            placeholder-text: root.placeholder;
-            password: root.password;
-            text <=> root.value;
-        }
-    }
-}
-
 component GTextField inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder-text;
@@ -54,6 +31,7 @@ component GTextField inherits Rectangle {
     in property <color> accent-light: #38bdf8;
     callback edited;
     callback accepted;
+    in property <bool> enabled: true;
     min-width: 56px;
     height: 42px;
     border-radius: 12px;
@@ -68,6 +46,7 @@ component GTextField inherits Rectangle {
         input := TextInput {
             text <=> root.text;
             single-line: true;
+            enabled: root.enabled;
             input-type: root.password ? InputType.password : InputType.text;
             vertical-alignment: center;
             color: #eef6ff;
@@ -95,6 +74,7 @@ component GButton inherits Rectangle {
     in property <string> text;
     in property <bool> primary: false;
     in property <bool> show-icon: false;
+    in property <bool> enabled: true;
     in property <color> accent: #0ea5e9;
     in property <color> accent-deep: #075985;
     in property <color> accent-light: #38bdf8;
@@ -141,6 +121,29 @@ component GButton inherits Rectangle {
         mouse-cursor: pointer;
         enabled: root.enabled;
         clicked => { root.clicked(); }
+    }
+}
+
+component Field inherits Rectangle {
+    in-out property <string> value;
+    in property <string> label;
+    in property <string> placeholder;
+    in property <bool> password: false;
+    in property <color> accent: #0ea5e9;
+    in property <color> accent-deep: #075985;
+    in property <color> accent-light: #38bdf8;
+    height: 64px;
+    background: #00000000;
+    VerticalLayout {
+        spacing: 4px;
+        Text { text: root.label; color: #e0f2fe; font-size: 12px; font-weight: 600; overflow: elide; }
+        GTextField {
+            accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
+            height: 42px;
+            placeholder-text: root.placeholder;
+            password: root.password;
+            text <=> root.value;
+        }
     }
 }
 
