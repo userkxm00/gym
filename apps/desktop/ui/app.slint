@@ -48,7 +48,7 @@ component NavItem inherits Rectangle {
     in property <color> accent: #0ea5e9;
     callback activated;
     height: 44px;
-    border-radius: 12px;
+    border-radius: 22px;
     background: root.active ? #ffffff3d : ta.has-hover ? #ffffff1e : #00000000;
     border-width: root.active ? 1px : 0px;
     border-color: root.active ? #ffffff40 : #ffffff1f;
@@ -77,6 +77,14 @@ component NavItem inherits Rectangle {
             font-weight: root.active ? 700 : 500;
             vertical-alignment: center;
         }
+    }
+    Rectangle {
+        x: 12px;
+        y: 1px;
+        width: root.active ? parent.width - 24px : 0px;
+        height: 1px;
+        border-radius: 1px;
+        background: #ffffff80;
     }
     ta := TouchArea { clicked => { root.activated(); } }
 }
@@ -478,10 +486,12 @@ export component MainWindow inherits Window {
 
     // ---- main app ---------------------------------------------------------------
     if root.logged-in: HorizontalLayout {
+        padding: 14px;
+        spacing: 14px;
         // Sidebar
         GlassCard {
             width: 262px;
-            border-radius: 0px;
+            border-radius: 26px;
             background: #ffffff17;
             border-color: #ffffff38;
             VerticalLayout {

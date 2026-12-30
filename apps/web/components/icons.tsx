@@ -21,6 +21,9 @@ function base({ size = 22, children, ...props }: IconProps) {
   );
 }
 
+export const HomeIcon = (p: IconProps) =>
+  base({ ...p, children: (<><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="M9 22V12h6v10" /></>) });
+
 export const DumbbellIcon = (p: IconProps) =>
   base({ ...p, children: (<><path d="M7 7v10" /><path d="M4 10v4" /><path d="M17 7v10" /><path d="M20 10v4" /><path d="M7 12h10" /></>) });
 
