@@ -81,6 +81,13 @@ jobs:
             $found = Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter makensis.exe -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($found) { $makensis = $found.FullName }
           }
+          foreach ($cand in @("C:\Program Files (x86)\NSIS\makensis.exe", "C:\Program Files\NSIS\makensis.exe")) {
+            if (-not $makensis -and (Test-Path $cand)) { $makensis = $cand }
+          }
+          if (-not $makensis) {
+            $found = Get-ChildItem "C:\Program Files (x86)", "C:\Program Files", "C:\ProgramData\chocolatey" -Recurse -Filter makensis.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $makensis = $found.FullName }
+          }
           if (-not $makensis) {
             Write-Host "::error::makensis not found (choco/winget fallback failed)"
             exit 0
