@@ -1,5 +1,5 @@
 // GymFlow desktop — full Slint UI (pure Rust).
-// Aqua-glass design, SVG icons, FR (lang=0) / EN (lang=1) everywhere.
+// Apple Liquid Glass design, SVG icons, FR (lang=0) / EN (lang=1) everywhere.
 
 import { Button, LineEdit, ComboBox, CheckBox, ScrollView } from "std-widgets";
 
@@ -49,9 +49,11 @@ component NavItem inherits Rectangle {
     callback activated;
     height: 44px;
     border-radius: 12px;
-    background: root.active ? #ffffff2e : ta.has-hover ? #ffffff14 : #00000000;
+    background: root.active ? #ffffff3d : ta.has-hover ? #ffffff1e : #00000000;
     border-width: root.active ? 1px : 0px;
     border-color: root.active ? #ffffff40 : #ffffff1f;
+    drop-shadow-blur: root.active ? 12px : 0px;
+    drop-shadow-color: #00000040;
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 12px;
@@ -85,11 +87,11 @@ component StatTile inherits Rectangle {
     in property <color> accent-light: #38bdf8;
     height: 98px;
     border-radius: 18px;
-    background: #ffffff1a;
+    background: #ffffff26;
     border-width: 1px;
-    border-color: #ffffff26;
-    drop-shadow-blur: 18px;
-    drop-shadow-color: #00000040;
+    border-color: #ffffff42;
+    drop-shadow-blur: 22px;
+    drop-shadow-color: #00000059;
     VerticalLayout {
         padding: 16px;
         spacing: 6px;
@@ -97,15 +99,33 @@ component StatTile inherits Rectangle {
         Text { text: root.value; color: root.accent-light; font-size: 28px; font-weight: 800; }
         Text { text: root.label; color: #bae6fd; font-size: 12px; }
     }
+    Rectangle {
+        x: 14px;
+        y: 1px;
+        width: parent.width - 28px;
+        height: 1px;
+        border-radius: 1px;
+        background: #ffffff59;
+    }
 }
 
 component GlassCard inherits Rectangle {
     border-radius: 24px;
-    background: #ffffff14;
+    background: #ffffff1f;
     border-width: 1px;
-    border-color: #ffffff30;
-    drop-shadow-blur: 28px;
-    drop-shadow-color: #00000059;
+    border-color: #ffffff42;
+    drop-shadow-blur: 30px;
+    drop-shadow-offset-y: 10px;
+    drop-shadow-color: #00000066;
+    @children
+    Rectangle {
+        x: 18px;
+        y: 1px;
+        width: parent.width - 36px;
+        height: 1px;
+        border-radius: 1px;
+        background: #ffffff59;
+    }
 }
 
 component CardTitle inherits Text {
@@ -295,19 +315,23 @@ export component MainWindow inherits Window {
     // ---- background --------------------------------------------------------
     Rectangle {
         x: 0px; y: 0px; width: root.width; height: root.height;
-        background: @linear-gradient(135deg, #020617 0%, root.accent-deep 52%, root.accent 100%);
+        background: @linear-gradient(135deg, #030b1d 0%, root.accent-deep 46%, root.accent 100%);
     }
     Rectangle {
         x: 60px; y: -90px; width: 420px; height: 420px; border-radius: 210px;
-        background: root.accent; opacity: root.glow * 0.32;
+        background: root.accent; opacity: root.glow * 0.48;
     }
     Rectangle {
         x: root.width - 380px; y: root.height - 300px; width: 340px; height: 340px; border-radius: 170px;
-        background: root.accent-light; opacity: (1.0 - root.glow) * 0.28;
+        background: root.accent-light; opacity: (1.0 - root.glow) * 0.4;
     }
     Rectangle {
         x: 180px; y: root.height - 180px; width: 220px; height: 220px; border-radius: 110px;
-        background: root.accent-deep; opacity: root.glow * 0.55;
+        background: root.accent-deep; opacity: root.glow * 0.7;
+    }
+    Rectangle {
+        x: root.width - 520px; y: -160px; width: 380px; height: 380px; border-radius: 190px;
+        background: #ffffff; opacity: 0.1;
     }
 
     // ---- first-run setup -----------------------------------------------------
@@ -382,9 +406,9 @@ export component MainWindow inherits Window {
                     }
                     HorizontalLayout {
                         spacing: 8px;
-                        Rectangle { horizontal-stretch: 1; height: 1px; background: #ffffff30; }
+                        Rectangle { horizontal-stretch: 1; height: 1px; background: #ffffff42; }
                         Text { text: root.lang == 0 ? "ou PIN employé" : "or staff PIN"; color: #7dd3fc; font-size: 12px; }
-                        Rectangle { horizontal-stretch: 1; height: 1px; background: #ffffff30; }
+                        Rectangle { horizontal-stretch: 1; height: 1px; background: #ffffff42; }
                     }
                     HorizontalLayout {
                         spacing: 8px;
@@ -458,6 +482,8 @@ export component MainWindow inherits Window {
         GlassCard {
             width: 262px;
             border-radius: 0px;
+            background: #ffffff17;
+            border-color: #ffffff38;
             VerticalLayout {
                 padding: 20px; spacing: 8px;
                 Text { text: root.gym-name; color: white; font-size: 22px; font-weight: 800; }
@@ -512,6 +538,10 @@ export component MainWindow inherits Window {
                     background: root.is-open-effective ? #14532d99 : #7f1d1d99;
                     border-width: 1px; border-color: root.is-open-effective ? #4ade80 : #f87171;
                     drop-shadow-blur: 14px; drop-shadow-color: #00000050;
+                    Rectangle {
+                        x: 14px; y: 1px; width: parent.width - 28px; height: 1px; border-radius: 1px;
+                        background: #ffffff59;
+                    }
                     HorizontalLayout {
                         padding-left: 12px; spacing: 8px;
                         Rectangle {
@@ -646,8 +676,8 @@ export component MainWindow inherits Window {
                                 spacing: 6px;
                                 for m in root.members: Rectangle {
                                     height: 56px; border-radius: 14px;
-                                    background: root.selected-member-id == m.id ? #0284c780 : ta.has-hover ? #ffffff24 : #ffffff14;
-                                    border-width: 1px; border-color: #ffffff26;
+                                    background: root.selected-member-id == m.id ? #0284c780 : ta.has-hover ? #ffffff24 : #ffffff1e;
+                                    border-width: 1px; border-color: #ffffff38;
                                     HorizontalLayout {
                                         padding-left: 14px; padding-right: 14px; spacing: 10px;
                                         VerticalLayout {
@@ -692,7 +722,7 @@ export component MainWindow inherits Window {
                                 text: root.lang == 0 ? "Ajouter le membre" : "Add member";
                                 clicked => { root.add-member(root.mf-name, root.mf-phone, root.mf-email); }
                             }
-                            Rectangle { height: 1px; background: #ffffff30; }
+                            Rectangle { height: 1px; background: #ffffff42; }
                             CardTitle { text: root.lang == 0 ? "Membre sélectionné" : "Selected member"; }
                             if root.sel-name != "": VerticalLayout {
                                 spacing: 7px;
@@ -757,7 +787,7 @@ export component MainWindow inherits Window {
                                 spacing: 6px;
                                 for s in root.subs: Rectangle {
                                     height: 52px; border-radius: 14px;
-                                    background: #ffffff14; border-width: 1px; border-color: #ffffff26;
+                                    background: #ffffff1e; border-width: 1px; border-color: #ffffff38;
                                     HorizontalLayout {
                                         padding-left: 14px; padding-right: 10px; spacing: 8px;
                                         VerticalLayout {
@@ -795,7 +825,7 @@ export component MainWindow inherits Window {
                                 text: root.lang == 0 ? "Ajouter la formule" : "Add plan";
                                 clicked => { root.add-plan(root.np-name-fr, root.np-name-en, root.np-price, root.np-days); }
                             }
-                            Rectangle { height: 1px; background: #ffffff30; }
+                            Rectangle { height: 1px; background: #ffffff42; }
                             Text {
                                 text: root.lang == 0 ? "Astuce : sélectionnez un membre (page Membres), choisissez la formule, puis « Créer l'abonnement »."
                                                      : "Tip: select a member (Members page), pick the plan, then « Create subscription ».";
@@ -852,7 +882,7 @@ export component MainWindow inherits Window {
                                 spacing: 6px;
                                 for p in root.payments: Rectangle {
                                     height: 46px; border-radius: 12px;
-                                    background: #ffffff12; border-width: 1px; border-color: #ffffff22;
+                                    background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
                                     HorizontalLayout {
                                         padding-left: 14px; padding-right: 14px; spacing: 10px;
                                         Text { text: p.date; color: #7dd3fc; font-size: 12px; vertical-alignment: center; width: 84px; }
@@ -919,7 +949,7 @@ export component MainWindow inherits Window {
                                 spacing: 6px;
                                 for a in root.attendance: Rectangle {
                                     height: 44px; border-radius: 12px;
-                                    background: #ffffff12; border-width: 1px; border-color: #ffffff22;
+                                    background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
                                     HorizontalLayout {
                                         padding-left: 14px; padding-right: 14px; spacing: 10px;
                                         Text { text: a.time; color: #38bdf8; font-size: 14px; font-weight: 700; vertical-alignment: center; width: 60px; }
@@ -948,7 +978,7 @@ export component MainWindow inherits Window {
                                 spacing: 6px;
                                 for t in root.trainers: Rectangle {
                                     height: 52px; border-radius: 14px;
-                                    background: #ffffff14; border-width: 1px; border-color: #ffffff26;
+                                    background: #ffffff1e; border-width: 1px; border-color: #ffffff38;
                                     HorizontalLayout {
                                         padding-left: 14px; spacing: 10px;
                                         Text { text: t.name; color: white; font-size: 15px; font-weight: 600; vertical-alignment: center; }
@@ -958,7 +988,7 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
-                        Rectangle { height: 1px; background: #ffffff30; }
+                        Rectangle { height: 1px; background: #ffffff42; }
                         CardTitle { text: root.lang == 0 ? "Planning des cours" : "Class schedule"; }
                         ScrollView {
                             height: 220px;
@@ -966,7 +996,7 @@ export component MainWindow inherits Window {
                                 spacing: 6px;
                                 for c in root.classes: Rectangle {
                                     height: 44px; border-radius: 12px;
-                                    background: #ffffff12; border-width: 1px; border-color: #ffffff22;
+                                    background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
                                     HorizontalLayout {
                                         padding-left: 14px; padding-right: 14px; spacing: 10px;
                                         Text {
@@ -999,7 +1029,7 @@ export component MainWindow inherits Window {
                                 text: root.lang == 0 ? "Ajouter le coach" : "Add coach";
                                 clicked => { root.add-trainer(root.tr-name, root.tr-spec-fr, root.tr-spec-en); }
                             }
-                            Rectangle { height: 1px; background: #ffffff30; }
+                            Rectangle { height: 1px; background: #ffffff42; }
                             CardTitle { text: root.lang == 0 ? "Nouveau cours" : "New class"; }
                             Field { label: root.lang == 0 ? "Titre (fr)" : "Title (FR)"; placeholder: "Cardio du matin"; value <=> root.cl-title-fr; }
                             Field { label: "Title (EN)"; placeholder: "Morning cardio"; value <=> root.cl-title-en; }
@@ -1037,7 +1067,7 @@ export component MainWindow inherits Window {
                                 spacing: 6px;
                                 for p in root.products: Rectangle {
                                     height: 68px; border-radius: 16px;
-                                    background: #ffffff14; border-width: 1px; border-color: #ffffff26;
+                                    background: #ffffff1e; border-width: 1px; border-color: #ffffff38;
                                     HorizontalLayout {
                                         padding-left: 8px; padding-right: 10px; spacing: 10px;
                                         VerticalLayout {
@@ -1057,7 +1087,7 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
-                        Rectangle { height: 1px; background: #ffffff30; }
+                        Rectangle { height: 1px; background: #ffffff42; }
                         if root.user-role-code != "staff": CardTitle { text: root.lang == 0 ? "Ajouter un produit" : "Add a product"; }
                         if root.user-role-code != "staff": HorizontalLayout {
                             spacing: 8px;
@@ -1088,7 +1118,7 @@ export component MainWindow inherits Window {
                                 spacing: 6px;
                                 for c in root.cart: Rectangle {
                                     height: 46px; border-radius: 12px;
-                                    background: #ffffff12; border-width: 1px; border-color: #ffffff22;
+                                    background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
                                     HorizontalLayout {
                                         padding-left: 12px; padding-right: 8px; spacing: 8px;
                                         Text { text: c.name; color: white; font-size: 13px; horizontal-stretch: 1; vertical-alignment: center; }
@@ -1156,7 +1186,7 @@ export component MainWindow inherits Window {
                                 spacing: 6px;
                                 for e in root.expenses: Rectangle {
                                     height: 46px; border-radius: 12px;
-                                    background: #ffffff12; border-width: 1px; border-color: #ffffff22;
+                                    background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
                                     HorizontalLayout {
                                         padding-left: 14px; padding-right: 14px; spacing: 10px;
                                         Text { text: e.date; color: #7dd3fc; font-size: 12px; vertical-alignment: center; width: 84px; }
@@ -1186,7 +1216,7 @@ export component MainWindow inherits Window {
                                 spacing: 6px;
                                 for a in root.announcements: Rectangle {
                                     height: 58px; border-radius: 14px;
-                                    background: #ffffff14; border-width: 1px; border-color: #ffffff26;
+                                    background: #ffffff1e; border-width: 1px; border-color: #ffffff38;
                                     HorizontalLayout {
                                         padding-left: 14px; padding-right: 10px; spacing: 10px;
                                         VerticalLayout {
@@ -1347,7 +1377,7 @@ export component MainWindow inherits Window {
                                         spacing: 6px;
                                         for u in root.users: Rectangle {
                                             height: 48px; border-radius: 12px;
-                                            background: #ffffff12; border-width: 1px; border-color: #ffffff22;
+                                            background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
                                             HorizontalLayout {
                                                 padding-left: 12px; padding-right: 8px; spacing: 9px;
                                                 VerticalLayout {
@@ -1368,7 +1398,7 @@ export component MainWindow inherits Window {
                                         }
                                     }
                                 }
-                                Rectangle { height: 1px; background: #ffffff30; }
+                                Rectangle { height: 1px; background: #ffffff42; }
                                 CardTitle { text: root.lang == 0 ? "Nouvel utilisateur" : "New user"; }
                                 Field { label: root.lang == 0 ? "Nom complet" : "Full name"; placeholder: "Sofiane M."; value <=> root.us-name; }
                                 Field { label: root.lang == 0 ? "E-mail (connexion)" : "Email (sign-in)"; placeholder: "manager@gymflow.app"; value <=> root.us-email; }
@@ -1407,7 +1437,7 @@ export component MainWindow inherits Window {
                                     clicked => { root.export-backup(); }
                                 }
                                 Text { text: root.backup-path; color: #86efac; font-size: 12px; }
-                                Rectangle { height: 1px; background: #ffffff30; }
+                                Rectangle { height: 1px; background: #ffffff42; }
                                 Field { label: root.lang == 0 ? "Restaurer depuis un fichier (.db)" : "Restore from a (.db) file"; placeholder: "C:\\Users\\...\\gymflow-backup-....db"; value <=> root.bk-path; }
                                 Button {
                                     height: 42px;
