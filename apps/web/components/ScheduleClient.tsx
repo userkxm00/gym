@@ -18,6 +18,13 @@ export default function ScheduleClient({ classes }: { classes: GymClass[] }) {
     return [...map.entries()].sort((a, b) => a[0] - b[0]);
   }, [classes]);
 
+  const todayIdx = useMemo(() => {
+    const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const wd = new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(new Date());
+    const js = names.indexOf(wd);
+    return js === 0 ? 6 : Math.max(0, js - 1);
+  }, []);
+
   return (
     <div className="container">
       <div className="page-head">
@@ -32,12 +39,12 @@ export default function ScheduleClient({ classes }: { classes: GymClass[] }) {
           <div className="empty">{t.scheduleEmpty}</div>
         ) : (
           byDay.map(([day, dayClasses]) => (
-            <div className="schedule-day" key={day}>
+            <div className={day === todayIdx ? 'schedule-day today' : 'schedule-day'} key={day}>
               <h3>
                 <span className="card-icon" style={{ width: 36, height: 36, borderRadius: 11, display: 'grid', placeItems: 'center', background: 'linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 55%, #22d3ee))' }}>
                   <CalendarIcon size={18} />
                 </span>
-                {weekdayName(day, lang)}
+                {weekdayName(day, lang)}{day === todayIdx && (<span className="chip today-badge" style={{ marginInlineStart: 4 }}>{lang === 'fr' ? "Aujourd'hui" : 'Today'}</span>)}
               </h3>
               {dayClasses.map((c) => (
                 <div className="schedule-row" key={c.id}>

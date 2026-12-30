@@ -133,9 +133,18 @@ export default function CheckPage() {
           </form>
 
           {demo && (
-            <p className="demo-hint">
-              <SparkleIcon size={17} /> <span>{t.demoHint}</span>
-            </p>
+            <>
+              <p className="demo-hint">
+                <SparkleIcon size={17} /> <span>{t.demoHint}</span>
+              </p>
+              <button
+                type="button"
+                className="chip demo-chip"
+                onClick={() => setIdentifier('0550000000')}
+              >
+                <SparkleIcon size={14} /> 0550 00 00 00
+              </button>
+            </>
           )}
 
           {result && meta && (

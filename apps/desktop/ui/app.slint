@@ -26,13 +26,13 @@ component Field inherits Rectangle {
     in property <string> label;
     in property <string> placeholder;
     in property <bool> password: false;
-    height: 60px;
+    height: 64px;
     background: #00000000;
     VerticalLayout {
         spacing: 4px;
         Text { text: root.label; color: #e0f2fe; font-size: 12px; font-weight: 600; }
         LineEdit {
-            height: 38px;
+            height: 42px;
             placeholder-text: root.placeholder;
             input-type: root.password ? password : text;
             text <=> root.value;
@@ -93,7 +93,7 @@ component StatTile inherits Rectangle {
         padding: 16px;
         spacing: 6px;
         alignment: center;
-        Text { text: root.value; color: root.accent-light; font-size: 24px; font-weight: 800; }
+        Text { text: root.value; color: root.accent-light; font-size: 28px; font-weight: 800; }
         Text { text: root.label; color: #bae6fd; font-size: 12px; }
     }
 }
@@ -443,7 +443,7 @@ export component MainWindow inherits Window {
     if root.logged-in: HorizontalLayout {
         // Sidebar
         GlassCard {
-            width: 248px;
+            width: 262px;
             border-radius: 0px;
             VerticalLayout {
                 padding: 20px; spacing: 8px;
@@ -461,6 +461,7 @@ export component MainWindow inherits Window {
                 NavItem { icon: @image-url("icons/megaphone.svg"); label: root.lang == 0 ? "Annonces" : "Announcements"; active: root.page == 8; accent: root.accent; activated => { root.page = 8; } }
                 NavItem { icon: @image-url("icons/settings.svg"); label: root.lang == 0 ? "Paramètres" : "Settings"; active: root.page == 9; accent: root.accent; activated => { root.page = 9; } }
                 Rectangle { vertical-stretch: 1; background: #00000000; }
+                Text { text: "GymFlow v1.0"; color: #64748b; font-size: 11px; }
                 Text { text: root.user-name; color: white; font-size: 14px; font-weight: 600; }
                 Text { text: root.user-role; color: #7dd3fc; font-size: 12px; }
                 Button {
@@ -472,8 +473,8 @@ export component MainWindow inherits Window {
         }
 
         VerticalLayout {
-            padding: 20px;
-            spacing: 14px;
+            padding: 22px;
+            spacing: 18px;
 
             // Top bar
             HorizontalLayout {
@@ -564,7 +565,7 @@ export component MainWindow inherits Window {
                         GlassCard {
                             horizontal-stretch: 1;
                             VerticalLayout {
-                                padding: 22px; spacing: 10px;
+                                padding: 24px; spacing: 14px;
                                 CardTitle { text: root.lang == 0 ? "Expirent bientôt (7 jours)" : "Expiring soon (7 days)"; }
                                 for r in root.expiring: HorizontalLayout {
                                     spacing: 8px;
@@ -581,8 +582,17 @@ export component MainWindow inherits Window {
                         GlassCard {
                             width: 300px;
                             VerticalLayout {
-                                padding: 22px; spacing: 10px;
+                                padding: 24px; spacing: 14px;
                                 CardTitle { text: root.lang == 0 ? "Actions rapides" : "Quick actions"; }
+                                HorizontalLayout {
+                                    spacing: 9px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle { width: 12px; height: 12px; border-radius: 6px; background: root.is-open-effective ? #4ade80 : #f87171; }
+                                    }
+                                    Text { text: root.is-open-effective ? (root.lang == 0 ? "Salle ouverte" : "Gym open") : (root.lang == 0 ? "Salle fermée" : "Gym closed"); color: white; font-size: 17px; font-weight: 700; }
+                                }
+                                Text { text: root.open-hours; color: #7dd3fc; font-size: 12px; }
                                 Button {
                                     height: 42px; primary: true;
                                     text: root.is-open-effective ? (root.lang == 0 ? "Marquer fermé" : "Mark closed") : (root.lang == 0 ? "Marquer ouvert" : "Mark open");
@@ -604,7 +614,7 @@ export component MainWindow inherits Window {
                 GlassCard {
                     horizontal-stretch: 1;
                     VerticalLayout {
-                        padding: 20px; spacing: 10px;
+                        padding: 24px; spacing: 12px;
                         HorizontalLayout {
                             spacing: 8px;
                             Rectangle {
@@ -623,10 +633,14 @@ export component MainWindow inherits Window {
                                 spacing: 6px;
                                 for m in root.members: Rectangle {
                                     height: 56px; border-radius: 14px;
-                                    background: root.selected-member-id == m.id ? #0284c766 : #ffffff14;
+                                    background: root.selected-member-id == m.id ? #0284c780 : ta.has-hover ? #ffffff24 : #ffffff14;
                                     border-width: 1px; border-color: #ffffff26;
                                     HorizontalLayout {
                                         padding-left: 14px; padding-right: 14px; spacing: 10px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            Rectangle { width: 11px; height: 11px; border-radius: 6px; background: m.status == "active" ? #4ade80 : m.status == "frozen" ? #38bdf8 : m.status == "expired" ? #f87171 : #64748b; }
+                                        }
                                         VerticalLayout {
                                             alignment: center; spacing: 2px;
                                             Text { text: m.name; color: white; font-size: 15px; font-weight: 600; }
@@ -645,7 +659,7 @@ export component MainWindow inherits Window {
                                             Text { text: m.plan + (m.end-date == "" ? "" : " · " + m.end-date); color: #bae6fd; font-size: 12px; }
                                         }
                                     }
-                                    TouchArea { clicked => { root.select-member(m.id); } }
+                                    ta := TouchArea { clicked => { root.select-member(m.id); } }
                                 }
                             }
                         }
@@ -655,7 +669,7 @@ export component MainWindow inherits Window {
                     width: 340px;
                     ScrollView {
                         VerticalLayout {
-                            padding: 20px; spacing: 10px;
+                            padding: 24px; spacing: 12px;
                             CardTitle { text: root.lang == 0 ? "Nouveau membre" : "New member"; }
                             Field { label: root.lang == 0 ? "Nom complet" : "Full name"; placeholder: "Karim B."; value <=> root.mf-name; }
                             Field { label: root.lang == 0 ? "Téléphone" : "Phone"; placeholder: "0550 00 00 00"; value <=> root.mf-phone; }
@@ -667,12 +681,18 @@ export component MainWindow inherits Window {
                             }
                             Rectangle { height: 1px; background: #ffffff30; }
                             CardTitle { text: root.lang == 0 ? "Membre sélectionné" : "Selected member"; }
-                            Text { text: root.sel-name == "" ? (root.lang == 0 ? "Cliquez sur un membre dans la liste." : "Click a member in the list.") : root.sel-name; color: white; font-size: 15px; font-weight: 600; }
-                            Text { text: root.sel-phone; color: #bae6fd; font-size: 13px; }
-                            Text { text: "Code: " + root.sel-code; color: #bae6fd; font-size: 13px; }
-                            Text { text: root.sel-status + "  ·  " + root.sel-plan + "  ·  " + root.sel-end; color: #7dd3fc; font-size: 13px; }
+                            if root.sel-name != "": VerticalLayout {
+                                spacing: 7px;
+                                Text { text: root.sel-name; color: white; font-size: 17px; font-weight: 700; }
+                                HorizontalLayout { spacing: 8px; Text { text: root.lang == 0 ? "Téléphone" : "Phone"; color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-phone; color: #e0f2fe; font-size: 13px; } }
+                                HorizontalLayout { spacing: 8px; Text { text: "Code"; color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-code; color: #e0f2fe; font-size: 13px; font-weight: 700; } }
+                                HorizontalLayout { spacing: 8px; Text { text: root.lang == 0 ? "Statut" : "Status"; color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-status; color: #e0f2fe; font-size: 13px; } }
+                                HorizontalLayout { spacing: 8px; Text { text: root.lang == 0 ? "Formule" : "Plan"; color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-plan; color: #e0f2fe; font-size: 13px; } }
+                                HorizontalLayout { spacing: 8px; Text { text: root.lang == 0 ? "Fin" : "Ends"; color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-end; color: #e0f2fe; font-size: 13px; } }
+                            }
+                            if root.sel-name == "": Text { text: root.lang == 0 ? "Cliquez sur un membre dans la liste." : "Click a member in the list."; color: #7dd3fc; font-size: 13px; }
                             Text { text: root.lang == 0 ? "Formule (pour un nouvel abonnement)" : "Plan (for a new subscription)"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
-                            ComboBox { height: 40px; model: root.plans-model; current-index <=> root.selected-plan; }
+                            ComboBox { height: 42px; model: root.plans-model; current-index <=> root.selected-plan; }
                             Button {
                                 height: 42px; primary: true;
                                 text: root.lang == 0 ? "Créer l'abonnement" : "Create subscription";
@@ -710,8 +730,14 @@ export component MainWindow inherits Window {
                 GlassCard {
                     horizontal-stretch: 1;
                     VerticalLayout {
-                        padding: 20px; spacing: 10px;
+                        padding: 24px; spacing: 12px;
                         CardTitle { text: root.lang == 0 ? "Tous les abonnements" : "All subscriptions"; }
+                        HorizontalLayout {
+                            padding-left: 14px; padding-right: 14px; spacing: 8px;
+                            Text { text: root.lang == 0 ? "MEMBRE" : "MEMBER"; color: #64748b; font-size: 11px; font-weight: 700; horizontal-stretch: 1; }
+                            Text { text: root.lang == 0 ? "JOURS" : "DAYS"; color: #64748b; font-size: 11px; font-weight: 700; width: 120px; }
+                            Text { text: "ACTIONS"; color: #64748b; font-size: 11px; font-weight: 700; width: 205px; }
+                        }
                         ScrollView {
                             vertical-stretch: 1;
                             VerticalLayout {
@@ -745,7 +771,7 @@ export component MainWindow inherits Window {
                     width: 330px;
                     ScrollView {
                         VerticalLayout {
-                            padding: 20px; spacing: 10px;
+                            padding: 24px; spacing: 12px;
                             CardTitle { text: root.lang == 0 ? "Nouvelle formule" : "New plan"; }
                             Field { label: root.lang == 0 ? "Nom (français)" : "Name (French)"; placeholder: "Mensuel"; value <=> root.np-name-fr; }
                             Field { label: "Name (English)"; placeholder: "Monthly"; value <=> root.np-name-en; }
@@ -774,7 +800,7 @@ export component MainWindow inherits Window {
                 GlassCard {
                     width: 340px;
                     VerticalLayout {
-                        padding: 20px; spacing: 10px;
+                        padding: 24px; spacing: 12px;
                         CardTitle { text: root.lang == 0 ? "Enregistrer un paiement" : "Record a payment"; }
                         Text {
                             text: root.lang == 0 ? "Membre : " : "Member: ";
@@ -783,18 +809,29 @@ export component MainWindow inherits Window {
                         Text { text: root.selected-member-name == "" ? (root.lang == 0 ? "(aucun — sélectionnez dans Membres)" : "(none — select in Members)") : root.selected-member-name; color: white; font-size: 15px; font-weight: 600; }
                         Field { label: root.lang == 0 ? "Montant" : "Amount"; placeholder: "3000"; value <=> root.pay-amount; }
                         Text { text: root.lang == 0 ? "Moyen de paiement" : "Payment method"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
-                        ComboBox { height: 40px; model: root.methods-model; current-index <=> root.pay-method; }
+                        ComboBox { height: 42px; model: root.methods-model; current-index <=> root.pay-method; }
                         Button {
                             height: 44px; primary: true;
                             text: root.lang == 0 ? "Encaisser et générer le reçu" : "Charge and issue receipt";
                             clicked => { root.record-payment(root.pay-amount, root.pay-method); }
+                        }
+                        Text {
+                            text: root.lang == 0 ? "Un numéro de reçu unique est généré automatiquement. Imprimez-le ensuite depuis l'historique."
+                                                 : "A unique receipt number is generated automatically. Print it later from the history.";
+                            color: #7dd3fc; font-size: 12px;
+                        }
+                        Rectangle { vertical-stretch: 1; background: #00000000; }
+                        Text {
+                            text: root.lang == 0 ? "Astuce : sélectionnez le membre dans la page Membres avant d'encaisser."
+                                                 : "Tip: select the member on the Members page before charging.";
+                            color: #64748b; font-size: 12px;
                         }
                     }
                 }
                 GlassCard {
                     horizontal-stretch: 1;
                     VerticalLayout {
-                        padding: 20px; spacing: 10px;
+                        padding: 24px; spacing: 12px;
                         CardTitle { text: root.lang == 0 ? "Historique des paiements" : "Payment history"; }
                         ScrollView {
                             vertical-stretch: 1;
@@ -827,6 +864,15 @@ export component MainWindow inherits Window {
                     width: 380px;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
+                        HorizontalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 72px; height: 72px; border-radius: 20px;
+                                background: @linear-gradient(135deg, root.accent-light, root.accent);
+                                drop-shadow-blur: 20px; drop-shadow-color: #00000050;
+                                Image { source: @image-url("icons/qr.svg"); width: 40px; height: 40px; x: 16px; y: 16px; colorize: white; }
+                            }
+                        }
                         CardTitle { text: root.lang == 0 ? "Enregistrement rapide" : "Quick check-in"; }
                         Text {
                             text: root.lang == 0 ? "Scannez la carte (douchette) ou tapez le code membre / le téléphone, puis Entrée."
@@ -852,7 +898,7 @@ export component MainWindow inherits Window {
                 GlassCard {
                     horizontal-stretch: 1;
                     VerticalLayout {
-                        padding: 20px; spacing: 10px;
+                        padding: 24px; spacing: 12px;
                         CardTitle { text: root.lang == 0 ? "Présences du jour" : "Today's check-ins"; }
                         ScrollView {
                             vertical-stretch: 1;
@@ -881,7 +927,7 @@ export component MainWindow inherits Window {
                 GlassCard {
                     horizontal-stretch: 1;
                     VerticalLayout {
-                        padding: 20px; spacing: 10px;
+                        padding: 24px; spacing: 12px;
                         CardTitle { text: root.lang == 0 ? "Coachs" : "Coaches"; }
                         ScrollView {
                             vertical-stretch: 1;
@@ -930,7 +976,7 @@ export component MainWindow inherits Window {
                     width: 340px;
                     ScrollView {
                         VerticalLayout {
-                            padding: 20px; spacing: 10px;
+                            padding: 24px; spacing: 12px;
                             CardTitle { text: root.lang == 0 ? "Nouveau coach" : "New coach"; }
                             Field { label: root.lang == 0 ? "Nom" : "Name"; placeholder: "Sara M."; value <=> root.tr-name; }
                             Field { label: root.lang == 0 ? "Spécialité (fr)" : "Specialty (FR)"; placeholder: "Musculation"; value <=> root.tr-spec-fr; }
@@ -945,9 +991,9 @@ export component MainWindow inherits Window {
                             Field { label: root.lang == 0 ? "Titre (fr)" : "Title (FR)"; placeholder: "Cardio du matin"; value <=> root.cl-title-fr; }
                             Field { label: "Title (EN)"; placeholder: "Morning cardio"; value <=> root.cl-title-en; }
                             Text { text: root.lang == 0 ? "Jour" : "Day"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
-                            ComboBox { height: 40px; model: root.days-model; current-index <=> root.class-day; }
+                            ComboBox { height: 42px; model: root.days-model; current-index <=> root.class-day; }
                             Text { text: root.lang == 0 ? "Coach" : "Coach"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
-                            ComboBox { height: 40px; model: root.trainers-names; current-index <=> root.class-trainer; }
+                            ComboBox { height: 42px; model: root.trainers-names; current-index <=> root.class-trainer; }
                             HorizontalLayout {
                                 spacing: 8px;
                                 Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Début" : "Start"; placeholder: "10:00"; value <=> root.cl-start; } }
@@ -970,7 +1016,7 @@ export component MainWindow inherits Window {
                 GlassCard {
                     horizontal-stretch: 1;
                     VerticalLayout {
-                        padding: 20px; spacing: 10px;
+                        padding: 24px; spacing: 12px;
                         CardTitle { text: root.lang == 0 ? "Produits" : "Products"; }
                         ScrollView {
                             vertical-stretch: 1;
@@ -1011,8 +1057,12 @@ export component MainWindow inherits Window {
                 GlassCard {
                     width: 340px;
                     VerticalLayout {
-                        padding: 20px; spacing: 10px;
-                        CardTitle { text: root.lang == 0 ? "Panier" : "Cart"; }
+                        padding: 24px; spacing: 12px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Image { source: @image-url("icons/cart.svg"); width: 24px; height: 24px; colorize: root.accent-light; }
+                            CardTitle { text: root.lang == 0 ? "Panier" : "Cart"; }
+                        }
                         ScrollView {
                             vertical-stretch: 1;
                             VerticalLayout {
@@ -1041,7 +1091,7 @@ export component MainWindow inherits Window {
                             Rectangle { horizontal-stretch: 1; background: #00000000; }
                             Text { text: root.cart-total; color: #4ade80; font-size: 18px; font-weight: 800; }
                         }
-                        ComboBox { height: 40px; model: root.methods-model; current-index <=> root.shop-method; }
+                        ComboBox { height: 42px; model: root.methods-model; current-index <=> root.shop-method; }
                         Button {
                             height: 46px; primary: true;
                             text: root.lang == 0 ? "Encaisser la vente" : "Complete sale";
@@ -1058,7 +1108,7 @@ export component MainWindow inherits Window {
                 GlassCard {
                     width: 340px;
                     VerticalLayout {
-                        padding: 20px; spacing: 10px;
+                        padding: 24px; spacing: 12px;
                         CardTitle { text: root.lang == 0 ? "Nouvelle dépense" : "New expense"; }
                         Field { label: root.lang == 0 ? "Titre" : "Title"; placeholder: "Électricité"; value <=> root.ex-title; }
                         Field { label: root.lang == 0 ? "Catégorie" : "Category"; placeholder: "Utilities / Énergie"; value <=> root.ex-category; }
@@ -1068,12 +1118,18 @@ export component MainWindow inherits Window {
                             text: root.lang == 0 ? "Enregistrer" : "Save";
                             clicked => { root.add-expense(root.ex-title, root.ex-category, root.ex-amount); }
                         }
+                        Text {
+                            text: root.lang == 0 ? "Les dépenses apparaissent dans l'historique et sont journalisées."
+                                                 : "Expenses appear in the history and are audit-logged.";
+                            color: #7dd3fc; font-size: 12px;
+                        }
+                        Rectangle { vertical-stretch: 1; background: #00000000; }
                     }
                 }
                 GlassCard {
                     horizontal-stretch: 1;
                     VerticalLayout {
-                        padding: 20px; spacing: 10px;
+                        padding: 24px; spacing: 12px;
                         CardTitle { text: root.lang == 0 ? "Dépenses récentes" : "Recent expenses"; }
                         ScrollView {
                             vertical-stretch: 1;
@@ -1103,7 +1159,7 @@ export component MainWindow inherits Window {
                 GlassCard {
                     horizontal-stretch: 1;
                     VerticalLayout {
-                        padding: 20px; spacing: 10px;
+                        padding: 24px; spacing: 12px;
                         CardTitle { text: root.lang == 0 ? "Annonces (visibles sur le site)" : "Announcements (shown on the website)"; }
                         ScrollView {
                             vertical-stretch: 1;
@@ -1139,7 +1195,7 @@ export component MainWindow inherits Window {
                     width: 340px;
                     ScrollView {
                         VerticalLayout {
-                            padding: 20px; spacing: 10px;
+                            padding: 24px; spacing: 12px;
                             CardTitle { text: root.lang == 0 ? "Nouvelle annonce" : "New announcement"; }
                             Field { label: root.lang == 0 ? "Titre (fr)" : "Title (FR)"; placeholder: "Promo été -20%"; value <=> root.an-title-fr; }
                             Field { label: "Title (EN)"; placeholder: "Summer sale -20%"; value <=> root.an-title-en; }
@@ -1150,6 +1206,11 @@ export component MainWindow inherits Window {
                                 height: 44px; primary: true;
                                 text: root.lang == 0 ? "Créer l'annonce" : "Create announcement";
                                 clicked => { root.add-announcement(root.an-title-fr, root.an-title-en, root.an-body-fr, root.an-body-en, root.an-publish); }
+                            }
+                            Text {
+                                text: root.lang == 0 ? "Publiez maintenant pour la voir immédiatement sur le site (nécessite la liaison Supabase)."
+                                                     : "Publish now to see it on the website immediately (requires the Supabase link).";
+                                color: #7dd3fc; font-size: 12px;
                             }
                         }
                     }
@@ -1163,7 +1224,7 @@ export component MainWindow inherits Window {
                     spacing: 14px;
                     GlassCard {
                         VerticalLayout {
-                            padding: 22px; spacing: 10px;
+                            padding: 24px; spacing: 14px;
                             CardTitle { text: root.lang == 0 ? "Profil de la salle & horaires" : "Gym profile & hours"; }
                             HorizontalLayout {
                                 spacing: 10px;
@@ -1201,7 +1262,7 @@ export component MainWindow inherits Window {
                                 VerticalLayout {
                                     spacing: 4px;
                                     Text { text: root.lang == 0 ? "Langue de l'interface" : "Interface language"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
-                                    ComboBox { height: 40px; model: ["Français", "English"]; current-index <=> root.s-language; }
+                                    ComboBox { height: 42px; model: ["Français", "English"]; current-index <=> root.s-language; }
                                 }
                             }
                             HorizontalLayout {
@@ -1228,7 +1289,7 @@ export component MainWindow inherits Window {
                     }
                     GlassCard {
                         VerticalLayout {
-                            padding: 22px; spacing: 10px;
+                            padding: 24px; spacing: 14px;
                             CardTitle { text: "Supabase (synchronisation & récupération)"; }
                             Text {
                                 text: root.lang == 0 ? "1) Créez un projet sur supabase.com  2) SQL Editor : collez supabase/schema.sql puis Run  3) Copiez URL + clés (Settings → API) ici."
@@ -1259,7 +1320,7 @@ export component MainWindow inherits Window {
                         GlassCard {
                             horizontal-stretch: 1;
                             VerticalLayout {
-                                padding: 22px; spacing: 10px;
+                                padding: 24px; spacing: 14px;
                                 CardTitle { text: root.lang == 0 ? "Employés (PIN)" : "Staff (PIN)"; }
                                 Field { label: root.lang == 0 ? "Nom de l'employé" : "Staff name"; value <=> root.st-name; }
                                 Field { label: "PIN"; placeholder: "1234"; password: true; value <=> root.st-pin; }
@@ -1278,7 +1339,7 @@ export component MainWindow inherits Window {
                         GlassCard {
                             horizontal-stretch: 1;
                             VerticalLayout {
-                                padding: 22px; spacing: 10px;
+                                padding: 24px; spacing: 14px;
                                 CardTitle { text: root.lang == 0 ? "Sauvegarde locale" : "Local backup"; }
                                 Text {
                                     text: root.lang == 0 ? "Copie complète de la base locale (.db) dans le dossier GymFlow\\backups."

@@ -6,6 +6,11 @@ import { CalendarIcon, CreditCardIcon, SparkleIcon } from './icons';
 
 export default function PlansClient({ plans, currency }: { plans: Plan[]; currency: string }) {
   const { lang, t } = useLang();
+  const featuredId = plans.reduce<string | null>(
+    (best, p) =>
+      best === null || p.durationDays > (plans.find((x) => x.id === best)?.durationDays ?? 0) ? p.id : best,
+    null,
+  );
 
   return (
     <div className="container">
@@ -22,7 +27,7 @@ export default function PlansClient({ plans, currency }: { plans: Plan[]; curren
         ) : (
           <div className="grid-2 reveal">
             {plans.map((p) => (
-              <div className="card plan-card" key={p.id}>
+              <div className={p.id === featuredId ? 'card plan-card featured' : 'card plan-card'} key={p.id}>
                 <h3 style={{ marginTop: 6, fontSize: 21 }}>{localize(p.nameEn, p.nameFr, lang)}</h3>
                 <div className="plan-price">
                   {fmtMoney(p.price, currency, lang)}

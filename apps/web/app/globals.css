@@ -466,3 +466,13 @@ a.chip:hover { background: rgba(255,255,255,.16); color: #fff; transform: transl
   .header-inner { gap: 10px; }
   .theme-pop { position: fixed; left: 16px; right: 16px; top: 78px; width: auto; }
 }
+
+
+.today-badge {
+  background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 55%, #22d3ee));
+  color: #fff; border: 0; text-transform: none; letter-spacing: .01em;
+}
+.schedule-day.today h3 { color: color-mix(in srgb, var(--primary) 72%, #fff); }
+[data-theme="light"] .schedule-day.today h3 { color: var(--text); }
+.demo-chip { cursor: pointer; margin-top: 10px; font-family: inherit; }
+.demo-chip:hover { color: #fff; background: color-mix(in srgb, var(--primary) 50%, rgba(255,255,255,.10)); }

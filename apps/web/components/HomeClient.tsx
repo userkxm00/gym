@@ -7,8 +7,10 @@ import {
   fmtMoney,
   fmtTime,
   localize,
+  weekdayName,
   whatsappLink,
   type Announcement,
+  type GymClass,
   type GymSettings,
   type Plan,
 } from '@/lib/data';
@@ -23,6 +25,7 @@ import {
   SearchIcon,
   ShieldIcon,
   SparkleIcon,
+  UsersIcon,
 } from './icons';
 
 interface Props {
@@ -30,9 +33,11 @@ interface Props {
   plans: Plan[];
   announcement: Announcement | null;
   initialOpen: boolean;
+  todayClasses: GymClass[];
+  todayIndex: number;
 }
 
-export default function HomeClient({ settings, plans, announcement, initialOpen }: Props) {
+export default function HomeClient({ settings, plans, announcement, initialOpen, todayClasses, todayIndex }: Props) {
   const { lang, t } = useLang();
   const tagline = localize(settings.taglineEn, settings.taglineFr, lang);
   const wa = whatsappLink(settings);
@@ -126,6 +131,37 @@ export default function HomeClient({ settings, plans, announcement, initialOpen 
           </div>
         </div>
       </section>
+
+      {todayClasses.length > 0 && (
+        <section className="section" style={{ paddingTop: 0 }}>
+          <div className="container" style={{ maxWidth: 780, margin: '0 auto' }}>
+            <div className="schedule-day" style={{ marginBottom: 0 }}>
+              <h3>
+                <span className="card-icon" style={{ width: 36, height: 36, borderRadius: 11 }}>
+                  <CalendarIcon size={18} />
+                </span>
+                {lang === 'fr' ? "Cours aujourd'hui" : "Today's classes"} · {weekdayName(todayIndex, lang)}
+                <Link href="/schedule" className="chip" style={{ marginInlineStart: 'auto' }}>
+                  {t.navSchedule} <ArrowRightIcon size={14} />
+                </Link>
+              </h3>
+              {todayClasses.map((c) => (
+                <div className="schedule-row" key={c.id}>
+                  <span className="time">
+                    <ClockIcon size={16} /> {fmtTime(c.startTime)}–{fmtTime(c.endTime)}
+                  </span>
+                  <span className="title">{localize(c.titleEn, c.titleFr, lang)}</span>
+                  {c.trainerName && (
+                    <span className="meta">
+                      <UsersIcon size={15} /> {c.trainerName}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {announcement && (
         <section className="section" style={{ paddingTop: 0 }}>
