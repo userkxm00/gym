@@ -1,0 +1,19 @@
+# Rust / build artifacts
+target/
+debug/
+
+# Local databases & secrets — NEVER commit
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.*
+!.env.example
+
+# Web
+node_modules/
+.next/
+
+# OS
+.DS_Store
+Thumbs.db

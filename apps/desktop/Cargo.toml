@@ -1,0 +1,30 @@
+[package]
+name = "gymflow-desktop"
+version = "1.0.0"
+edition = "2021"
+description = "GymFlow — offline-first gym management desktop (Rust + Slint + SQLite)"
+license = "MIT"
+
+[dependencies]
+slint = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+uuid = { version = "1", features = ["v4"] }
+argon2 = "0.5"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+dirs = "6"
+keyring = "3"
+
+[build-dependencies]
+slint-build = "1"
+
+[profile.release]
+opt-level = 3
+
+[package.metadata.bundle]
+name = "GymFlow"
+identifier = "app.gymflow.desktop"
+version = "1.0.0"
+description = "GymFlow — offline-first gym management desktop (Rust + Slint + SQLite)"

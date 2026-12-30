@@ -1,0 +1,1484 @@
+// GymFlow desktop — full Slint UI (pure Rust).
+// Apple Liquid Glass design, SVG icons, FR (lang=0) / EN (lang=1) everywhere.
+
+import { Button, LineEdit, ComboBox, CheckBox, ScrollView } from "std-widgets";
+
+// ---------------------------------------------------------------------------
+// Row models (filled from Rust)
+// ---------------------------------------------------------------------------
+export struct MemberRow  { id: string, name: string, phone: string, code: string, status: string, plan: string, end-date: string, days: int }
+export struct SubRow     { id: string, member: string, plan: string, end-date: string, status: string, days: int }
+export struct PaymentRow { date: string, member: string, amount: string, method: string, receipt: string }
+export struct AttendanceRow { member: string, time: string, method: string }
+export struct TrainerRow { id: string, name: string, specialty: string }
+export struct ClassRow   { id: string, title: string, trainer: string, day: int, hours: string }
+export struct ProductRow { id: string, name: string, price: string, stock: int }
+export struct CartRow    { id: string, name: string, qty: int, line: string }
+export struct ExpenseRow { title: string, category: string, amount: string, date: string }
+export struct AnnouncementRow { id: string, title: string, body: string, published: bool }
+export struct MiniRow    { name: string, info: string, days: int }
+export struct UserRow    { id: string, name: string, email: string, role: string, active: bool }
+
+// ---------------------------------------------------------------------------
+// Reusable components
+// ---------------------------------------------------------------------------
+component Field inherits Rectangle {
+    in-out property <string> value;
+    in property <string> label;
+    in property <string> placeholder;
+    in property <bool> password: false;
+    height: 64px;
+    background: #00000000;
+    VerticalLayout {
+        spacing: 4px;
+        Text { text: root.label; color: #e0f2fe; font-size: 12px; font-weight: 600; }
+        LineEdit {
+            height: 42px;
+            placeholder-text: root.placeholder;
+            input-type: root.password ? password : text;
+            text <=> root.value;
+        }
+    }
+}
+
+component NavItem inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> active;
+    in property <color> accent: #0ea5e9;
+    callback activated;
+    height: 44px;
+    border-radius: 22px;
+    background: root.active ? #ffffff3d : ta.has-hover ? #ffffff1e : #00000000;
+    border-width: root.active ? 1px : 0px;
+    border-color: root.active ? #ffffff40 : #ffffff1f;
+    drop-shadow-blur: root.active ? 12px : 0px;
+    drop-shadow-color: #00000040;
+    animate background { duration: 220ms; easing: ease-out; }
+    animate border-color { duration: 220ms; easing: ease-out; }
+    animate drop-shadow-blur { duration: 220ms; easing: ease-out; }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+        Rectangle {
+            width: root.active ? 4px : 0px;
+            height: 24px;
+            border-radius: 2px;
+            background: root.accent;
+        }
+        Image {
+            source: root.icon;
+            width: 22px;
+            height: 22px;
+            colorize: root.active ? white : #bae6fd;
+        }
+        Text {
+            text: root.label;
+            color: root.active ? white : #bae6fd;
+            font-size: 14px;
+            font-weight: root.active ? 700 : 500;
+            vertical-alignment: center;
+        }
+    }
+    Rectangle {
+        x: 12px;
+        y: 1px;
+        width: root.active ? parent.width - 24px : 0px;
+        height: 1px;
+        border-radius: 1px;
+        background: #ffffff80;
+    }
+    ta := TouchArea { clicked => { root.activated(); } }
+}
+
+component StatTile inherits Rectangle {
+    in property <string> value;
+    in property <string> label;
+    in property <color> accent-light: #38bdf8;
+    height: 98px;
+    border-radius: 18px;
+    background: #ffffff26;
+    border-width: 1px;
+    border-color: #ffffff42;
+    drop-shadow-blur: 22px;
+    drop-shadow-color: #00000059;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 6px;
+        alignment: center;
+        Text { text: root.value; color: root.accent-light; font-size: 28px; font-weight: 800; }
+        Text { text: root.label; color: #bae6fd; font-size: 12px; }
+    }
+    Rectangle {
+        x: 14px;
+        y: 1px;
+        width: parent.width - 28px;
+        height: 1px;
+        border-radius: 1px;
+        background: #ffffff59;
+    }
+}
+
+component GlassCard inherits Rectangle {
+    border-radius: 24px;
+    background: #ffffff1f;
+    border-width: 1px;
+    border-color: #ffffff42;
+    drop-shadow-blur: 30px;
+    drop-shadow-offset-y: 10px;
+    drop-shadow-color: #00000066;
+    @children
+    Rectangle {
+        x: 18px;
+        y: 1px;
+        width: parent.width - 36px;
+        height: 1px;
+        border-radius: 1px;
+        background: #ffffff59;
+    }
+}
+
+component CardTitle inherits Text {
+    color: white;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+// ---------------------------------------------------------------------------
+// Main window
+// ---------------------------------------------------------------------------
+export component MainWindow inherits Window {
+    title: "GymFlow";
+    width: 1280px;
+    height: 820px;
+    default-font-family: "Inter";
+
+    in-out property <int> lang: 0; // 0 FR, 1 EN
+    in-out property <string> gym-name: "GymFlow";
+    in-out property <bool> logged-in: false;
+    in-out property <bool> setup-needed: false;
+    in-out property <bool> recovery-mode: false;
+    in-out property <string> user-name: "";
+    in-out property <string> user-role: "";
+    in-out property <int> page: 0;
+    in-out property <string> status-msg: "";
+    in-out property <bool> msg-error: false;
+    in-out property <bool> is-open-effective: false;
+    in-out property <string> open-hours: "";
+    in-out property <string> stat-revenue: "0";
+    in-out property <string> stat-active: "0";
+    in-out property <string> stat-expiring: "0";
+    in-out property <string> stat-checkins: "0";
+    in-out property <[float]> chart-values: [0, 0, 0, 0, 0, 0, 0];
+    in-out property <float> chart-max: 0;
+    in-out property <float> glow: 0.45;
+    in-out property <color> accent: #0ea5e9;
+    in-out property <color> accent-deep: #075985;
+    in-out property <color> accent-light: #38bdf8;
+
+    in-out property <[MemberRow]> members;
+    in-out property <[SubRow]> subs;
+    in-out property <[PaymentRow]> payments;
+    in-out property <[AttendanceRow]> attendance;
+    in-out property <[TrainerRow]> trainers;
+    in-out property <[ClassRow]> classes;
+    in-out property <[ProductRow]> products;
+    in-out property <[CartRow]> cart;
+    in-out property <[ExpenseRow]> expenses;
+    in-out property <[AnnouncementRow]> announcements;
+    in-out property <[MiniRow]> expiring;
+    in-out property <[string]> plans-model;
+    in-out property <[string]> methods-model;
+    in-out property <[string]> days-model;
+    in-out property <[string]> trainers-names;
+
+    in-out property <int> selected-plan: 0;
+    in-out property <int> pay-method: 0;
+    in-out property <int> shop-method: 0;
+    in-out property <int> class-day: 0;
+    in-out property <int> class-trainer: 0;
+    in-out property <string> selected-member-id: "";
+    in-out property <string> selected-member-name: "";
+    in-out property <string> sel-name: "";
+    in-out property <string> sel-phone: "";
+    in-out property <string> sel-code: "";
+    in-out property <string> sel-status: "";
+    in-out property <string> sel-plan: "";
+    in-out property <string> sel-end: "";
+    in-out property <string> cart-total: "0";
+
+    // forms
+    in-out property <string> su-gym: "";
+    in-out property <string> su-email: "";
+    in-out property <string> su-pass: "";
+    in-out property <string> li-email: "";
+    in-out property <string> li-pass: "";
+    in-out property <string> li-pin: "";
+    in-out property <string> rc-url: "";
+    in-out property <string> rc-key: "";
+    in-out property <string> rc-email: "";
+    in-out property <string> rc-pass: "";
+    in-out property <string> mem-search: "";
+    in-out property <string> mf-name: "";
+    in-out property <string> mf-phone: "";
+    in-out property <string> mf-email: "";
+    in-out property <string> np-name-fr: "";
+    in-out property <string> np-name-en: "";
+    in-out property <string> np-price: "";
+    in-out property <string> np-days: "";
+    in-out property <string> pay-amount: "";
+    in-out property <string> att-code: "";
+    in-out property <string> tr-name: "";
+    in-out property <string> tr-spec-fr: "";
+    in-out property <string> tr-spec-en: "";
+    in-out property <string> cl-title-fr: "";
+    in-out property <string> cl-title-en: "";
+    in-out property <string> cl-start: "10:00";
+    in-out property <string> cl-end: "11:00";
+    in-out property <string> pr-name: "";
+    in-out property <string> pr-price: "";
+    in-out property <string> pr-stock: "";
+    in-out property <string> ex-title: "";
+    in-out property <string> ex-category: "";
+    in-out property <string> ex-amount: "";
+    in-out property <string> an-title-fr: "";
+    in-out property <string> an-title-en: "";
+    in-out property <string> an-body-fr: "";
+    in-out property <string> an-body-en: "";
+    in-out property <bool> an-publish: false;
+    in-out property <string> st-name: "";
+    in-out property <string> st-pin: "";
+    in-out property <string> us-name: "";
+    in-out property <string> us-email: "";
+    in-out property <string> us-pass: "";
+    in-out property <string> us-pin: "";
+    in-out property <int> us-role: 0;
+
+    // settings fields
+    in-out property <string> s-name: "";
+    in-out property <string> s-phone: "";
+    in-out property <string> s-whatsapp: "";
+    in-out property <string> s-address: "";
+    in-out property <string> s-opens: "";
+    in-out property <string> s-closes: "";
+    in-out property <string> s-currency: "";
+    in-out property <string> s-color: "";
+    in-out property <string> s-instagram: "";
+    in-out property <string> s-facebook: "";
+    in-out property <string> s-maps: "";
+    in-out property <int> s-language: 0;
+    in-out property <string> sb-url: "";
+    in-out property <string> sb-service: "";
+    in-out property <string> sb-anon: "";
+    in-out property <string> sb-status: "";
+    in-out property <string> backup-path: "";
+    in-out property <string> bk-path: "";
+    in-out property <[UserRow]> users;
+    in-out property <[string]> roles-model;
+    in-out property <string> stat-sales: "0";
+    in-out property <string> user-role-code: "";
+
+    animate glow { duration: 2800ms; iteration-count: -1; }
+
+    callback setup(string, string, string);
+    callback login(string, string);
+    callback login-pin(string);
+    callback logout();
+    callback recover(string, string, string, string);
+    callback set-lang(int);
+    callback refresh-all();
+    callback search-members(string);
+    callback add-member(string, string, string);
+    callback select-member(string);
+    callback delete-member();
+    callback create-subscription(int);
+    callback add-plan(string, string, string, string);
+    callback freeze-sub(string);
+    callback unfreeze-sub(string);
+    callback renew-sub(string);
+    callback record-payment(string, int);
+    callback checkin(string);
+    callback add-trainer(string, string, string);
+    callback add-class(string, string, int, string, string, int);
+    callback add-product(string, string, string);
+    callback cart-add(string);
+    callback cart-remove(string);
+    callback checkout(int);
+    callback add-expense(string, string, string);
+    callback add-announcement(string, string, string, string, bool);
+    callback toggle-announcement(string);
+    callback save-settings();
+    callback test-supabase(string, string, string);
+    callback link-supabase(string, string, string);
+    callback sync-now();
+    callback set-open-bool(bool);
+    callback export-backup();
+    callback add-staff(string, string);
+    callback add-user(string, string, string, string, int);
+    callback toggle-user(string, bool);
+    callback quick-sell(string, int);
+    callback print-receipt(string);
+    callback print-card();
+    callback seed-demo();
+    callback restore-backup(string);
+
+    // ---- background --------------------------------------------------------
+    Rectangle {
+        x: 0px; y: 0px; width: root.width; height: root.height;
+        background: @linear-gradient(135deg, #030b1d 0%, root.accent-deep 46%, root.accent 100%);
+    }
+    Rectangle {
+        x: 60px; y: -90px; width: 420px; height: 420px; border-radius: 210px;
+        background: root.accent; opacity: root.glow * 0.48;
+    }
+    Rectangle {
+        x: root.width - 380px; y: root.height - 300px; width: 340px; height: 340px; border-radius: 170px;
+        background: root.accent-light; opacity: (1.0 - root.glow) * 0.4;
+    }
+    Rectangle {
+        x: 180px; y: root.height - 180px; width: 220px; height: 220px; border-radius: 110px;
+        background: root.accent-deep; opacity: root.glow * 0.7;
+    }
+    Rectangle {
+        x: root.width - 520px; y: -160px; width: 380px; height: 380px; border-radius: 190px;
+        background: #ffffff; opacity: 0.1;
+    }
+
+    // ---- first-run setup -----------------------------------------------------
+    if root.setup-needed: VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            GlassCard {
+                width: 460px;
+                VerticalLayout {
+                    padding: 32px; spacing: 12px;
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 64px; height: 64px; border-radius: 18px;
+                            background: @linear-gradient(135deg, root.accent-light, root.accent);
+                            drop-shadow-blur: 22px; drop-shadow-color: #0284c766;
+                            Image { source: @image-url("icons/dumbbell.svg"); width: 34px; height: 34px; x: 15px; y: 15px; colorize: white; }
+                        }
+                    }
+                    Text { text: "GymFlow"; color: white; font-size: 32px; font-weight: 800; horizontal-alignment: center; }
+                    Text {
+                        text: root.lang == 0 ? "Bienvenue ! Configurez votre salle (une seule fois)." : "Welcome! Set up your gym (only once).";
+                        color: #bae6fd; font-size: 14px; horizontal-alignment: center;
+                    }
+                    Field { label: root.lang == 0 ? "Nom de la salle" : "Gym name"; placeholder: "Power House"; value <=> root.su-gym; }
+                    Field { label: root.lang == 0 ? "E-mail du propriétaire" : "Owner email"; placeholder: "owner@gymflow.app"; value <=> root.su-email; }
+                    Field { label: root.lang == 0 ? "Mot de passe (propriétaire)" : "Owner password"; placeholder: "••••••••"; password: true; value <=> root.su-pass; }
+                    Button {
+                        height: 48px; primary: true;
+                        text: root.lang == 0 ? "Créer le compte et commencer" : "Create account and start";
+                        clicked => { root.setup(root.su-gym, root.su-email, root.su-pass); }
+                    }
+                    Text {
+                        text: root.lang == 0 ? "Ensuite, seul l'écran de connexion s'affichera." : "After this, only the sign-in screen will appear.";
+                        color: #7dd3fc; font-size: 12px; horizontal-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- login ---------------------------------------------------------------
+    if !root.setup-needed && !root.logged-in && !root.recovery-mode: VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            GlassCard {
+                width: 440px;
+                VerticalLayout {
+                    padding: 32px; spacing: 12px;
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 64px; height: 64px; border-radius: 18px;
+                            background: @linear-gradient(135deg, root.accent-light, root.accent);
+                            drop-shadow-blur: 22px; drop-shadow-color: #0284c766;
+                            Image { source: @image-url("icons/dumbbell.svg"); width: 34px; height: 34px; x: 15px; y: 15px; colorize: white; }
+                        }
+                    }
+                    Text { text: root.gym-name; color: white; font-size: 30px; font-weight: 800; horizontal-alignment: center; }
+                    Text {
+                        text: root.lang == 0 ? "Bon retour !" : "Welcome back!";
+                        color: #bae6fd; font-size: 15px; horizontal-alignment: center;
+                    }
+                    Field { label: root.lang == 0 ? "E-mail" : "Email"; placeholder: "owner@gymflow.app"; value <=> root.li-email; }
+                    Field { label: root.lang == 0 ? "Mot de passe" : "Password"; placeholder: "••••••••"; password: true; value <=> root.li-pass; }
+                    Button {
+                        height: 48px; primary: true;
+                        text: root.lang == 0 ? "Se connecter" : "Sign in";
+                        clicked => { root.login(root.li-email, root.li-pass); }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Rectangle { horizontal-stretch: 1; height: 1px; background: #ffffff42; }
+                        Text { text: root.lang == 0 ? "ou PIN employé" : "or staff PIN"; color: #7dd3fc; font-size: 12px; }
+                        Rectangle { horizontal-stretch: 1; height: 1px; background: #ffffff42; }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            LineEdit { height: 40px; placeholder-text: "PIN"; input-type: password; text <=> root.li-pin; }
+                        }
+                        Button {
+                            width: 120px; height: 40px;
+                            text: root.lang == 0 ? "Entrer" : "Unlock";
+                            clicked => { root.login-pin(root.li-pin); }
+                        }
+                    }
+                    Button {
+                        height: 40px;
+                        text: root.lang == 0 ? "J'ai déjà un compte (récupérer mes données)" : "I already have an account (recover my data)";
+                        clicked => { root.recovery-mode = true; }
+                    }
+                    if root.status-msg != "": Text {
+                        text: root.status-msg;
+                        color: root.msg-error ? #fca5a5 : #86efac;
+                        font-size: 13px; horizontal-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- recovery --------------------------------------------------------------
+    if !root.setup-needed && !root.logged-in && root.recovery-mode: VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            GlassCard {
+                width: 480px;
+                VerticalLayout {
+                    padding: 32px; spacing: 12px;
+                    Text { text: root.lang == 0 ? "Récupérer mes données" : "Recover my data"; color: white; font-size: 24px; font-weight: 700; }
+                    Text {
+                        text: root.lang == 0 ? "Entrez les informations Supabase de votre salle (URL + clé service_role), puis vos identifiants."
+                                             : "Enter your gym's Supabase info (URL + service_role key), then your credentials.";
+                        color: #bae6fd; font-size: 13px;
+                    }
+                    Field { label: "Supabase URL"; placeholder: "https://xxxx.supabase.co"; value <=> root.rc-url; }
+                    Field { label: root.lang == 0 ? "Clé service_role" : "service_role key"; placeholder: "eyJ..."; password: true; value <=> root.rc-key; }
+                    Field { label: root.lang == 0 ? "E-mail du compte Supabase" : "Supabase account email"; placeholder: "owner@gymflow.app"; value <=> root.rc-email; }
+                    Field { label: root.lang == 0 ? "Mot de passe" : "Password"; placeholder: "••••••••"; password: true; value <=> root.rc-pass; }
+                    Button {
+                        height: 48px; primary: true;
+                        text: root.lang == 0 ? "Se connecter et restaurer" : "Sign in and restore";
+                        clicked => { root.recover(root.rc-url, root.rc-key, root.rc-email, root.rc-pass); }
+                    }
+                    Button {
+                        height: 38px;
+                        text: root.lang == 0 ? "Retour" : "Back";
+                        clicked => { root.recovery-mode = false; }
+                    }
+                    if root.status-msg != "": Text {
+                        text: root.status-msg;
+                        color: root.msg-error ? #fca5a5 : #86efac;
+                        font-size: 13px;
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- main app ---------------------------------------------------------------
+    if root.logged-in: HorizontalLayout {
+        padding: 14px;
+        spacing: 14px;
+        // Sidebar
+        GlassCard {
+            width: 262px;
+            border-radius: 26px;
+            background: #ffffff17;
+            border-color: #ffffff38;
+            VerticalLayout {
+                padding: 20px; spacing: 8px;
+                Text { text: root.gym-name; color: white; font-size: 22px; font-weight: 800; }
+                Text { text: root.open-hours; color: #7dd3fc; font-size: 12px; }
+                Rectangle { height: 10px; background: #00000000; }
+                NavItem { icon: @image-url("icons/home.svg"); label: root.lang == 0 ? "Tableau de bord" : "Dashboard"; active: root.page == 0; accent: root.accent; activated => { root.page = 0; } }
+                NavItem { icon: @image-url("icons/users.svg"); label: root.lang == 0 ? "Membres" : "Members"; active: root.page == 1; accent: root.accent; activated => { root.page = 1; } }
+                NavItem { icon: @image-url("icons/calendar-check.svg"); label: root.lang == 0 ? "Abonnements" : "Subscriptions"; active: root.page == 2; accent: root.accent; activated => { root.page = 2; } }
+                NavItem { icon: @image-url("icons/credit-card.svg"); label: root.lang == 0 ? "Paiements" : "Payments"; active: root.page == 3; accent: root.accent; activated => { root.page = 3; } }
+                NavItem { icon: @image-url("icons/qr.svg"); label: root.lang == 0 ? "Présences" : "Attendance"; active: root.page == 4; accent: root.accent; activated => { root.page = 4; } }
+                if root.user-role-code != "staff": NavItem { icon: @image-url("icons/dumbbell.svg"); label: root.lang == 0 ? "Coachs & cours" : "Coaches & classes"; active: root.page == 5; accent: root.accent; activated => { root.page = 5; } }
+                NavItem { icon: @image-url("icons/cart.svg"); label: root.lang == 0 ? "Boutique" : "Shop"; active: root.page == 6; accent: root.accent; activated => { root.page = 6; } }
+                if root.user-role-code != "staff": NavItem { icon: @image-url("icons/wallet.svg"); label: root.lang == 0 ? "Dépenses" : "Expenses"; active: root.page == 7; accent: root.accent; activated => { root.page = 7; } }
+                if root.user-role-code != "staff": NavItem { icon: @image-url("icons/megaphone.svg"); label: root.lang == 0 ? "Annonces" : "Announcements"; active: root.page == 8; accent: root.accent; activated => { root.page = 8; } }
+                if root.user-role-code == "owner" || root.user-role-code == "manager": NavItem { icon: @image-url("icons/settings.svg"); label: root.lang == 0 ? "Paramètres" : "Settings"; active: root.page == 9; accent: root.accent; activated => { root.page = 9; } }
+                Rectangle { vertical-stretch: 1; background: #00000000; }
+                Text { text: "GymFlow v1.0"; color: #64748b; font-size: 11px; }
+                Text { text: root.user-name; color: white; font-size: 14px; font-weight: 600; }
+                Text { text: root.user-role; color: #7dd3fc; font-size: 12px; }
+                Button {
+                    height: 40px;
+                    text: root.lang == 0 ? "Se déconnecter" : "Sign out";
+                    clicked => { root.logout(); }
+                }
+            }
+        }
+
+        VerticalLayout {
+            padding: 22px;
+            spacing: 18px;
+
+            // Top bar
+            HorizontalLayout {
+                spacing: 10px;
+                height: 44px;
+                Text {
+                    text: root.page == 0 ? (root.lang == 0 ? "Tableau de bord" : "Dashboard")
+                        : root.page == 1 ? (root.lang == 0 ? "Membres" : "Members")
+                        : root.page == 2 ? (root.lang == 0 ? "Abonnements" : "Subscriptions")
+                        : root.page == 3 ? (root.lang == 0 ? "Paiements" : "Payments")
+                        : root.page == 4 ? (root.lang == 0 ? "Présences" : "Attendance")
+                        : root.page == 5 ? (root.lang == 0 ? "Coachs & cours" : "Coaches & classes")
+                        : root.page == 6 ? (root.lang == 0 ? "Boutique" : "Shop")
+                        : root.page == 7 ? (root.lang == 0 ? "Dépenses" : "Expenses")
+                        : root.page == 8 ? (root.lang == 0 ? "Annonces" : "Announcements")
+                        : (root.lang == 0 ? "Paramètres" : "Settings");
+                    color: white; font-size: 26px; font-weight: 800; vertical-alignment: center;
+                }
+                Rectangle { horizontal-stretch: 1; background: #00000000; }
+                Rectangle {
+                    width: 170px; height: 36px; border-radius: 18px;
+                    background: root.is-open-effective ? #14532d99 : #7f1d1d99;
+                    border-width: 1px; border-color: root.is-open-effective ? #4ade80 : #f87171;
+                    drop-shadow-blur: 14px; drop-shadow-color: #00000050;
+                    Rectangle {
+                        x: 14px; y: 1px; width: parent.width - 28px; height: 1px; border-radius: 1px;
+                        background: #ffffff59;
+                    }
+                    HorizontalLayout {
+                        padding-left: 12px; spacing: 8px;
+                        Rectangle {
+                            width: 10px; height: 10px; border-radius: 5px;
+                            background: root.is-open-effective ? #4ade80 : #f87171;
+                        }
+                        Text {
+                            text: root.is-open-effective ? (root.lang == 0 ? "Ouvert" : "Open") : (root.lang == 0 ? "Fermé" : "Closed");
+                            color: white; font-size: 13px; font-weight: 700; vertical-alignment: center;
+                        }
+                    }
+                }
+                Button { width: 64px; height: 38px; text: "FR"; clicked => { root.set-lang(0); } }
+                Button { width: 64px; height: 38px; text: "EN"; clicked => { root.set-lang(1); } }
+                Button {
+                    width: 42px; height: 38px;
+                    text: "⟳";
+                    clicked => { root.sync-now(); }
+                }
+            }
+
+            // ---------- PAGE 0 : Dashboard ----------
+            if root.page == 0: ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    spacing: 16px;
+                    HorizontalLayout {
+                        spacing: 14px; height: 98px;
+                        StatTile { accent-light: root.accent-light; horizontal-stretch: 1; value: root.stat-revenue; label: root.lang == 0 ? "Revenu du jour" : "Today's revenue"; }
+                        StatTile { accent-light: root.accent-light; horizontal-stretch: 1; value: root.stat-active; label: root.lang == 0 ? "Membres actifs" : "Active members"; }
+                        StatTile { accent-light: root.accent-light; horizontal-stretch: 1; value: root.stat-expiring; label: root.lang == 0 ? "Expirent aujourd'hui" : "Expire today"; }
+                        StatTile { accent-light: root.accent-light; horizontal-stretch: 1; value: root.stat-checkins; label: root.lang == 0 ? "Présences aujourd'hui" : "Check-ins today"; }
+                    }
+                    GlassCard {
+                        VerticalLayout {
+                            padding: 22px; spacing: 12px;
+                            CardTitle { text: root.lang == 0 ? "Présences — 7 derniers jours" : "Attendance — last 7 days"; }
+                            Rectangle {
+                                height: 180px;
+                                HorizontalLayout {
+                                    spacing: 18px;
+                                    for v[i] in root.chart-values: VerticalLayout {
+                                        alignment: end; spacing: 8px;
+                                        Rectangle {
+                                            width: 52px;
+                                            height: root.chart-max > 0 ? 145px * v / root.chart-max : 0px;
+                                            border-radius: 10px;
+                                            background: @linear-gradient(0deg, root.accent-deep, root.accent-light);
+                                        }
+                                        Text {
+                                            text: i == 0 ? (root.lang == 0 ? "Lun" : "Mon") : i == 1 ? (root.lang == 0 ? "Mar" : "Tue")
+                                                : i == 2 ? (root.lang == 0 ? "Mer" : "Wed") : i == 3 ? (root.lang == 0 ? "Jeu" : "Thu")
+                                                : i == 4 ? (root.lang == 0 ? "Ven" : "Fri") : i == 5 ? (root.lang == 0 ? "Sam" : "Sat")
+                                                : (root.lang == 0 ? "Auj." : "Today");
+                                            color: #7dd3fc; font-size: 12px; horizontal-alignment: center;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 14px;
+                        GlassCard {
+                            horizontal-stretch: 1;
+                            VerticalLayout {
+                                padding: 24px; spacing: 14px;
+                                CardTitle { text: root.lang == 0 ? "Expirent bientôt (7 jours)" : "Expiring soon (7 days)"; }
+                                for r in root.expiring: HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { text: r.name; color: white; font-size: 14px; horizontal-stretch: 1; }
+                                    Text { text: r.info; color: #bae6fd; font-size: 12px; }
+                                    HorizontalLayout { spacing: 2px; Text { text: r.days; color: #fbbf24; font-size: 13px; font-weight: 700; } Text { text: root.lang == 0 ? "jours" : "days"; color: #fbbf24; font-size: 12px; } }
+                                }
+                                if root.expiring.length == 0: Text {
+                                    text: root.lang == 0 ? "Aucun abonnement n'expire bientôt." : "No subscriptions expiring soon.";
+                                    color: #7dd3fc; font-size: 13px;
+                                }
+                            }
+                        }
+                        GlassCard {
+                            width: 300px;
+                            VerticalLayout {
+                                padding: 24px; spacing: 14px;
+                                CardTitle { text: root.lang == 0 ? "Actions rapides" : "Quick actions"; }
+                                HorizontalLayout {
+                                    spacing: 9px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle { width: 12px; height: 12px; border-radius: 6px; background: root.is-open-effective ? #4ade80 : #f87171; }
+                                    }
+                                    Text { text: root.is-open-effective ? (root.lang == 0 ? "Salle ouverte" : "Gym open") : (root.lang == 0 ? "Salle fermée" : "Gym closed"); color: white; font-size: 17px; font-weight: 700; }
+                                }
+                                Text { text: root.open-hours; color: #7dd3fc; font-size: 12px; }
+                                Button {
+                                    height: 42px; primary: true;
+                                    text: root.is-open-effective ? (root.lang == 0 ? "Marquer fermé" : "Mark closed") : (root.lang == 0 ? "Marquer ouvert" : "Mark open");
+                                    clicked => { root.set-open-bool(!root.is-open-effective); }
+                                }
+                                Button { height: 40px; text: root.lang == 0 ? "+ Nouveau membre" : "+ New member"; clicked => { root.page = 1; } }
+                                Button { height: 40px; text: root.lang == 0 ? "Enregistrer une présence" : "Check in a member"; clicked => { root.page = 4; } }
+                                Button { height: 40px; text: root.lang == 0 ? "Actualiser" : "Refresh"; clicked => { root.refresh-all(); } }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------- PAGE 1 : Members ----------
+            if root.page == 1: HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 14px;
+                GlassCard {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 24px; spacing: 12px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                LineEdit {
+                                    height: 40px;
+                                    placeholder-text: root.lang == 0 ? "Rechercher (nom, téléphone, code)..." : "Search (name, phone, code)...";
+                                    text <=> root.mem-search;
+                                    edited => { root.search-members(self.text); }
+                                }
+                            }
+                        }
+                        ScrollView {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                spacing: 6px;
+                                for m in root.members: Rectangle {
+                                    height: 56px; border-radius: 14px;
+                                    background: root.selected-member-id == m.id ? #0284c780 : ta.has-hover ? #ffffff24 : #ffffff1e;
+                                    border-width: 1px; border-color: #ffffff38;
+                                    HorizontalLayout {
+                                        padding-left: 14px; padding-right: 14px; spacing: 10px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            Rectangle { width: 11px; height: 11px; border-radius: 6px; background: m.status == "active" ? #4ade80 : m.status == "frozen" ? #38bdf8 : m.status == "expired" ? #f87171 : #64748b; }
+                                        }
+                                        VerticalLayout {
+                                            alignment: center; spacing: 2px;
+                                            Text { text: m.name; color: white; font-size: 15px; font-weight: 600; }
+                                            Text { text: m.phone + "  ·  " + m.code; color: #7dd3fc; font-size: 12px; }
+                                        }
+                                        Rectangle { horizontal-stretch: 1; background: #00000000; }
+                                        VerticalLayout {
+                                            alignment: center; spacing: 2px;
+                                            Text {
+                                                text: m.status == "active" ? (root.lang == 0 ? "Actif" : "Active")
+                                                    : m.status == "frozen" ? (root.lang == 0 ? "Gelé" : "Frozen")
+                                                    : m.status == "expired" ? (root.lang == 0 ? "Expiré" : "Expired") : (root.lang == 0 ? "Aucun" : "None");
+                                                color: m.status == "active" ? #4ade80 : m.status == "frozen" ? #38bdf8 : #f87171;
+                                                font-size: 13px; font-weight: 700;
+                                            }
+                                            Text { text: m.plan + (m.end-date == "" ? "" : " · " + m.end-date); color: #bae6fd; font-size: 12px; }
+                                        }
+                                    }
+                                    ta := TouchArea { clicked => { root.select-member(m.id); } }
+                                }
+                            }
+                        }
+                    }
+                }
+                GlassCard {
+                    width: 340px;
+                    ScrollView {
+                        VerticalLayout {
+                            padding: 24px; spacing: 12px;
+                            CardTitle { text: root.lang == 0 ? "Nouveau membre" : "New member"; }
+                            Field { label: root.lang == 0 ? "Nom complet" : "Full name"; placeholder: "Karim B."; value <=> root.mf-name; }
+                            Field { label: root.lang == 0 ? "Téléphone" : "Phone"; placeholder: "0550 00 00 00"; value <=> root.mf-phone; }
+                            Field { label: "E-mail"; placeholder: "membre@mail.com"; value <=> root.mf-email; }
+                            Button {
+                                height: 42px; primary: true;
+                                text: root.lang == 0 ? "Ajouter le membre" : "Add member";
+                                clicked => { root.add-member(root.mf-name, root.mf-phone, root.mf-email); }
+                            }
+                            Rectangle { height: 1px; background: #ffffff42; }
+                            CardTitle { text: root.lang == 0 ? "Membre sélectionné" : "Selected member"; }
+                            if root.sel-name != "": VerticalLayout {
+                                spacing: 7px;
+                                Text { text: root.sel-name; color: white; font-size: 17px; font-weight: 700; }
+                                HorizontalLayout { spacing: 8px; Text { text: root.lang == 0 ? "Téléphone" : "Phone"; color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-phone; color: #e0f2fe; font-size: 13px; } }
+                                HorizontalLayout { spacing: 8px; Text { text: "Code"; color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-code; color: #e0f2fe; font-size: 13px; font-weight: 700; } }
+                                HorizontalLayout { spacing: 8px; Text { text: root.lang == 0 ? "Statut" : "Status"; color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-status; color: #e0f2fe; font-size: 13px; } }
+                                HorizontalLayout { spacing: 8px; Text { text: root.lang == 0 ? "Formule" : "Plan"; color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-plan; color: #e0f2fe; font-size: 13px; } }
+                                HorizontalLayout { spacing: 8px; Text { text: root.lang == 0 ? "Fin" : "Ends"; color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-end; color: #e0f2fe; font-size: 13px; } }
+                            }
+                            if root.sel-name == "": Text { text: root.lang == 0 ? "Cliquez sur un membre dans la liste." : "Click a member in the list."; color: #7dd3fc; font-size: 13px; }
+                            Text { text: root.lang == 0 ? "Formule (pour un nouvel abonnement)" : "Plan (for a new subscription)"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                            ComboBox { height: 42px; model: root.plans-model; current-index <=> root.selected-plan; }
+                            Button {
+                                height: 42px; primary: true;
+                                text: root.lang == 0 ? "Créer l'abonnement" : "Create subscription";
+                                clicked => { root.create-subscription(root.selected-plan); }
+                            }
+                            Text { text: root.lang == 0 ? "Montant reçu (DA)" : "Amount received (DZD)"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Rectangle { horizontal-stretch: 1; LineEdit { height: 40px; placeholder-text: "3000"; text <=> root.pay-amount; } }
+                                Button {
+                                    width: 110px; height: 40px;
+                                    text: root.lang == 0 ? "Encaisser" : "Charge";
+                                    clicked => { root.record-payment(root.pay-amount, root.pay-method); }
+                                }
+                            }
+                            if root.user-role-code != "staff": Button {
+                                height: 38px;
+                                text: root.lang == 0 ? "Supprimer le membre" : "Delete member";
+                                clicked => { root.delete-member(); }
+                            }
+                            Button {
+                                height: 38px; primary: true;
+                                text: root.lang == 0 ? "Imprimer la carte membre" : "Print member card";
+                                clicked => { root.print-card(); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------- PAGE 2 : Subscriptions ----------
+            if root.page == 2: HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 14px;
+                GlassCard {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 24px; spacing: 12px;
+                        CardTitle { text: root.lang == 0 ? "Tous les abonnements" : "All subscriptions"; }
+                        HorizontalLayout {
+                            padding-left: 14px; padding-right: 14px; spacing: 8px;
+                            Text { text: root.lang == 0 ? "MEMBRE" : "MEMBER"; color: #64748b; font-size: 11px; font-weight: 700; horizontal-stretch: 1; }
+                            Text { text: root.lang == 0 ? "JOURS" : "DAYS"; color: #64748b; font-size: 11px; font-weight: 700; width: 120px; }
+                            Text { text: "ACTIONS"; color: #64748b; font-size: 11px; font-weight: 700; width: 205px; }
+                        }
+                        ScrollView {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                spacing: 6px;
+                                for s in root.subs: Rectangle {
+                                    height: 52px; border-radius: 14px;
+                                    background: #ffffff1e; border-width: 1px; border-color: #ffffff38;
+                                    HorizontalLayout {
+                                        padding-left: 14px; padding-right: 10px; spacing: 8px;
+                                        VerticalLayout {
+                                            alignment: center; spacing: 2px;
+                                            Text { text: s.member; color: white; font-size: 14px; font-weight: 600; }
+                                            Text { text: s.plan + " · " + (root.lang == 0 ? "fin" : "end") + " " + s.end-date; color: #7dd3fc; font-size: 12px; }
+                                        }
+                                        Rectangle { horizontal-stretch: 1; background: #00000000; }
+                                        HorizontalLayout {
+                                            spacing: 3px;
+                                            Text { text: s.days; color: s.days < 0 ? #f87171 : #4ade80; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+                                            Text { text: root.lang == 0 ? "jours restants" : "days left"; color: s.days < 0 ? #f87171 : #4ade80; font-size: 12px; vertical-alignment: center; }
+                                        }
+                                        if s.status == "active" && root.user-role-code != "staff": Button { width: 92px; height: 34px; text: root.lang == 0 ? "Geler" : "Freeze"; clicked => { root.freeze-sub(s.id); } }
+                                        if s.status == "frozen" && root.user-role-code != "staff": Button { width: 104px; height: 34px; primary: true; text: root.lang == 0 ? "Réactiver" : "Reactivate"; clicked => { root.unfreeze-sub(s.id); } }
+                                        if root.user-role-code != "staff": Button { width: 104px; height: 34px; text: root.lang == 0 ? "Renouveler" : "Renew"; clicked => { root.renew-sub(s.id); } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                GlassCard {
+                    width: 330px;
+                    ScrollView {
+                        VerticalLayout {
+                            padding: 24px; spacing: 12px;
+                            CardTitle { text: root.lang == 0 ? "Nouvelle formule" : "New plan"; }
+                            Field { label: root.lang == 0 ? "Nom (français)" : "Name (French)"; placeholder: "Mensuel"; value <=> root.np-name-fr; }
+                            Field { label: "Name (English)"; placeholder: "Monthly"; value <=> root.np-name-en; }
+                            Field { label: root.lang == 0 ? "Prix" : "Price"; placeholder: "3000"; value <=> root.np-price; }
+                            Field { label: root.lang == 0 ? "Durée (jours)" : "Duration (days)"; placeholder: "30"; value <=> root.np-days; }
+                            Button {
+                                height: 42px; primary: true;
+                                text: root.lang == 0 ? "Ajouter la formule" : "Add plan";
+                                clicked => { root.add-plan(root.np-name-fr, root.np-name-en, root.np-price, root.np-days); }
+                            }
+                            Rectangle { height: 1px; background: #ffffff42; }
+                            Text {
+                                text: root.lang == 0 ? "Astuce : sélectionnez un membre (page Membres), choisissez la formule, puis « Créer l'abonnement »."
+                                                     : "Tip: select a member (Members page), pick the plan, then « Create subscription ».";
+                                color: #7dd3fc; font-size: 12px;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------- PAGE 3 : Payments ----------
+            if root.page == 3: HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 14px;
+                GlassCard {
+                    width: 340px;
+                    VerticalLayout {
+                        padding: 24px; spacing: 12px;
+                        CardTitle { text: root.lang == 0 ? "Enregistrer un paiement" : "Record a payment"; }
+                        Text {
+                            text: root.lang == 0 ? "Membre : " : "Member: ";
+                            color: #7dd3fc; font-size: 12px; font-weight: 600;
+                        }
+                        Text { text: root.selected-member-name == "" ? (root.lang == 0 ? "(aucun — sélectionnez dans Membres)" : "(none — select in Members)") : root.selected-member-name; color: white; font-size: 15px; font-weight: 600; }
+                        Field { label: root.lang == 0 ? "Montant" : "Amount"; placeholder: "3000"; value <=> root.pay-amount; }
+                        Text { text: root.lang == 0 ? "Moyen de paiement" : "Payment method"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                        ComboBox { height: 42px; model: root.methods-model; current-index <=> root.pay-method; }
+                        Button {
+                            height: 44px; primary: true;
+                            text: root.lang == 0 ? "Encaisser et générer le reçu" : "Charge and issue receipt";
+                            clicked => { root.record-payment(root.pay-amount, root.pay-method); }
+                        }
+                        Text {
+                            text: root.lang == 0 ? "Un numéro de reçu unique est généré automatiquement. Imprimez-le ensuite depuis l'historique."
+                                                 : "A unique receipt number is generated automatically. Print it later from the history.";
+                            color: #7dd3fc; font-size: 12px;
+                        }
+                        Rectangle { vertical-stretch: 1; background: #00000000; }
+                        Text {
+                            text: root.lang == 0 ? "Astuce : sélectionnez le membre dans la page Membres avant d'encaisser."
+                                                 : "Tip: select the member on the Members page before charging.";
+                            color: #64748b; font-size: 12px;
+                        }
+                    }
+                }
+                GlassCard {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 24px; spacing: 12px;
+                        CardTitle { text: root.lang == 0 ? "Historique des paiements" : "Payment history"; }
+                        ScrollView {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                spacing: 6px;
+                                for p in root.payments: Rectangle {
+                                    height: 46px; border-radius: 12px;
+                                    background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
+                                    HorizontalLayout {
+                                        padding-left: 14px; padding-right: 14px; spacing: 10px;
+                                        Text { text: p.date; color: #7dd3fc; font-size: 12px; vertical-alignment: center; width: 84px; }
+                                        Text { text: p.member; color: white; font-size: 14px; horizontal-stretch: 1; vertical-alignment: center; }
+                                        Text { text: p.receipt; color: #94a3b8; font-size: 12px; vertical-alignment: center; }
+                                        Text { text: p.method; color: #bae6fd; font-size: 12px; vertical-alignment: center; width: 70px; }
+                                        Text { text: p.amount; color: #4ade80; font-size: 15px; font-weight: 700; vertical-alignment: center; }
+                                        Button { width: 86px; height: 34px; text: root.lang == 0 ? "Imprimer" : "Print"; clicked => { root.print-receipt(p.receipt); } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------- PAGE 4 : Attendance ----------
+            if root.page == 4: HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 14px;
+                GlassCard {
+                    width: 380px;
+                    VerticalLayout {
+                        padding: 24px; spacing: 12px;
+                        HorizontalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 72px; height: 72px; border-radius: 20px;
+                                background: @linear-gradient(135deg, root.accent-light, root.accent);
+                                drop-shadow-blur: 20px; drop-shadow-color: #00000050;
+                                Image { source: @image-url("icons/qr.svg"); width: 40px; height: 40px; x: 16px; y: 16px; colorize: white; }
+                            }
+                        }
+                        CardTitle { text: root.lang == 0 ? "Enregistrement rapide" : "Quick check-in"; }
+                        Text {
+                            text: root.lang == 0 ? "Scannez la carte (douchette) ou tapez le code membre / le téléphone, puis Entrée."
+                                                 : "Scan the card (barcode reader) or type the member code / phone, then Enter.";
+                            color: #bae6fd; font-size: 13px;
+                        }
+                        LineEdit {
+                            height: 54px;
+                            placeholder-text: root.lang == 0 ? "Code ou téléphone..." : "Code or phone...";
+                            text <=> root.att-code;
+                            accepted => { root.checkin(root.att-code); }
+                        }
+                        Button {
+                            height: 48px; primary: true;
+                            text: root.lang == 0 ? "Valider la présence" : "Check in";
+                            clicked => { root.checkin(root.att-code); }
+                        }
+                        Rectangle { vertical-stretch: 1; background: #00000000; }
+                        Text { text: root.lang == 0 ? "Aujourd'hui : " : "Today: "; color: #7dd3fc; font-size: 13px; }
+                        Text { text: root.stat-checkins; color: white; font-size: 42px; font-weight: 800; }
+                    }
+                }
+                GlassCard {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 24px; spacing: 12px;
+                        CardTitle { text: root.lang == 0 ? "Présences du jour" : "Today's check-ins"; }
+                        ScrollView {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                spacing: 6px;
+                                for a in root.attendance: Rectangle {
+                                    height: 44px; border-radius: 12px;
+                                    background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
+                                    HorizontalLayout {
+                                        padding-left: 14px; padding-right: 14px; spacing: 10px;
+                                        Text { text: a.time; color: #38bdf8; font-size: 14px; font-weight: 700; vertical-alignment: center; width: 60px; }
+                                        Text { text: a.member; color: white; font-size: 14px; horizontal-stretch: 1; vertical-alignment: center; }
+                                        Text { text: a.method; color: #7dd3fc; font-size: 12px; vertical-alignment: center; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------- PAGE 5 : Coaches & classes ----------
+            if root.page == 5: HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 14px;
+                GlassCard {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 24px; spacing: 12px;
+                        CardTitle { text: root.lang == 0 ? "Coachs" : "Coaches"; }
+                        ScrollView {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                spacing: 6px;
+                                for t in root.trainers: Rectangle {
+                                    height: 52px; border-radius: 14px;
+                                    background: #ffffff1e; border-width: 1px; border-color: #ffffff38;
+                                    HorizontalLayout {
+                                        padding-left: 14px; spacing: 10px;
+                                        Text { text: t.name; color: white; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+                                        Rectangle { horizontal-stretch: 1; background: #00000000; }
+                                        Text { text: t.specialty; color: #7dd3fc; font-size: 13px; vertical-alignment: center; }
+                                    }
+                                }
+                            }
+                        }
+                        Rectangle { height: 1px; background: #ffffff42; }
+                        CardTitle { text: root.lang == 0 ? "Planning des cours" : "Class schedule"; }
+                        ScrollView {
+                            height: 220px;
+                            VerticalLayout {
+                                spacing: 6px;
+                                for c in root.classes: Rectangle {
+                                    height: 44px; border-radius: 12px;
+                                    background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
+                                    HorizontalLayout {
+                                        padding-left: 14px; padding-right: 14px; spacing: 10px;
+                                        Text {
+                                            text: c.day == 0 ? (root.lang == 0 ? "Lun" : "Mon") : c.day == 1 ? (root.lang == 0 ? "Mar" : "Tue")
+                                                : c.day == 2 ? (root.lang == 0 ? "Mer" : "Wed") : c.day == 3 ? (root.lang == 0 ? "Jeu" : "Thu")
+                                                : c.day == 4 ? (root.lang == 0 ? "Ven" : "Fri") : c.day == 5 ? (root.lang == 0 ? "Sam" : "Sat")
+                                                : (root.lang == 0 ? "Dim" : "Sun");
+                                            color: #38bdf8; font-size: 13px; font-weight: 700; vertical-alignment: center; width: 44px;
+                                        }
+                                        Text { text: c.hours; color: #bae6fd; font-size: 13px; vertical-alignment: center; width: 110px; }
+                                        Text { text: c.title; color: white; font-size: 14px; horizontal-stretch: 1; vertical-alignment: center; }
+                                        Text { text: c.trainer; color: #7dd3fc; font-size: 13px; vertical-alignment: center; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                GlassCard {
+                    width: 340px;
+                    ScrollView {
+                        VerticalLayout {
+                            padding: 24px; spacing: 12px;
+                            CardTitle { text: root.lang == 0 ? "Nouveau coach" : "New coach"; }
+                            Field { label: root.lang == 0 ? "Nom" : "Name"; placeholder: "Sara M."; value <=> root.tr-name; }
+                            Field { label: root.lang == 0 ? "Spécialité (fr)" : "Specialty (FR)"; placeholder: "Musculation"; value <=> root.tr-spec-fr; }
+                            Field { label: "Specialty (EN)"; placeholder: "Strength"; value <=> root.tr-spec-en; }
+                            Button {
+                                height: 42px; primary: true;
+                                text: root.lang == 0 ? "Ajouter le coach" : "Add coach";
+                                clicked => { root.add-trainer(root.tr-name, root.tr-spec-fr, root.tr-spec-en); }
+                            }
+                            Rectangle { height: 1px; background: #ffffff42; }
+                            CardTitle { text: root.lang == 0 ? "Nouveau cours" : "New class"; }
+                            Field { label: root.lang == 0 ? "Titre (fr)" : "Title (FR)"; placeholder: "Cardio du matin"; value <=> root.cl-title-fr; }
+                            Field { label: "Title (EN)"; placeholder: "Morning cardio"; value <=> root.cl-title-en; }
+                            Text { text: root.lang == 0 ? "Jour" : "Day"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                            ComboBox { height: 42px; model: root.days-model; current-index <=> root.class-day; }
+                            Text { text: root.lang == 0 ? "Coach" : "Coach"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                            ComboBox { height: 42px; model: root.trainers-names; current-index <=> root.class-trainer; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Début" : "Start"; placeholder: "10:00"; value <=> root.cl-start; } }
+                                Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Fin" : "End"; placeholder: "11:00"; value <=> root.cl-end; } }
+                            }
+                            Button {
+                                height: 42px; primary: true;
+                                text: root.lang == 0 ? "Ajouter le cours" : "Add class";
+                                clicked => { root.add-class(root.cl-title-fr, root.cl-title-en, root.class-day, root.cl-start, root.cl-end, root.class-trainer); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------- PAGE 6 : Shop ----------
+            if root.page == 6: HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 14px;
+                GlassCard {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 24px; spacing: 12px;
+                        CardTitle { text: root.lang == 0 ? "Produits" : "Products"; }
+                        ScrollView {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                spacing: 6px;
+                                for p in root.products: Rectangle {
+                                    height: 68px; border-radius: 16px;
+                                    background: #ffffff1e; border-width: 1px; border-color: #ffffff38;
+                                    HorizontalLayout {
+                                        padding-left: 8px; padding-right: 10px; spacing: 10px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            Rectangle { width: 5px; height: 38px; border-radius: 3px; background: root.accent; }
+                                        }
+                                        VerticalLayout {
+                                            alignment: center; spacing: 3px; horizontal-stretch: 1;
+                                            Text { text: p.name; color: white; font-size: 16px; font-weight: 700; }
+                                            HorizontalLayout { spacing: 3px; Text { text: p.stock; color: p.stock == 0 ? #f87171 : #7dd3fc; font-size: 12px; font-weight: 700; } Text { text: root.lang == 0 ? "en stock" : "in stock"; color: p.stock == 0 ? #f87171 : #7dd3fc; font-size: 12px; } }
+                                        }
+                                        Text { text: p.price; color: #4ade80; font-size: 16px; font-weight: 800; vertical-alignment: center; }
+                                        Button { width: 44px; height: 44px; text: "−"; clicked => { root.cart-remove(p.id); } }
+                                        Button { width: 44px; height: 44px; primary: true; text: "+"; clicked => { root.cart-add(p.id); } }
+                                        Button { width: 98px; height: 44px; primary: true; text: root.lang == 0 ? "VENDRE" : "SELL"; clicked => { root.quick-sell(p.id, root.shop-method); } }
+                                    }
+                                }
+                            }
+                        }
+                        Rectangle { height: 1px; background: #ffffff42; }
+                        if root.user-role-code != "staff": CardTitle { text: root.lang == 0 ? "Ajouter un produit" : "Add a product"; }
+                        if root.user-role-code != "staff": HorizontalLayout {
+                            spacing: 8px;
+                            Rectangle { horizontal-stretch: 2; Field { label: root.lang == 0 ? "Nom" : "Name"; placeholder: "Protéine whey"; value <=> root.pr-name; } }
+                            Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Prix" : "Price"; placeholder: "4500"; value <=> root.pr-price; } }
+                            Rectangle { horizontal-stretch: 1; Field { label: "Stock"; placeholder: "20"; value <=> root.pr-stock; } }
+                            Button {
+                                width: 130px; height: 42px;
+                                text: root.lang == 0 ? "Ajouter" : "Add";
+                                clicked => { root.add-product(root.pr-name, root.pr-price, root.pr-stock); }
+                            }
+                        }
+                    }
+                }
+                GlassCard {
+                    width: 340px;
+                    VerticalLayout {
+                        padding: 24px; spacing: 12px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Image { source: @image-url("icons/cart.svg"); width: 24px; height: 24px; colorize: root.accent-light; }
+                            CardTitle { text: root.lang == 0 ? "Panier" : "Cart"; }
+                        }
+                        Text { text: (root.lang == 0 ? "Ventes du jour : " : "Sales today: ") + root.stat-sales; color: #7dd3fc; font-size: 12px; }
+                        ScrollView {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                spacing: 6px;
+                                for c in root.cart: Rectangle {
+                                    height: 46px; border-radius: 12px;
+                                    background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
+                                    HorizontalLayout {
+                                        padding-left: 12px; padding-right: 8px; spacing: 8px;
+                                        Text { text: c.name; color: white; font-size: 13px; horizontal-stretch: 1; vertical-alignment: center; }
+                                        HorizontalLayout { spacing: 1px; Text { text: "×"; color: #bae6fd; font-size: 13px; vertical-alignment: center; } Text { text: c.qty; color: #bae6fd; font-size: 13px; vertical-alignment: center; } }
+                                        Text { text: c.line; color: #4ade80; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+                                        Button { width: 34px; height: 32px; text: "−"; clicked => { root.cart-remove(c.id); } }
+                                    }
+                                }
+                                if root.cart.length == 0: Text {
+                                    text: root.lang == 0 ? "Le panier est vide. Cliquez sur + sur un produit."
+                                                         : "Cart is empty. Click + on a product.";
+                                    color: #7dd3fc; font-size: 13px;
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text { text: root.lang == 0 ? "Total" : "Total"; color: white; font-size: 16px; font-weight: 700; vertical-alignment: center; }
+                            Rectangle { horizontal-stretch: 1; background: #00000000; }
+                            Text { text: root.cart-total; color: #4ade80; font-size: 18px; font-weight: 800; }
+                        }
+                        ComboBox { height: 42px; model: root.methods-model; current-index <=> root.shop-method; }
+                        Button {
+                            height: 46px; primary: true;
+                            text: root.lang == 0 ? "Encaisser la vente" : "Complete sale";
+                            clicked => { root.checkout(root.shop-method); }
+                        }
+                    }
+                }
+            }
+
+            // ---------- PAGE 7 : Expenses ----------
+            if root.page == 7: HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 14px;
+                GlassCard {
+                    width: 340px;
+                    VerticalLayout {
+                        padding: 24px; spacing: 12px;
+                        CardTitle { text: root.lang == 0 ? "Nouvelle dépense" : "New expense"; }
+                        Field { label: root.lang == 0 ? "Titre" : "Title"; placeholder: "Électricité"; value <=> root.ex-title; }
+                        Field { label: root.lang == 0 ? "Catégorie" : "Category"; placeholder: "Utilities / Énergie"; value <=> root.ex-category; }
+                        Field { label: root.lang == 0 ? "Montant" : "Amount"; placeholder: "8500"; value <=> root.ex-amount; }
+                        Button {
+                            height: 44px; primary: true;
+                            text: root.lang == 0 ? "Enregistrer" : "Save";
+                            clicked => { root.add-expense(root.ex-title, root.ex-category, root.ex-amount); }
+                        }
+                        Text {
+                            text: root.lang == 0 ? "Les dépenses apparaissent dans l'historique et sont journalisées."
+                                                 : "Expenses appear in the history and are audit-logged.";
+                            color: #7dd3fc; font-size: 12px;
+                        }
+                        Rectangle { vertical-stretch: 1; background: #00000000; }
+                    }
+                }
+                GlassCard {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 24px; spacing: 12px;
+                        CardTitle { text: root.lang == 0 ? "Dépenses récentes" : "Recent expenses"; }
+                        ScrollView {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                spacing: 6px;
+                                for e in root.expenses: Rectangle {
+                                    height: 46px; border-radius: 12px;
+                                    background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
+                                    HorizontalLayout {
+                                        padding-left: 14px; padding-right: 14px; spacing: 10px;
+                                        Text { text: e.date; color: #7dd3fc; font-size: 12px; vertical-alignment: center; width: 84px; }
+                                        Text { text: e.title; color: white; font-size: 14px; horizontal-stretch: 1; vertical-alignment: center; }
+                                        Text { text: e.category; color: #bae6fd; font-size: 12px; vertical-alignment: center; }
+                                        Text { text: e.amount; color: #f87171; font-size: 14px; font-weight: 700; vertical-alignment: center; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------- PAGE 8 : Announcements ----------
+            if root.page == 8: HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 14px;
+                GlassCard {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 24px; spacing: 12px;
+                        CardTitle { text: root.lang == 0 ? "Annonces (visibles sur le site)" : "Announcements (shown on the website)"; }
+                        ScrollView {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                spacing: 6px;
+                                for a in root.announcements: Rectangle {
+                                    height: 58px; border-radius: 14px;
+                                    background: #ffffff1e; border-width: 1px; border-color: #ffffff38;
+                                    HorizontalLayout {
+                                        padding-left: 14px; padding-right: 10px; spacing: 10px;
+                                        VerticalLayout {
+                                            alignment: center; spacing: 2px;
+                                            Text { text: a.title; color: white; font-size: 14px; font-weight: 600; }
+                                            Text { text: a.body; color: #7dd3fc; font-size: 12px; }
+                                        }
+                                        Rectangle { horizontal-stretch: 1; background: #00000000; }
+                                        Text {
+                                            text: a.published ? (root.lang == 0 ? "Publiée" : "Published") : (root.lang == 0 ? "Brouillon" : "Draft");
+                                            color: a.published ? #4ade80 : #94a3b8; font-size: 12px; font-weight: 700; vertical-alignment: center;
+                                        }
+                                        Button {
+                                            width: 120px; height: 36px;
+                                            text: a.published ? (root.lang == 0 ? "Dépublier" : "Unpublish") : (root.lang == 0 ? "Publier" : "Publish");
+                                            clicked => { root.toggle-announcement(a.id); }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                GlassCard {
+                    width: 340px;
+                    ScrollView {
+                        VerticalLayout {
+                            padding: 24px; spacing: 12px;
+                            CardTitle { text: root.lang == 0 ? "Nouvelle annonce" : "New announcement"; }
+                            Field { label: root.lang == 0 ? "Titre (fr)" : "Title (FR)"; placeholder: "Promo été -20%"; value <=> root.an-title-fr; }
+                            Field { label: "Title (EN)"; placeholder: "Summer sale -20%"; value <=> root.an-title-en; }
+                            Field { label: root.lang == 0 ? "Texte (fr)" : "Body (FR)"; placeholder: "..."; value <=> root.an-body-fr; }
+                            Field { label: "Body (EN)"; placeholder: "..."; value <=> root.an-body-en; }
+                            CheckBox { text: root.lang == 0 ? "Publier tout de suite" : "Publish now"; checked <=> root.an-publish; }
+                            Button {
+                                height: 44px; primary: true;
+                                text: root.lang == 0 ? "Créer l'annonce" : "Create announcement";
+                                clicked => { root.add-announcement(root.an-title-fr, root.an-title-en, root.an-body-fr, root.an-body-en, root.an-publish); }
+                            }
+                            Text {
+                                text: root.lang == 0 ? "Publiez maintenant pour la voir immédiatement sur le site (nécessite la liaison Supabase)."
+                                                     : "Publish now to see it on the website immediately (requires the Supabase link).";
+                                color: #7dd3fc; font-size: 12px;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------- PAGE 9 : Settings ----------
+            if root.page == 9: ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    spacing: 14px;
+                    GlassCard {
+                        VerticalLayout {
+                            padding: 24px; spacing: 14px;
+                            CardTitle { text: root.lang == 0 ? "Profil de la salle & horaires" : "Gym profile & hours"; }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Rectangle { horizontal-stretch: 2; Field { label: root.lang == 0 ? "Nom de la salle" : "Gym name"; value <=> root.s-name; } }
+                                Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Téléphone" : "Phone"; value <=> root.s-phone; } }
+                                Rectangle { horizontal-stretch: 1; Field { label: "WhatsApp"; value <=> root.s-whatsapp; } }
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Rectangle { horizontal-stretch: 2; Field { label: root.lang == 0 ? "Adresse" : "Address"; value <=> root.s-address; } }
+                                Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Ouverture" : "Opens at"; placeholder: "06:00"; value <=> root.s-opens; } }
+                                Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Fermeture" : "Closes at"; placeholder: "22:00"; value <=> root.s-closes; } }
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Devise" : "Currency"; placeholder: "DZD"; value <=> root.s-currency; } }
+                                Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Couleur principale" : "Primary color"; placeholder: "#0EA5E9"; value <=> root.s-color; } }
+                                Rectangle { horizontal-stretch: 1; Field { label: "Instagram"; value <=> root.s-instagram; } }
+                                Rectangle { horizontal-stretch: 1; Field { label: "Facebook"; value <=> root.s-facebook; } }
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Text { text: root.lang == 0 ? "Thèmes rapides" : "Quick themes"; color: #e0f2fe; font-size: 12px; font-weight: 600; vertical-alignment: center; }
+                                Rectangle { width: 34px; height: 34px; border-radius: 17px; background: #0a84ff; drop-shadow-blur: 10px; drop-shadow-color: #00000040; TouchArea { clicked => { root.s-color = "#0a84ff"; } } }
+                                Rectangle { width: 34px; height: 34px; border-radius: 17px; background: #06b6d4; drop-shadow-blur: 10px; drop-shadow-color: #00000040; TouchArea { clicked => { root.s-color = "#06b6d4"; } } }
+                                Rectangle { width: 34px; height: 34px; border-radius: 17px; background: #7c3aed; drop-shadow-blur: 10px; drop-shadow-color: #00000040; TouchArea { clicked => { root.s-color = "#7c3aed"; } } }
+                                Rectangle { width: 34px; height: 34px; border-radius: 17px; background: #16a34a; drop-shadow-blur: 10px; drop-shadow-color: #00000040; TouchArea { clicked => { root.s-color = "#16a34a"; } } }
+                                Rectangle { width: 34px; height: 34px; border-radius: 17px; background: #ea580c; drop-shadow-blur: 10px; drop-shadow-color: #00000040; TouchArea { clicked => { root.s-color = "#ea580c"; } } }
+                                Rectangle { width: 34px; height: 34px; border-radius: 17px; background: #e11d48; drop-shadow-blur: 10px; drop-shadow-color: #00000040; TouchArea { clicked => { root.s-color = "#e11d48"; } } }
+                                Text { text: root.lang == 0 ? "(puis Enregistrer)" : "(then Save)"; color: #7dd3fc; font-size: 12px; vertical-alignment: center; }
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Rectangle { horizontal-stretch: 2; Field { label: root.lang == 0 ? "Lien Google Maps" : "Google Maps link"; value <=> root.s-maps; } }
+                                VerticalLayout {
+                                    spacing: 4px;
+                                    Text { text: root.lang == 0 ? "Langue de l'interface" : "Interface language"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                                    ComboBox { height: 42px; model: ["Français", "English"]; current-index <=> root.s-language; }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Button {
+                                    height: 44px; primary: true; horizontal-stretch: 1;
+                                    text: root.lang == 0 ? "Enregistrer les paramètres" : "Save settings";
+                                    clicked => { root.save-settings(); }
+                                }
+                                Button {
+                                    height: 44px; horizontal-stretch: 1;
+                                    text: root.lang == 0 ? "Marquer OUVERT (site)" : "Mark OPEN (website)";
+                                    clicked => { root.set-open-bool(true); }
+                                }
+                                Button {
+                                    height: 44px; horizontal-stretch: 1;
+                                    text: root.lang == 0 ? "Marquer FERMÉ (site)" : "Mark CLOSED (website)";
+                                    clicked => { root.set-open-bool(false); }
+                                }
+                            }
+                            Text { text: root.lang == 0 ? "État actuel sur le site : " : "Current status on the website: "; color: #7dd3fc; font-size: 13px; }
+                            Text { text: root.is-open-effective ? (root.lang == 0 ? "Ouvert" : "Open") : (root.lang == 0 ? "Fermé" : "Closed"); color: root.is-open-effective ? #4ade80 : #f87171; font-size: 16px; font-weight: 800; }
+                        }
+                    }
+                    if root.user-role-code == "owner": GlassCard {
+                        VerticalLayout {
+                            padding: 24px; spacing: 14px;
+                            CardTitle { text: "Supabase (synchronisation & récupération)"; }
+                            Text {
+                                text: root.lang == 0 ? "1) Créez un projet sur supabase.com  2) SQL Editor : collez supabase/schema.sql puis Run  3) Copiez URL + clés (Settings → API) ici."
+                                                     : "1) Create a project on supabase.com  2) SQL Editor: paste supabase/schema.sql then Run  3) Copy URL + keys (Settings → API) here.";
+                                color: #bae6fd; font-size: 13px;
+                            }
+                            Field { label: "Project URL"; placeholder: "https://xxxx.supabase.co"; value <=> root.sb-url; }
+                            Field { label: root.lang == 0 ? "Clé service_role (PC uniquement)" : "service_role key (PC only)"; placeholder: "eyJ..."; password: true; value <=> root.sb-service; }
+                            Field { label: root.lang == 0 ? "Clé anon (pour le site)" : "anon key (for the website)"; placeholder: "eyJ..."; password: true; value <=> root.sb-anon; }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Button {
+                                    height: 44px; horizontal-stretch: 1;
+                                    text: root.lang == 0 ? "Tester la connexion" : "Test connection";
+                                    clicked => { root.test-supabase(root.sb-url, root.sb-service, root.sb-anon); }
+                                }
+                                Button {
+                                    height: 44px; primary: true; horizontal-stretch: 1;
+                                    text: root.lang == 0 ? "Lier la base et synchroniser" : "Link database and sync";
+                                    clicked => { root.link-supabase(root.sb-url, root.sb-service, root.sb-anon); }
+                                }
+                            }
+                            Text { text: root.sb-status; color: #86efac; font-size: 13px; }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 14px;
+                        if root.user-role-code == "owner": GlassCard {
+                            horizontal-stretch: 1;
+                            VerticalLayout {
+                                padding: 24px; spacing: 12px;
+                                CardTitle { text: root.lang == 0 ? "Utilisateurs & rôles" : "Users & roles"; }
+                                ScrollView {
+                                    height: 176px;
+                                    VerticalLayout {
+                                        spacing: 6px;
+                                        for u in root.users: Rectangle {
+                                            height: 48px; border-radius: 12px;
+                                            background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
+                                            HorizontalLayout {
+                                                padding-left: 12px; padding-right: 8px; spacing: 9px;
+                                                VerticalLayout {
+                                                    alignment: center;
+                                                    Rectangle { width: 10px; height: 10px; border-radius: 5px; background: u.active ? #4ade80 : #64748b; }
+                                                }
+                                                VerticalLayout {
+                                                    alignment: center; spacing: 1px; horizontal-stretch: 1;
+                                                    Text { text: u.name; color: white; font-size: 13px; font-weight: 600; }
+                                                    Text { text: u.email == "" ? "PIN" : u.email; color: #7dd3fc; font-size: 11px; }
+                                                }
+                                                Text {
+                                                    text: u.role == "owner" ? (root.lang == 0 ? "Propriétaire" : "Owner") : u.role == "manager" ? "Manager" : (root.lang == 0 ? "Employé" : "Staff");
+                                                    color: #bae6fd; font-size: 12px; font-weight: 700; vertical-alignment: center;
+                                                }
+                                                Button { width: 104px; height: 34px; text: u.active ? (root.lang == 0 ? "Désactiver" : "Disable") : (root.lang == 0 ? "Activer" : "Enable"); clicked => { root.toggle-user(u.id, !u.active); } }
+                                            }
+                                        }
+                                    }
+                                }
+                                Rectangle { height: 1px; background: #ffffff42; }
+                                CardTitle { text: root.lang == 0 ? "Nouvel utilisateur" : "New user"; }
+                                Field { label: root.lang == 0 ? "Nom complet" : "Full name"; placeholder: "Sofiane M."; value <=> root.us-name; }
+                                Field { label: root.lang == 0 ? "E-mail (connexion)" : "Email (sign-in)"; placeholder: "manager@gymflow.app"; value <=> root.us-email; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Rectangle { horizontal-stretch: 1; Field { label: root.lang == 0 ? "Mot de passe" : "Password"; placeholder: "••••••••"; password: true; value <=> root.us-pass; } }
+                                    Rectangle { horizontal-stretch: 1; Field { label: "PIN (optionnel)"; placeholder: "1234"; password: true; value <=> root.us-pin; } }
+                                }
+                                Text { text: root.lang == 0 ? "Rôle" : "Role"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                                ComboBox { height: 42px; model: root.roles-model; current-index <=> root.us-role; }
+                                Button {
+                                    height: 44px; primary: true;
+                                    text: root.lang == 0 ? "Créer l'utilisateur" : "Create user";
+                                    clicked => { root.add-user(root.us-name, root.us-email, root.us-pass, root.us-pin, root.us-role); }
+                                }
+                                Text {
+                                    text: root.lang == 0 ? "Manager : tout sauf les utilisateurs, le lien Supabase et la restauration. Employé : présences, paiements et boutique uniquement."
+                                                         : "Manager: everything except users, Supabase linking and restore. Staff: check-ins, payments and shop only.";
+                                    color: #7dd3fc; font-size: 12px;
+                                }
+                            }
+                        }
+                        GlassCard {
+                            horizontal-stretch: 1;
+                            VerticalLayout {
+                                padding: 24px; spacing: 14px;
+                                CardTitle { text: root.lang == 0 ? "Sauvegarde locale" : "Local backup"; }
+                                Text {
+                                    text: root.lang == 0 ? "Copie complète de la base locale (.db) dans le dossier GymFlow\\backups."
+                                                         : "Full copy of the local database (.db) into the GymFlow\\backups folder.";
+                                    color: #bae6fd; font-size: 13px;
+                                }
+                                Button {
+                                    height: 42px; primary: true;
+                                    text: root.lang == 0 ? "Créer une sauvegarde" : "Create backup";
+                                    clicked => { root.export-backup(); }
+                                }
+                                Text { text: root.backup-path; color: #86efac; font-size: 12px; }
+                                Rectangle { height: 1px; background: #ffffff42; }
+                                Field { label: root.lang == 0 ? "Restaurer depuis un fichier (.db)" : "Restore from a (.db) file"; placeholder: "C:\\Users\\...\\gymflow-backup-....db"; value <=> root.bk-path; }
+                                Button {
+                                    height: 42px;
+                                    text: root.lang == 0 ? "Restaurer cette sauvegarde" : "Restore this backup";
+                                    clicked => { root.restore-backup(root.bk-path); }
+                                }
+                                Button {
+                                    height: 42px;
+                                    text: root.lang == 0 ? "Charger les donnees de demonstration" : "Load demo data";
+                                    clicked => { root.seed-demo(); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // status bar
+            if root.status-msg != "": Rectangle {
+                height: 40px; border-radius: 12px;
+                background: root.msg-error ? #7f1d1d66 : #14532d66;
+                border-width: 1px; border-color: root.msg-error ? #f87171 : #4ade80;
+                HorizontalLayout {
+                    padding-left: 14px; spacing: 8px;
+                    Image { source: @image-url("icons/check.svg"); width: 18px; height: 18px; colorize: root.msg-error ? #fca5a5 : #86efac; }
+                    Text { text: root.status-msg; color: white; font-size: 13px; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+}

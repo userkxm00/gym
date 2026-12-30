@@ -1,0 +1,1508 @@
+//! GymFlow local database (SQLite) — the offline source of truth.
+//!
+//! The schema mirrors `supabase/schema.sql` (same tables/columns) so rows can
+//! be pushed/pulled as-is. Local-only tables: `app_users`, `sync_outbox`, `meta`.
+//! Every mutation also writes an outbox operation for the sync engine and an
+//! audit entry where it matters (money, deletions, freezes).
+
+use chrono::{Datelike, Duration, Local, NaiveDate, Utc};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde_json::{json, Value};
+use std::path::PathBuf;
+
+pub type Res<T> = Result<T, String>;
+fn err<T>(e: rusqlite::Error) -> Res<T> {
+    Err(e.to_string())
+}
+
+/// %LOCALAPPDATA%/GymFlow (fallback: ./GymFlow)
+pub fn app_data_dir() -> PathBuf {
+    let base = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from("."));
+    base.join("GymFlow")
+}
+
+pub fn now_iso() -> String {
+    Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string()
+}
+pub fn today() -> NaiveDate {
+    Local::now().date_naive()
+}
+pub fn today_str() -> String {
+    today().format("%Y-%m-%d").to_string()
+}
+pub fn uid() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
+pub fn parse_date(s: &str) -> Option<NaiveDate> {
+    NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()
+}
+pub fn days_left(end: &str) -> i64 {
+    match parse_date(end) {
+        Some(d) => (d - today()).num_days(),
+        None => 0,
+    }
+}
+
+pub struct Db {
+    pub conn: Connection,
+}
+
+// ---------------------------------------------------------------------------
+// View structs returned to the UI layer
+// ---------------------------------------------------------------------------
+#[derive(Clone, Default)]
+pub struct User {
+    pub id: String,
+    pub name: String,
+    pub email: String,
+    pub role: String, // "owner" | "staff"
+    pub password_hash: String,
+}
+
+#[derive(Clone)]
+pub struct Settings {
+    pub id: i64,
+    pub name: String,
+    pub tagline_en: String,
+    pub tagline_fr: String,
+    pub logo_url: String,
+    pub hero_image_url: String,
+    pub primary_color: String,
+    pub currency: String,
+    pub language: String,
+    pub timezone: String,
+    pub opens_at: String,
+    pub closes_at: String,
+    pub is_open: bool,
+    pub open_mode: String,
+    pub address: String,
+    pub phone: String,
+    pub whatsapp: String,
+    pub instagram: String,
+    pub facebook: String,
+    pub google_maps_url: String,
+    pub updated_by_email: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            id: 1,
+            name: "My Gym".into(),
+            tagline_en: String::new(),
+            tagline_fr: String::new(),
+            logo_url: String::new(),
+            hero_image_url: String::new(),
+            primary_color: "#0EA5E9".into(),
+            currency: "DZD".into(),
+            language: "fr".into(),
+            timezone: "Africa/Algiers".into(),
+            opens_at: "06:00".into(),
+            closes_at: "22:00".into(),
+            is_open: false,
+            open_mode: "auto".into(),
+            address: String::new(),
+            phone: String::new(),
+            whatsapp: String::new(),
+            instagram: String::new(),
+            facebook: String::new(),
+            google_maps_url: String::new(),
+            updated_by_email: String::new(),
+        }
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct UserView {
+    pub id: String,
+    pub name: String,
+    pub email: String,
+    pub role: String, // owner | manager | staff
+    pub active: bool,
+}
+
+#[derive(Clone, Default)]
+pub struct MemberView {
+    pub id: String,
+    pub full_name: String,
+    pub phone: String,
+    pub email: String,
+    pub member_code: String,
+    pub status: String, // active | frozen | expired | none
+    pub end_date: String,
+    pub days_remaining: i64,
+    pub plan_fr: String,
+    pub plan_en: String,
+}
+
+#[derive(Clone, Default)]
+pub struct Plan {
+    pub id: String,
+    pub name_fr: String,
+    pub name_en: String,
+    pub price: f64,
+    pub duration_days: i64,
+    pub sessions_count: i64, // 0 = unlimited
+}
+
+#[derive(Clone, Default)]
+pub struct SubView {
+    pub id: String,
+    pub member_id: String,
+    pub member_name: String,
+    pub plan_fr: String,
+    pub plan_en: String,
+    pub end_date: String,
+    pub status: String,
+    pub days_remaining: i64,
+}
+
+#[derive(Clone, Default)]
+pub struct PaymentView {
+    pub id: String,
+    pub date: String,
+    pub member_name: String,
+    pub amount: f64,
+    pub method: String,
+    pub receipt_no: String,
+}
+
+#[derive(Clone, Default)]
+pub struct AttendanceView {
+    pub member_name: String,
+    pub time: String,
+    pub method: String,
+}
+
+#[derive(Clone, Default)]
+pub struct TrainerView {
+    pub id: String,
+    pub full_name: String,
+    pub specialty_fr: String,
+    pub specialty_en: String,
+}
+
+#[derive(Clone, Default)]
+pub struct ClassView {
+    pub id: String,
+    pub title_fr: String,
+    pub title_en: String,
+    pub trainer_name: String,
+    pub day_of_week: i64, // 0=Mon..6=Sun
+    pub start_time: String,
+    pub end_time: String,
+}
+
+#[derive(Clone, Default)]
+pub struct ProductView {
+    pub id: String,
+    pub name: String,
+    pub price: f64,
+    pub stock: i64,
+}
+
+#[derive(Clone, Default)]
+pub struct ExpenseView {
+    pub id: String,
+    pub title: String,
+    pub category: String,
+    pub amount: f64,
+    pub spent_at: String,
+}
+
+#[derive(Clone, Default)]
+pub struct AnnouncementView {
+    pub id: String,
+    pub title_fr: String,
+    pub title_en: String,
+    pub body_fr: String,
+    pub body_en: String,
+    pub is_published: bool,
+}
+
+#[derive(Clone, Default)]
+pub struct Stats {
+    pub revenue_today: f64,
+    pub sales_today: f64,
+    pub active_members: i64,
+    pub expiring_today: i64,
+    pub checkins_today: i64,
+    pub chart: [f64; 7],
+}
+
+#[derive(Clone, Default)]
+pub struct OutboxRow {
+    pub id: i64,
+    pub table_name: String,
+    pub record_id: String,
+    pub payload: String,
+}
+
+const SCHEMA: &str = r#"
+CREATE TABLE IF NOT EXISTS gym_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  name TEXT NOT NULL DEFAULT 'My Gym', tagline_en TEXT NOT NULL DEFAULT '', tagline_fr TEXT NOT NULL DEFAULT '',
+  logo_url TEXT NOT NULL DEFAULT '', hero_image_url TEXT NOT NULL DEFAULT '',
+  primary_color TEXT NOT NULL DEFAULT '#0EA5E9', currency TEXT NOT NULL DEFAULT 'DZD',
+  language TEXT NOT NULL DEFAULT 'fr', timezone TEXT NOT NULL DEFAULT 'Africa/Algiers',
+  opens_at TEXT NOT NULL DEFAULT '06:00', closes_at TEXT NOT NULL DEFAULT '22:00',
+  is_open INTEGER NOT NULL DEFAULT 0, open_mode TEXT NOT NULL DEFAULT 'auto',
+  address TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', whatsapp TEXT NOT NULL DEFAULT '',
+  instagram TEXT NOT NULL DEFAULT '', facebook TEXT NOT NULL DEFAULT '', google_maps_url TEXT NOT NULL DEFAULT '',
+  updated_by_email TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS app_users (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '',
+  password_hash TEXT NOT NULL DEFAULT '', role TEXT NOT NULL DEFAULT 'staff',
+  pin_hash TEXT NOT NULL DEFAULT '', is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS members (
+  id TEXT PRIMARY KEY, full_name TEXT NOT NULL, phone TEXT, email TEXT, birth_date TEXT,
+  gender TEXT, photo_url TEXT NOT NULL DEFAULT '', medical_notes TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '', member_code TEXT UNIQUE,
+  created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS plans (
+  id TEXT PRIMARY KEY, name_en TEXT NOT NULL, name_fr TEXT NOT NULL,
+  description_en TEXT NOT NULL DEFAULT '', description_fr TEXT NOT NULL DEFAULT '',
+  price REAL NOT NULL DEFAULT 0, duration_days INTEGER NOT NULL DEFAULT 30, sessions_count INTEGER,
+  is_active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id TEXT PRIMARY KEY, member_id TEXT NOT NULL REFERENCES members(id), plan_id TEXT REFERENCES plans(id),
+  price_snapshot REAL NOT NULL DEFAULT 0, start_date TEXT NOT NULL, end_date TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active', frozen_from TEXT, frozen_days INTEGER NOT NULL DEFAULT 0,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY, subscription_id TEXT REFERENCES subscriptions(id), member_id TEXT REFERENCES members(id),
+  amount REAL NOT NULL, method TEXT NOT NULL DEFAULT 'cash', paid_at TEXT NOT NULL DEFAULT '',
+  receipt_no TEXT UNIQUE, recorded_by_email TEXT, note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS attendance (
+  id TEXT PRIMARY KEY, member_id TEXT NOT NULL REFERENCES members(id), checked_at TEXT NOT NULL DEFAULT '',
+  method TEXT NOT NULL DEFAULT 'manual', recorded_by_email TEXT,
+  created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS trainers (
+  id TEXT PRIMARY KEY, full_name TEXT NOT NULL, photo_url TEXT NOT NULL DEFAULT '',
+  specialties_en TEXT NOT NULL DEFAULT '', specialties_fr TEXT NOT NULL DEFAULT '',
+  bio_en TEXT NOT NULL DEFAULT '', bio_fr TEXT NOT NULL DEFAULT '',
+  is_active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS classes (
+  id TEXT PRIMARY KEY, trainer_id TEXT REFERENCES trainers(id), title_en TEXT NOT NULL, title_fr TEXT NOT NULL,
+  day_of_week INTEGER NOT NULL DEFAULT 0, start_time TEXT NOT NULL DEFAULT '10:00', end_time TEXT NOT NULL DEFAULT '11:00',
+  capacity INTEGER, room TEXT NOT NULL DEFAULT '', is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS products (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, sku TEXT UNIQUE, price REAL NOT NULL DEFAULT 0,
+  cost_price REAL, stock INTEGER NOT NULL DEFAULT 0, is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS sales (
+  id TEXT PRIMARY KEY, total REAL NOT NULL DEFAULT 0, method TEXT NOT NULL DEFAULT 'cash',
+  sold_at TEXT NOT NULL DEFAULT '', recorded_by_email TEXT,
+  created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS sale_items (
+  id TEXT PRIMARY KEY, sale_id TEXT NOT NULL REFERENCES sales(id), product_id TEXT REFERENCES products(id),
+  product_name TEXT NOT NULL DEFAULT '', unit_price REAL NOT NULL DEFAULT 0, quantity INTEGER NOT NULL DEFAULT 1,
+  line_total REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS expenses (
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'other',
+  amount REAL NOT NULL DEFAULT 0, spent_at TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+  recorded_by_email TEXT,
+  created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS announcements (
+  id TEXT PRIMARY KEY, title_en TEXT NOT NULL, title_fr TEXT NOT NULL, body_en TEXT NOT NULL DEFAULT '',
+  body_fr TEXT NOT NULL DEFAULT '', is_published INTEGER NOT NULL DEFAULT 0, published_at TEXT,
+  expires_at TEXT,
+  created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS audit_log (
+  id TEXT PRIMARY KEY, actor_email TEXT, action TEXT NOT NULL, entity TEXT, entity_id TEXT,
+  details TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS sync_outbox (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, table_name TEXT NOT NULL, record_id TEXT NOT NULL,
+  payload TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT '', synced_at TEXT
+);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_members_phone ON members(phone) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_subs_member ON subscriptions(member_id) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_payments_date ON payments(paid_at) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance(checked_at) WHERE deleted_at IS NULL;
+"#;
+
+impl Db {
+    pub fn open() -> Res<Db> {
+        let dir = app_data_dir();
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let path = dir.join("gymflow.db");
+        let conn = Connection::open(&path).map_err(|e| e.to_string())?;
+        conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
+        Ok(Db { conn })
+    }
+
+    pub fn db_path() -> PathBuf {
+        app_data_dir().join("gymflow.db")
+    }
+
+    // -- meta ---------------------------------------------------------------
+    pub fn meta_get(&self, key: &str) -> Option<String> {
+        self.conn
+            .query_row("SELECT value FROM meta WHERE key=?1", params![key], |r| r.get(0))
+            .optional()
+            .ok()
+            .flatten()
+    }
+    pub fn meta_set(&self, key: &str, value: &str) -> Res<()> {
+        self.conn
+            .execute(
+                "INSERT INTO meta(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                params![key, value],
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    // -- users --------------------------------------------------------------
+    pub fn has_owner(&self) -> bool {
+        let n: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM app_users WHERE role='owner'", [], |r| r.get(0))
+            .unwrap_or(0);
+        n > 0
+    }
+
+    pub fn create_user(&self, name: &str, email: &str, password_hash: &str, role: &str, pin_hash: &str) -> Res<String> {
+        let id = uid();
+        self.conn
+            .execute(
+                "INSERT INTO app_users(id,name,email,password_hash,role,pin_hash,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7)",
+                params![id, name, email, password_hash, role, pin_hash, now_iso()],
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(id)
+    }
+
+    pub fn user_by_email(&self, email: &str) -> Option<User> {
+        self.conn
+            .query_row(
+                "SELECT id,name,email,role,password_hash FROM app_users WHERE lower(email)=lower(?1) AND is_active=1",
+                params![email.trim()],
+                |r| {
+                    Ok(User {
+                        id: r.get(0)?,
+                        name: r.get(1)?,
+                        email: r.get(2)?,
+                        role: r.get(3)?,
+                        password_hash: r.get(4)?,
+                    })
+                },
+            )
+            .optional()
+            .ok()
+            .flatten()
+    }
+
+    pub fn staff_users(&self) -> Vec<User> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT id,name,email,role,password_hash FROM app_users WHERE role IN ('staff','manager') AND is_active=1 ORDER BY name",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            Ok(User {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                email: r.get(2)?,
+                role: r.get(3)?,
+                password_hash: r.get(4)?,
+            })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn list_users(&self) -> Vec<UserView> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT id,name,email,role,is_active FROM app_users ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'manager' THEN 1 ELSE 2 END, name",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            Ok(UserView {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                email: r.get(2)?,
+                role: r.get(3)?,
+                active: r.get::<_, i64>(4).unwrap_or(1) != 0,
+            })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn set_user_active(&self, id: &str, active: bool) -> Res<()> {
+        self.conn
+            .execute(
+                "UPDATE app_users SET is_active=?1 WHERE id=?2",
+                params![if active { 1 } else { 0 }, id],
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    pub fn active_owner_count(&self) -> i64 {
+        self.conn
+            .query_row(
+                "SELECT COUNT(*) FROM app_users WHERE role='owner' AND is_active=1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(0)
+    }
+
+    pub fn pin_hash_of_staff(&self, user_id: &str) -> String {
+        self.conn
+            .query_row("SELECT pin_hash FROM app_users WHERE id=?1", params![user_id], |r| r.get(0))
+            .optional()
+            .ok()
+            .flatten()
+            .unwrap_or_default()
+    }
+
+    // -- outbox / audit -------------------------------------------------------
+    fn outbox(&self, table_name: &str, record_id: &str, payload: &Value) -> Res<()> {
+        self.conn
+            .execute(
+                "INSERT INTO sync_outbox(table_name,record_id,payload,created_at) VALUES(?1,?2,?3,?4)",
+                params![table_name, record_id, payload.to_string(), now_iso()],
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    pub fn audit(&self, actor: &str, action: &str, entity: &str, entity_id: &str, details: &Value) -> Res<()> {
+        let id = uid();
+        self.conn
+            .execute(
+                "INSERT INTO audit_log(id,actor_email,action,entity,entity_id,details,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7)",
+                params![id, actor, action, entity, entity_id, details.to_string(), now_iso()],
+            )
+            .map_err(|e| e.to_string())?;
+        let payload = json!({
+            "id": id, "actor_email": actor, "action": action, "entity": entity,
+            "entity_id": entity_id, "details": details, "created_at": now_iso()
+        });
+        let _ = self.outbox("audit_log", &id, &payload);
+        Ok(())
+    }
+
+    pub fn pending_ops(&self) -> Vec<OutboxRow> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT id,table_name,record_id,payload FROM sync_outbox WHERE synced_at IS NULL ORDER BY id LIMIT 500",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            Ok(OutboxRow {
+                id: r.get(0)?,
+                table_name: r.get(1)?,
+                record_id: r.get(2)?,
+                payload: r.get(3)?,
+            })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn mark_synced(&self, op_id: i64) {
+        let _ = self.conn.execute(
+            "UPDATE sync_outbox SET synced_at=?1 WHERE id=?2",
+            params![now_iso(), op_id],
+        );
+    }
+
+    // -- settings -------------------------------------------------------------
+    pub fn get_settings(&self) -> Settings {
+        let row = self.conn.query_row(
+            "SELECT name,tagline_en,tagline_fr,logo_url,hero_image_url,primary_color,currency,language,timezone,opens_at,closes_at,is_open,open_mode,address,phone,whatsapp,instagram,facebook,google_maps_url,updated_by_email FROM gym_settings WHERE id=1",
+            [],
+            |r| {
+                Ok(Settings {
+                    id: 1,
+                    name: r.get(0)?,
+                    tagline_en: r.get(1)?,
+                    tagline_fr: r.get(2)?,
+                    logo_url: r.get(3)?,
+                    hero_image_url: r.get(4)?,
+                    primary_color: r.get(5)?,
+                    currency: r.get(6)?,
+                    language: r.get(7)?,
+                    timezone: r.get(8)?,
+                    opens_at: r.get(9)?,
+                    closes_at: r.get(10)?,
+                    is_open: r.get::<_, i64>(11).unwrap_or(0) != 0,
+                    open_mode: r.get(12)?,
+                    address: r.get(13)?,
+                    phone: r.get(14)?,
+                    whatsapp: r.get(15)?,
+                    instagram: r.get(16)?,
+                    facebook: r.get(17)?,
+                    google_maps_url: r.get(18)?,
+                    updated_by_email: r.get(19)?,
+                })
+            },
+        );
+        match row {
+            Ok(s) => s,
+            Err(_) => {
+                let s = Settings::default();
+                let _ = self.save_settings(&s);
+                s
+            }
+        }
+    }
+
+    fn settings_json(s: &Settings) -> Value {
+        json!({
+            "id": 1, "name": s.name, "tagline_en": s.tagline_en, "tagline_fr": s.tagline_fr,
+            "logo_url": null_if_empty(&s.logo_url), "hero_image_url": null_if_empty(&s.hero_image_url),
+            "primary_color": s.primary_color, "currency": s.currency, "language": s.language,
+            "timezone": s.timezone, "opens_at": s.opens_at, "closes_at": s.closes_at,
+            "is_open": s.is_open, "open_mode": s.open_mode, "address": s.address, "phone": s.phone,
+            "whatsapp": s.whatsapp, "instagram": s.instagram, "facebook": s.facebook,
+            "google_maps_url": s.google_maps_url,
+            "updated_by_email": null_if_empty(&s.updated_by_email),
+            "updated_at": now_iso()
+        })
+    }
+
+    pub fn save_settings(&self, s: &Settings) -> Res<()> {
+        self.conn
+            .execute(
+                "INSERT INTO gym_settings(id,name,tagline_en,tagline_fr,logo_url,hero_image_url,primary_color,currency,language,timezone,opens_at,closes_at,is_open,open_mode,address,phone,whatsapp,instagram,facebook,google_maps_url,updated_by_email,created_at,updated_at)
+                 VALUES(1,?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22)
+                 ON CONFLICT(id) DO UPDATE SET name=excluded.name,tagline_en=excluded.tagline_en,tagline_fr=excluded.tagline_fr,
+                 logo_url=excluded.logo_url,hero_image_url=excluded.hero_image_url,primary_color=excluded.primary_color,
+                 currency=excluded.currency,language=excluded.language,timezone=excluded.timezone,opens_at=excluded.opens_at,
+                 closes_at=excluded.closes_at,is_open=excluded.is_open,open_mode=excluded.open_mode,address=excluded.address,
+                 phone=excluded.phone,whatsapp=excluded.whatsapp,instagram=excluded.instagram,facebook=excluded.facebook,
+                 google_maps_url=excluded.google_maps_url,updated_by_email=excluded.updated_by_email,updated_at=excluded.updated_at",
+                params![
+                    s.name, s.tagline_en, s.tagline_fr, s.logo_url, s.hero_image_url, s.primary_color, s.currency,
+                    s.language, s.timezone, s.opens_at, s.closes_at, if s.is_open { 1 } else { 0 }, s.open_mode,
+                    s.address, s.phone, s.whatsapp, s.instagram, s.facebook, s.google_maps_url, s.updated_by_email,
+                    now_iso(), now_iso()
+                ],
+            )
+            .map_err(|e| e.to_string())?;
+        self.outbox("gym_settings", "1", &Self::settings_json(s))?;
+        Ok(())
+    }
+
+    /// Effective open state right now (manual override wins over schedule).
+    pub fn effective_is_open(s: &Settings) -> bool {
+        if s.open_mode == "manual" {
+            return s.is_open;
+        }
+        let t = Local::now().format("%H:%M").to_string();
+        if s.opens_at <= s.closes_at {
+            t >= s.opens_at && t < s.closes_at
+        } else {
+            // Overnight hours, e.g. 22:00 -> 02:00
+            t >= s.opens_at || t < s.closes_at
+        }
+    }
+
+    // -- members ----------------------------------------------------------------
+    pub fn add_member(&self, full_name: &str, phone: &str, email: &str, actor: &str) -> Res<MemberView> {
+        if full_name.trim().is_empty() {
+            return Err("name required".into());
+        }
+        let id = uid();
+        let code = format!("GF{}", uid().replace('-', "").chars().take(6).collect::<String>().to_uppercase());
+        self.conn
+            .execute(
+                "INSERT INTO members(id,full_name,phone,email,member_code,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?6)",
+                params![id, full_name.trim(), null_if_empty(phone), null_if_empty(email), code, now_iso()],
+            )
+            .map_err(|e| e.to_string())?;
+        let payload = json!({
+            "id": id, "full_name": full_name.trim(), "phone": null_if_empty(phone), "email": null_if_empty(email),
+            "birth_date": null, "gender": null, "photo_url": null, "medical_notes": "", "notes": "",
+            "member_code": code, "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
+        });
+        self.outbox("members", &id, &payload)?;
+        self.audit(actor, "member.create", "members", &id, &json!({"code": code}))?;
+        self.member_view_by_id(&id)
+    }
+
+    fn member_view_query(&self, where_clause: &str, arg: Option<String>) -> Vec<MemberView> {
+        let sql = format!(
+            "SELECT m.id, m.full_name, COALESCE(m.phone,''), COALESCE(m.email,''), COALESCE(m.member_code,''),
+                    COALESCE((SELECT s.status FROM subscriptions s WHERE s.member_id=m.id AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1),'none'),
+                    COALESCE((SELECT s.end_date FROM subscriptions s WHERE s.member_id=m.id AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1),''),
+                    COALESCE((SELECT p.name_fr FROM subscriptions s LEFT JOIN plans p ON p.id=s.plan_id WHERE s.member_id=m.id AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1),''),
+                    COALESCE((SELECT p.name_en FROM subscriptions s LEFT JOIN plans p ON p.id=s.plan_id WHERE s.member_id=m.id AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1),'')
+             FROM members m WHERE m.deleted_at IS NULL {where_clause} ORDER BY m.full_name LIMIT 300"
+        );
+        let mut stmt = match self.conn.prepare(&sql) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let map_row = |r: &rusqlite::Row| -> rusqlite::Result<MemberView> {
+            let end_date: String = r.get(6)?;
+            let raw_status: String = r.get(5)?;
+            let status = if raw_status == "active" && !end_date.is_empty() && days_left(&end_date) < 0 {
+                "expired".to_string()
+            } else {
+                raw_status
+            };
+            Ok(MemberView {
+                id: r.get(0)?,
+                full_name: r.get(1)?,
+                phone: r.get(2)?,
+                email: r.get(3)?,
+                member_code: r.get(4)?,
+                status,
+                days_remaining: if end_date.is_empty() { 0 } else { days_left(&end_date) },
+                end_date,
+                plan_fr: r.get(7)?,
+                plan_en: r.get(8)?,
+            })
+        };
+        let rows = if let Some(a) = arg {
+            stmt.query_map(params![a], map_row)
+        } else {
+            stmt.query_map([], map_row)
+        };
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn list_members(&self, search: &str) -> Vec<MemberView> {
+        let q = search.trim();
+        if q.is_empty() {
+            self.member_view_query("", None)
+        } else {
+            self.member_view_query(
+                "AND (m.full_name LIKE ?1 OR COALESCE(m.phone,'') LIKE ?1 OR COALESCE(m.member_code,'') LIKE ?1)",
+                Some(format!("%{}%", q)),
+            )
+        }
+    }
+
+    pub fn member_view_by_id(&self, id: &str) -> Res<MemberView> {
+        let v = self.member_view_query("AND m.id=?1", Some(id.to_string()));
+        v.into_iter().next().ok_or_else(|| "member not found".to_string())
+    }
+
+    pub fn soft_delete_member(&self, id: &str, actor: &str) -> Res<()> {
+        self.conn
+            .execute("UPDATE members SET deleted_at=?1, updated_at=?1 WHERE id=?2", params![now_iso(), id])
+            .map_err(|e| e.to_string())?;
+        let _ = self.outbox("members", id, &json!({"id": id, "deleted_at": now_iso(), "updated_at": now_iso()}));
+        self.audit(actor, "member.delete", "members", id, &json!({}))?;
+        Ok(())
+    }
+
+    // -- plans ------------------------------------------------------------------
+    pub fn list_plans(&self) -> Vec<Plan> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT id,name_fr,name_en,price,duration_days,COALESCE(sessions_count,0) FROM plans WHERE deleted_at IS NULL AND is_active=1 ORDER BY sort_order, name_fr",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            Ok(Plan {
+                id: r.get(0)?,
+                name_fr: r.get(1)?,
+                name_en: r.get(2)?,
+                price: r.get(3)?,
+                duration_days: r.get(4)?,
+                sessions_count: r.get(5)?,
+            })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn add_plan(&self, name_fr: &str, name_en: &str, price: f64, duration_days: i64, actor: &str) -> Res<String> {
+        if name_fr.trim().is_empty() && name_en.trim().is_empty() {
+            return Err("plan name required".into());
+        }
+        let id = uid();
+        let fr = if name_fr.trim().is_empty() { name_en } else { name_fr };
+        let en = if name_en.trim().is_empty() { name_fr } else { name_en };
+        self.conn
+            .execute(
+                "INSERT INTO plans(id,name_fr,name_en,price,duration_days,sort_order,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,0,?6,?6)",
+                params![id, fr, en, price, duration_days.max(1), now_iso()],
+            )
+            .map_err(|e| e.to_string())?;
+        let payload = json!({
+            "id": id, "name_fr": fr, "name_en": en, "description_fr": "", "description_en": "",
+            "price": price, "duration_days": duration_days.max(1), "sessions_count": null,
+            "is_active": true, "sort_order": 0, "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
+        });
+        self.outbox("plans", &id, &payload)?;
+        self.audit(actor, "plan.create", "plans", &id, &json!({"fr": fr, "en": en}))?;
+        Ok(id)
+    }
+
+    // -- subscriptions ------------------------------------------------------------
+    pub fn create_subscription(&self, member_id: &str, plan_id: &str, actor: &str) -> Res<String> {
+        let plan = self
+            .list_plans()
+            .into_iter()
+            .find(|p| p.id == plan_id)
+            .ok_or_else(|| "plan not found".to_string())?;
+        let start = today();
+        let end = start + Duration::days(plan.duration_days - 1);
+        let id = uid();
+        self.conn
+            .execute(
+                "INSERT INTO subscriptions(id,member_id,plan_id,price_snapshot,start_date,end_date,status,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,'active',?7,?7)",
+                params![id, member_id, plan_id, plan.price, start.format("%Y-%m-%d").to_string(), end.format("%Y-%m-%d").to_string(), now_iso()],
+            )
+            .map_err(|e| e.to_string())?;
+        let payload = json!({
+            "id": id, "member_id": member_id, "plan_id": plan_id, "price_snapshot": plan.price,
+            "start_date": start.format("%Y-%m-%d").to_string(), "end_date": end.format("%Y-%m-%d").to_string(),
+            "status": "active", "frozen_from": null, "frozen_days": 0, "notes": "",
+            "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
+        });
+        self.outbox("subscriptions", &id, &payload)?;
+        self.audit(actor, "subscription.create", "subscriptions", &id, &json!({"member_id": member_id, "plan_id": plan_id}))?;
+        Ok(id)
+    }
+
+    pub fn list_subscriptions(&self) -> Vec<SubView> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT s.id, s.member_id, COALESCE(m.full_name,''), COALESCE(p.name_fr,''), COALESCE(p.name_en,''),
+                    s.end_date, s.status
+             FROM subscriptions s
+             LEFT JOIN members m ON m.id=s.member_id
+             LEFT JOIN plans p ON p.id=s.plan_id
+             WHERE s.deleted_at IS NULL ORDER BY s.end_date ASC LIMIT 300",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            let end: String = r.get(5)?;
+            Ok(SubView {
+                id: r.get(0)?,
+                member_id: r.get(1)?,
+                member_name: r.get(2)?,
+                plan_fr: r.get(3)?,
+                plan_en: r.get(4)?,
+                end_date: end.clone(),
+                status: r.get(6)?,
+                days_remaining: days_left(&end),
+            })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    fn sub_payload(&self, id: &str) -> Res<Value> {
+        self.conn
+            .query_row(
+                "SELECT id,member_id,plan_id,price_snapshot,start_date,end_date,status,frozen_from,frozen_days,notes,created_at,updated_at FROM subscriptions WHERE id=?1",
+                params![id],
+                |r| {
+                    Ok(json!({
+                        "id": r.get::<_, String>(0)?, "member_id": r.get::<_, String>(1)?,
+                        "plan_id": r.get::<_, Option<String>>(2)?, "price_snapshot": r.get::<_, f64>(3)?,
+                        "start_date": r.get::<_, String>(4)?, "end_date": r.get::<_, String>(5)?,
+                        "status": r.get::<_, String>(6)?, "frozen_from": r.get::<_, Option<String>>(7)?,
+                        "frozen_days": r.get::<_, i64>(8)?, "notes": r.get::<_, String>(9)?,
+                        "created_at": r.get::<_, String>(10)?, "updated_at": r.get::<_, String>(11)?,
+                        "deleted_at": null
+                    }))
+                },
+            )
+            .optional()
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "subscription not found".to_string())
+    }
+
+    pub fn freeze_subscription(&self, id: &str, actor: &str) -> Res<()> {
+        let changed = self
+            .conn
+            .execute(
+                "UPDATE subscriptions SET status='frozen', frozen_from=?1, updated_at=?2 WHERE id=?3 AND status='active'",
+                params![today_str(), now_iso(), id],
+            )
+            .map_err(|e| e.to_string())?;
+        if changed == 0 {
+            return Err("only an active subscription can be frozen".into());
+        }
+        self.outbox("subscriptions", id, &self.sub_payload(id)?)?;
+        self.audit(actor, "subscription.freeze", "subscriptions", id, &json!({}))?;
+        Ok(())
+    }
+
+    pub fn unfreeze_subscription(&self, id: &str, actor: &str) -> Res<()> {
+        let (frozen_from, end_date): (Option<String>, String) = self
+            .conn
+            .query_row(
+                "SELECT frozen_from,end_date FROM subscriptions WHERE id=?1",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "subscription not found".to_string())?;
+        let from = frozen_from.and_then(|f| parse_date(&f)).unwrap_or(today());
+        let extra = (today() - from).num_days().max(0);
+        let old_end = parse_date(&end_date).unwrap_or(today());
+        let new_end = old_end + Duration::days(extra);
+        let status = if new_end < today() { "expired" } else { "active" };
+        self.conn
+            .execute(
+                "UPDATE subscriptions SET status=?1, frozen_from=NULL, frozen_days=frozen_days+?2, end_date=?3, updated_at=?4 WHERE id=?5",
+                params![status, extra, new_end.format("%Y-%m-%d").to_string(), now_iso(), id],
+            )
+            .map_err(|e| e.to_string())?;
+        self.outbox("subscriptions", id, &self.sub_payload(id)?)?;
+        self.audit(actor, "subscription.unfreeze", "subscriptions", id, &json!({"extra_days": extra}))?;
+        Ok(())
+    }
+
+    pub fn renew_subscription(&self, id: &str, actor: &str) -> Res<String> {
+        let (member_id, plan_id): (String, Option<String>) = self
+            .conn
+            .query_row("SELECT member_id,plan_id FROM subscriptions WHERE id=?1", params![id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .optional()
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "subscription not found".to_string())?;
+        let plan_id = plan_id.ok_or_else(|| "subscription has no plan".to_string())?;
+        self.create_subscription(&member_id, &plan_id, actor)
+    }
+
+    // -- payments -----------------------------------------------------------------
+    pub fn record_payment(&self, member_id: &str, amount: f64, method: &str, actor: &str) -> Res<String> {
+        if amount <= 0.0 {
+            return Err("amount must be > 0".into());
+        }
+        let sub_id: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT id FROM subscriptions WHERE member_id=?1 AND deleted_at IS NULL AND status<>'cancelled' ORDER BY end_date DESC LIMIT 1",
+                params![member_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        let count: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM payments", [], |r| r.get(0))
+            .unwrap_or(0);
+        let receipt = format!("R{:06}", count + 1);
+        let id = uid();
+        let method = if ["cash", "card", "transfer", "other"].contains(&method) { method } else { "cash" };
+        self.conn
+            .execute(
+                "INSERT INTO payments(id,subscription_id,member_id,amount,method,paid_at,receipt_no,recorded_by_email,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?6,?6)",
+                params![id, sub_id, member_id, amount, method, now_iso(), receipt, actor],
+            )
+            .map_err(|e| e.to_string())?;
+        let payload = json!({
+            "id": id, "subscription_id": sub_id, "member_id": member_id, "amount": amount, "method": method,
+            "paid_at": now_iso(), "receipt_no": receipt, "recorded_by_email": actor, "note": "",
+            "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
+        });
+        self.outbox("payments", &id, &payload)?;
+        self.audit(actor, "payment.create", "payments", &id, &json!({"amount": amount, "receipt": receipt}))?;
+        Ok(receipt)
+    }
+
+    pub fn list_payments(&self) -> Vec<PaymentView> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT p.id,p.paid_at,COALESCE(m.full_name,''),p.amount,p.method,COALESCE(p.receipt_no,'')
+             FROM payments p LEFT JOIN members m ON m.id=p.member_id
+             WHERE p.deleted_at IS NULL ORDER BY p.paid_at DESC LIMIT 200",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            let paid_at: String = r.get(1)?;
+            Ok(PaymentView {
+                id: r.get(0)?,
+                date: paid_at.get(..10).unwrap_or("").to_string(),
+                member_name: r.get(2)?,
+                amount: r.get(3)?,
+                method: r.get(4)?,
+                receipt_no: r.get(5)?,
+            })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    // -- attendance ---------------------------------------------------------------
+    pub fn checkin(&self, identifier: &str, actor: &str) -> Res<String> {
+        let v = identifier.trim();
+        if v.is_empty() {
+            return Err("empty code".into());
+        }
+        let found: Option<(String, String)> = self
+            .conn
+            .query_row(
+                "SELECT id,full_name FROM members WHERE deleted_at IS NULL AND (upper(COALESCE(member_code,''))=upper(?1) OR replace(COALESCE(phone,''),' ','')=replace(?1,' ','')) LIMIT 1",
+                params![v],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        let (member_id, name) = found.ok_or_else(|| "member not found".to_string())?;
+        let id = uid();
+        self.conn
+            .execute(
+                "INSERT INTO attendance(id,member_id,checked_at,method,recorded_by_email,created_at,updated_at) VALUES(?1,?2,?3,'code',?4,?3,?3)",
+                params![id, member_id, now_iso(), actor],
+            )
+            .map_err(|e| e.to_string())?;
+        let payload = json!({
+            "id": id, "member_id": member_id, "checked_at": now_iso(), "method": "code",
+            "recorded_by_email": actor, "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
+        });
+        self.outbox("attendance", &id, &payload)?;
+        Ok(name)
+    }
+
+    pub fn today_attendance(&self) -> Vec<AttendanceView> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT COALESCE(m.full_name,''), a.checked_at, a.method
+             FROM attendance a LEFT JOIN members m ON m.id=a.member_id
+             WHERE a.deleted_at IS NULL AND date(a.checked_at)=date('now','localtime')
+             ORDER BY a.checked_at DESC LIMIT 200",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            let ts: String = r.get(1)?;
+            Ok(AttendanceView {
+                member_name: r.get(0)?,
+                time: ts.get(11..16).unwrap_or("").to_string(),
+                method: r.get(2)?,
+            })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    // -- trainers & classes ---------------------------------------------------------
+    pub fn list_trainers(&self) -> Vec<TrainerView> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT id,full_name,specialties_fr,specialties_en FROM trainers WHERE deleted_at IS NULL AND is_active=1 ORDER BY sort_order, full_name",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            Ok(TrainerView {
+                id: r.get(0)?,
+                full_name: r.get(1)?,
+                specialty_fr: r.get(2)?,
+                specialty_en: r.get(3)?,
+            })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn add_trainer(&self, name: &str, spec_fr: &str, spec_en: &str, actor: &str) -> Res<String> {
+        if name.trim().is_empty() {
+            return Err("name required".into());
+        }
+        let id = uid();
+        self.conn
+            .execute(
+                "INSERT INTO trainers(id,full_name,specialties_fr,specialties_en,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?5)",
+                params![id, name.trim(), spec_fr, spec_en, now_iso()],
+            )
+            .map_err(|e| e.to_string())?;
+        let payload = json!({
+            "id": id, "full_name": name.trim(), "photo_url": null,
+            "specialties_fr": spec_fr, "specialties_en": spec_en, "bio_fr": "", "bio_en": "",
+            "is_active": true, "sort_order": 0, "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
+        });
+        self.outbox("trainers", &id, &payload)?;
+        self.audit(actor, "trainer.create", "trainers", &id, &json!({}))?;
+        Ok(id)
+    }
+
+    pub fn list_classes(&self) -> Vec<ClassView> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT c.id,c.title_fr,c.title_en,COALESCE(t.full_name,''),c.day_of_week,c.start_time,c.end_time
+             FROM classes c LEFT JOIN trainers t ON t.id=c.trainer_id
+             WHERE c.deleted_at IS NULL AND c.is_active=1 ORDER BY c.day_of_week, c.start_time",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            Ok(ClassView {
+                id: r.get(0)?,
+                title_fr: r.get(1)?,
+                title_en: r.get(2)?,
+                trainer_name: r.get(3)?,
+                day_of_week: r.get(4)?,
+                start_time: r.get(5)?,
+                end_time: r.get(6)?,
+            })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn add_class(
+        &self,
+        title_fr: &str,
+        title_en: &str,
+        trainer_id: &str,
+        day_of_week: i64,
+        start_time: &str,
+        end_time: &str,
+        actor: &str,
+    ) -> Res<String> {
+        let id = uid();
+        let trainer: Option<String> = if trainer_id.is_empty() { None } else { Some(trainer_id.to_string()) };
+        self.conn
+            .execute(
+                "INSERT INTO classes(id,trainer_id,title_fr,title_en,day_of_week,start_time,end_time,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8)",
+                params![id, trainer, title_fr, title_en, day_of_week.clamp(0, 6), start_time, end_time, now_iso()],
+            )
+            .map_err(|e| e.to_string())?;
+        let payload = json!({
+            "id": id, "trainer_id": trainer, "title_fr": title_fr, "title_en": title_en,
+            "day_of_week": day_of_week.clamp(0, 6), "start_time": start_time, "end_time": end_time,
+            "capacity": null, "room": "", "is_active": true,
+            "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
+        });
+        self.outbox("classes", &id, &payload)?;
+        self.audit(actor, "class.create", "classes", &id, &json!({}))?;
+        Ok(id)
+    }
+
+    // -- shop (products & sales) -----------------------------------------------------
+    pub fn list_products(&self) -> Vec<ProductView> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT id,name,price,stock FROM products WHERE deleted_at IS NULL AND is_active=1 ORDER BY name",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            Ok(ProductView {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                price: r.get(2)?,
+                stock: r.get(3)?,
+            })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn add_product(&self, name: &str, price: f64, stock: i64, actor: &str) -> Res<String> {
+        if name.trim().is_empty() {
+            return Err("name required".into());
+        }
+        let id = uid();
+        self.conn
+            .execute(
+                "INSERT INTO products(id,name,price,stock,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?5)",
+                params![id, name.trim(), price, stock.max(0), now_iso()],
+            )
+            .map_err(|e| e.to_string())?;
+        let payload = json!({
+            "id": id, "name": name.trim(), "sku": null, "price": price, "cost_price": null,
+            "stock": stock.max(0), "is_active": true,
+            "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
+        });
+        self.outbox("products", &id, &payload)?;
+        self.audit(actor, "product.create", "products", &id, &json!({}))?;
+        Ok(id)
+    }
+
+    fn product_payload(&self, id: &str) -> Value {
+        self.conn
+            .query_row(
+                "SELECT id,name,sku,price,cost_price,stock,is_active,created_at,updated_at FROM products WHERE id=?1",
+                params![id],
+                |r| {
+                    Ok(json!({
+                        "id": r.get::<_, String>(0)?, "name": r.get::<_, String>(1)?, "sku": r.get::<_, Option<String>>(2)?,
+                        "price": r.get::<_, f64>(3)?, "cost_price": r.get::<_, Option<f64>>(4)?, "stock": r.get::<_, i64>(5)?,
+                        "is_active": r.get::<_, i64>(6).unwrap_or(1) != 0, "created_at": r.get::<_, String>(7)?,
+                        "updated_at": r.get::<_, String>(8)?, "deleted_at": null
+                    }))
+                },
+            )
+            .optional()
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| json!({"id": id}))
+    }
+
+    /// items: (product_id, name, unit_price, quantity)
+    pub fn create_sale(&self, items: &[(String, String, f64, i64)], method: &str, actor: &str) -> Res<f64> {
+        if items.is_empty() {
+            return Err("empty cart".into());
+        }
+        let total: f64 = items.iter().map(|(_, _, p, q)| p * *q as f64).sum();
+        let sale_id = uid();
+        let method = if ["cash", "card", "transfer", "other"].contains(&method) { method } else { "cash" };
+        self.conn
+            .execute(
+                "INSERT INTO sales(id,total,method,sold_at,recorded_by_email,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?4,?4)",
+                params![sale_id, total, method, now_iso(), actor],
+            )
+            .map_err(|e| e.to_string())?;
+        for (pid, pname, price, qty) in items {
+            let item_id = uid();
+            self.conn
+                .execute(
+                    "INSERT INTO sale_items(id,sale_id,product_id,product_name,unit_price,quantity,line_total,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8)",
+                    params![item_id, sale_id, pid, pname, price, qty, price * *qty as f64, now_iso()],
+                )
+                .map_err(|e| e.to_string())?;
+            self.conn
+                .execute("UPDATE products SET stock=MAX(stock-?1,0), updated_at=?2 WHERE id=?3", params![qty, now_iso(), pid])
+                .map_err(|e| e.to_string())?;
+            let item_payload = json!({
+                "id": item_id, "sale_id": sale_id, "product_id": pid, "product_name": pname,
+                "unit_price": price, "quantity": qty,
+                "created_at": now_iso(), "updated_at": now_iso()
+            });
+            self.outbox("sale_items", &item_id, &item_payload)?;
+            self.outbox("products", pid, &self.product_payload(pid))?;
+        }
+        let sale_payload = json!({
+            "id": sale_id, "total": total, "method": method, "sold_at": now_iso(),
+            "recorded_by_email": actor, "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
+        });
+        self.outbox("sales", &sale_id, &sale_payload)?;
+        self.audit(actor, "sale.create", "sales", &sale_id, &json!({"total": total}))?;
+        Ok(total)
+    }
+
+    // -- expenses ----------------------------------------------------------------------
+    pub fn list_expenses(&self) -> Vec<ExpenseView> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT id,title,category,amount,spent_at FROM expenses WHERE deleted_at IS NULL ORDER BY spent_at DESC LIMIT 200",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            Ok(ExpenseView {
+                id: r.get(0)?,
+                title: r.get(1)?,
+                category: r.get(2)?,
+                amount: r.get(3)?,
+                spent_at: r.get(4)?,
+            })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn add_expense(&self, title: &str, category: &str, amount: f64, actor: &str) -> Res<String> {
+        if title.trim().is_empty() || amount < 0.0 {
+            return Err("invalid expense".into());
+        }
+        let id = uid();
+        self.conn
+            .execute(
+                "INSERT INTO expenses(id,title,category,amount,spent_at,recorded_by_email,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?7)",
+                params![id, title.trim(), category, amount, today_str(), actor, now_iso()],
+            )
+            .map_err(|e| e.to_string())?;
+        let payload = json!({
+            "id": id, "title": title.trim(), "category": category, "amount": amount,
+            "spent_at": today_str(), "note": "", "recorded_by_email": actor,
+            "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
+        });
+        self.outbox("expenses", &id, &payload)?;
+        self.audit(actor, "expense.create", "expenses", &id, &json!({"amount": amount}))?;
+        Ok(id)
+    }
+
+    // -- announcements -------------------------------------------------------------------
+    pub fn list_announcements(&self) -> Vec<AnnouncementView> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT id,title_fr,title_en,body_fr,body_en,is_published FROM announcements WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 100",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            Ok(AnnouncementView {
+                id: r.get(0)?,
+                title_fr: r.get(1)?,
+                title_en: r.get(2)?,
+                body_fr: r.get(3)?,
+                body_en: r.get(4)?,
+                is_published: r.get::<_, i64>(5).unwrap_or(0) != 0,
+            })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn add_announcement(&self, title_fr: &str, title_en: &str, body_fr: &str, body_en: &str, publish: bool, actor: &str) -> Res<String> {
+        let id = uid();
+        self.conn
+            .execute(
+                "INSERT INTO announcements(id,title_fr,title_en,body_fr,body_en,is_published,published_at,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8)",
+                params![id, title_fr, title_en, body_fr, body_en, if publish { 1 } else { 0 }, if publish { Some(now_iso()) } else { None }, now_iso()],
+            )
+            .map_err(|e| e.to_string())?;
+        let payload = json!({
+            "id": id, "title_fr": title_fr, "title_en": title_en, "body_fr": body_fr, "body_en": body_en,
+            "is_published": publish, "published_at": if publish { now_iso() } else { Value::Null.to_string() },
+            "expires_at": null, "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
+        });
+        // fix published_at type when unpublished
+        let payload = if publish { payload } else {
+            json!({
+                "id": id, "title_fr": title_fr, "title_en": title_en, "body_fr": body_fr, "body_en": body_en,
+                "is_published": false, "published_at": null, "expires_at": null,
+                "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
+            })
+        };
+        self.outbox("announcements", &id, &payload)?;
+        self.audit(actor, "announcement.create", "announcements", &id, &json!({}))?;
+        Ok(id)
+    }
+
+    pub fn toggle_announcement(&self, id: &str, actor: &str) -> Res<()> {
+        self.conn
+            .execute(
+                "UPDATE announcements SET is_published=1-is_published, published_at=CASE WHEN is_published=0 THEN ?1 ELSE published_at END, updated_at=?1 WHERE id=?2",
+                params![now_iso(), id],
+            )
+            .map_err(|e| e.to_string())?;
+        let payload = self.conn.query_row(
+            "SELECT id,title_fr,title_en,body_fr,body_en,is_published,published_at,expires_at,created_at,updated_at FROM announcements WHERE id=?1",
+            params![id],
+            |r| {
+                Ok(json!({
+                    "id": r.get::<_, String>(0)?, "title_fr": r.get::<_, String>(1)?, "title_en": r.get::<_, String>(2)?,
+                    "body_fr": r.get::<_, String>(3)?, "body_en": r.get::<_, String>(4)?,
+                    "is_published": r.get::<_, i64>(5).unwrap_or(0) != 0, "published_at": r.get::<_, Option<String>>(6)?,
+                    "expires_at": r.get::<_, Option<String>>(7)?, "created_at": r.get::<_, String>(8)?,
+                    "updated_at": r.get::<_, String>(9)?, "deleted_at": null
+                }))
+            },
+        );
+        if let Ok(p) = payload {
+            self.outbox("announcements", id, &p)?;
+        }
+        self.audit(actor, "announcement.toggle", "announcements", id, &json!({}))?;
+        Ok(())
+    }
+
+    // -- dashboard -------------------------------------------------------------------------
+    pub fn stats(&self) -> Stats {
+        let mut revenue: f64 = self
+            .conn
+            .query_row(
+                "SELECT COALESCE(SUM(amount),0) FROM payments WHERE deleted_at IS NULL AND date(paid_at)=date('now','localtime')",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(0.0);
+        let sales_today: f64 = self
+            .conn
+            .query_row(
+                "SELECT COALESCE(SUM(total),0) FROM sales WHERE deleted_at IS NULL AND date(sold_at)=date('now','localtime')",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(0.0);
+        revenue += sales_today;
+        let active: i64 = self
+            .conn
+            .query_row(
+                "SELECT COUNT(DISTINCT member_id) FROM subscriptions WHERE deleted_at IS NULL AND status IN ('active','frozen') AND end_date>=?1",
+                params![today_str()],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        let expiring: i64 = self
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM subscriptions WHERE deleted_at IS NULL AND status='active' AND end_date=?1",
+                params![today_str()],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        let checkins: i64 = self
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM attendance WHERE deleted_at IS NULL AND date(checked_at)=date('now','localtime')",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        let mut chart = [0f64; 7];
+        for i in 0..7 {
+            let day = today() - Duration::days((6 - i) as i64);
+            let ds = day.format("%Y-%m-%d").to_string();
+            let c: i64 = self
+                .conn
+                .query_row(
+                    "SELECT COUNT(*) FROM attendance WHERE deleted_at IS NULL AND date(checked_at)=?1",
+                    params![ds],
+                    |r| r.get(0),
+                )
+                .unwrap_or(0);
+            chart[i] = c as f64;
+        }
+        let _ = today().year();
+        Stats {
+            revenue_today: revenue,
+            sales_today,
+            active_members: active,
+            expiring_today: expiring,
+            checkins_today: checkins,
+            chart,
+        }
+    }
+
+    pub fn expiring_soon(&self) -> Vec<MemberView> {
+        let until = (today() + Duration::days(7)).format("%Y-%m-%d").to_string();
+        let mut stmt = match self.conn.prepare(
+            "SELECT DISTINCT m.id FROM members m JOIN subscriptions s ON s.member_id=m.id
+             WHERE m.deleted_at IS NULL AND s.deleted_at IS NULL AND s.status='active'
+               AND s.end_date>=?1 AND s.end_date<=?2 ORDER BY s.end_date LIMIT 20",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let ids: Vec<String> = match stmt.query_map(params![today_str(), until], |r| r.get::<_, String>(0)) {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        };
+        ids.iter().filter_map(|id| self.member_view_by_id(id).ok()).collect()
+    }
+
+    pub fn payment_by_receipt(&self, receipt_no: &str) -> Res<PaymentView> {
+        self.conn
+            .query_row(
+                "SELECT p.id,p.paid_at,COALESCE(m.full_name,''),p.amount,p.method,COALESCE(p.receipt_no,'')
+                 FROM payments p LEFT JOIN members m ON m.id=p.member_id
+                 WHERE p.receipt_no=?1 AND p.deleted_at IS NULL",
+                params![receipt_no],
+                |r| {
+                    let paid_at: String = r.get(1)?;
+                    Ok(PaymentView {
+                        id: r.get(0)?,
+                        date: paid_at.get(..10).unwrap_or("").to_string(),
+                        member_name: r.get(2)?,
+                        amount: r.get(3)?,
+                        method: r.get(4)?,
+                        receipt_no: r.get(5)?,
+                    })
+                },
+            )
+            .optional()
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "receipt not found".to_string())
+    }
+
+    /// Load a small demo dataset (plans, members, subscriptions, payments,
+    /// check-ins, a coach, a class, products and one expense). Only runs on
+    /// an empty database so real data can never be polluted accidentally.
+    pub fn seed_demo(&self, actor: &str) -> Res<String> {
+        if !self.list_plans().is_empty() || !self.list_members("").is_empty() {
+            return Err("database not empty".into());
+        }
+        let p1 = self.add_plan("Mensuel", "Monthly", 3000.0, 30, actor)?;
+        let p2 = self.add_plan("Trimestriel", "Quarterly", 7500.0, 90, actor)?;
+        let _p3 = self.add_plan("Annuel", "Yearly", 24000.0, 365, actor)?;
+
+        let m1 = self.add_member("Karim Benali", "0550000000", "karim@mail.com", actor)?;
+        let m2 = self.add_member("Sara Mansouri", "0661000000", "sara@mail.com", actor)?;
+        let _m3 = self.add_member("Yacine Cherif", "0772000000", "yacine@mail.com", actor)?;
+
+        self.create_subscription(&m1.id, &p2, actor)?;
+        self.record_payment(&m1.id, 7500.0, "cash", actor)?;
+        self.create_subscription(&m2.id, &p1, actor)?;
+        self.record_payment(&m2.id, 3000.0, "cash", actor)?;
+
+        self.checkin(&m1.member_code, actor)?;
+        self.checkin(&m2.phone, actor)?;
+
+        let t1 = self.add_trainer("Sara Mansouri", "Musculation, perte de poids", "Strength, weight loss", actor)?;
+        let _ = self.add_class("Cardio du matin", "Morning cardio", &t1, 0, "07:00", "08:00", actor);
+        let _ = self.add_product("Proteine whey 1kg", 4500.0, 24, actor);
+        let _ = self.add_product("Eau minerale 1L", 100.0, 120, actor);
+        let _ = self.add_expense("Electricite", "utilities", 8500.0, actor);
+
+        Ok("seeded".to_string())
+    }
+}
+
+fn null_if_empty(s: &str) -> Option<String> {
+    let t = s.trim();
+    if t.is_empty() {
+        None
+    } else {
+        Some(t.to_string())
+    }
+}

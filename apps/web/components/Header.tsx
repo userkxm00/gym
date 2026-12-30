@@ -1,0 +1,139 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useLang } from './LanguageProvider';
+import {
+  CalendarIcon,
+  ClockIcon,
+  DumbbellIcon,
+  GlobeIcon,
+  HomeIcon,
+  MegaphoneIcon,
+  SearchIcon,
+  UsersIcon,
+} from './icons';
+import ThemeControls from './ThemeControls';
+
+interface Props {
+  gymName: string;
+  logoUrl: string;
+}
+
+export default function Header({ gymName, logoUrl }: Props) {
+  const { lang, setLang, t } = useLang();
+  const pathname = usePathname();
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Liquid-glass sliding indicator: a filled capsule that springs
+  // (overshoot easing in CSS) to whichever link is active.
+  const navRef = useRef<HTMLElement>(null);
+  const tabRef = useRef<HTMLElement>(null);
+  const [ind, setInd] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [tabInd, setTabInd] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+
+  useEffect(() => {
+    const place = (root: HTMLElement | null, set: typeof setInd) => {
+      const active = root?.querySelector('a.active') as HTMLElement | null;
+      if (root && active && active.offsetWidth > 0) {
+        set({ x: active.offsetLeft, y: active.offsetTop, w: active.offsetWidth, h: active.offsetHeight });
+      }
+    };
+    const measure = () => {
+      place(navRef.current, setInd);
+      place(tabRef.current, setTabInd);
+    };
+    measure();
+    const t = window.setTimeout(measure, 350);
+    if (document.fonts?.ready) document.fonts.ready.then(measure).catch(() => undefined);
+    window.addEventListener('resize', measure);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('resize', measure);
+    };
+  }, [pathname, lang]);
+
+  const links = [
+    { href: '/', label: t.navHome, shortFr: 'Accueil', shortEn: 'Home', Icon: HomeIcon },
+    { href: '/check', label: t.navCheck, shortFr: 'Abonnement', shortEn: 'My sub', Icon: SearchIcon },
+    { href: '/plans', label: t.navPlans, shortFr: 'Formules', shortEn: 'Plans', Icon: CalendarIcon },
+    { href: '/trainers', label: t.navTrainers, shortFr: 'Coachs', shortEn: 'Coaches', Icon: UsersIcon },
+    { href: '/schedule', label: t.navSchedule, shortFr: 'Planning', shortEn: 'Schedule', Icon: ClockIcon },
+    { href: '/announcements', label: t.navNews, shortFr: 'Actualités', shortEn: 'News', Icon: MegaphoneIcon },
+  ];
+
+  const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname?.startsWith(href));
+
+  return (
+    <>
+      <header className={`site-header${scrolled ? ' scrolled' : ''}`}>
+        <div className="container">
+          <div className="header-inner">
+            <Link href="/" className="brand" aria-label={gymName}>
+              <span className="brand-mark">
+                {logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={logoUrl} alt="" />
+                ) : (
+                  <DumbbellIcon size={24} />
+                )}
+              </span>
+              <span>{gymName}</span>
+            </Link>
+
+            <nav ref={navRef} className={`nav-links${ind ? ' has-ind' : ''}`} aria-label="Main">
+              {ind && (
+                <span
+                  className="nav-indicator"
+                  aria-hidden="true"
+                  style={{ transform: `translate(${ind.x}px, ${ind.y}px)`, width: ind.w, height: ind.h }}
+                />
+              )}
+              {links.map((l) => (
+                <Link key={l.href} href={l.href} className={isActive(l.href) ? 'active' : undefined}>
+                  <l.Icon size={16} /> {l.label}
+                </Link>
+              ))}
+            </nav>
+
+            <div className="lang-toggle" role="group" aria-label="Language">
+              <GlobeIcon size={16} />
+              <button type="button" className={lang === 'fr' ? 'active' : ''} onClick={() => setLang('fr')}>
+                FR
+              </button>
+              <button type="button" className={lang === 'en' ? 'active' : ''} onClick={() => setLang('en')}>
+                EN
+              </button>
+            </div>
+
+            <ThemeControls />
+          </div>
+        </div>
+      </header>
+
+      <nav ref={tabRef} className={`tabbar${tabInd ? ' has-ind' : ''}`} aria-label="Mobile">
+        {tabInd && (
+          <span
+            className="tab-indicator"
+            aria-hidden="true"
+            style={{ transform: `translate(${tabInd.x}px, ${tabInd.y}px)`, width: tabInd.w, height: tabInd.h }}
+          />
+        )}
+        {links.map((l) => (
+          <Link key={l.href} href={l.href} className={isActive(l.href) ? 'active' : undefined}>
+            <l.Icon size={20} />
+            <span>{lang === 'fr' ? l.shortFr : l.shortEn}</span>
+          </Link>
+        ))}
+      </nav>
+    </>
+  );
+}
