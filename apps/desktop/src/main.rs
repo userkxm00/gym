@@ -315,11 +315,44 @@ fn refresh_all(ui: &MainWindow, st: &AppState) {
     fill_selection(ui, st);
 }
 
+fn parse_hex(hex: &str) -> Option<(u8, u8, u8)> {
+    let h = hex.trim().trim_start_matches('#');
+    if h.len() != 6 {
+        return None;
+    }
+    let v = u32::from_str_radix(h, 16).ok()?;
+    Some(((v >> 16) as u8, ((v >> 8) & 0xff) as u8, (v & 0xff) as u8))
+}
+
+/// Push the gym's accent color (Settings) into the UI: base, deep shade and
+/// light tint are derived here so Slint only interpolates solid colors.
+fn apply_theme(ui: &MainWindow, hex: &str) {
+    let (r, g, b) = parse_hex(hex).unwrap_or((14, 165, 233));
+    let shade = |f: f64| {
+        slint::Color::from_rgb8(
+            (r as f64 * f) as u8,
+            (g as f64 * f) as u8,
+            (b as f64 * f) as u8,
+        )
+    };
+    let tint = |f: f64| {
+        slint::Color::from_rgb8(
+            r + ((255 - r) as f64 * f) as u8,
+            g + ((255 - g) as f64 * f) as u8,
+            b + ((255 - b) as f64 * f) as u8,
+        )
+    };
+    ui.set_accent(slint::Color::from_rgb8(r, g, b));
+    ui.set_accent_deep(shade(0.52));
+    ui.set_accent_light(tint(0.45));
+}
+
 fn apply_open_status(ui: &MainWindow, st: &AppState) {
     let s = st.db.get_settings();
     ui.set_is_open_effective(Db::effective_is_open(&s));
     ui.set_open_hours(format!("{} – {}", s.opens_at, s.closes_at).into());
     ui.set_gym_name(s.name.clone().into());
+    apply_theme(ui, &s.primary_color);
 }
 
 fn fill_settings(ui: &MainWindow, st: &AppState) {

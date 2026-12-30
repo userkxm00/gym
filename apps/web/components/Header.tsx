@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useLang } from './LanguageProvider';
 import { DumbbellIcon, GlobeIcon, MenuIcon, XIcon } from './icons';
+import ThemeControls from './ThemeControls';
 
 interface Props {
   gymName: string;
@@ -60,6 +61,8 @@ export default function Header({ gymName, logoUrl }: Props) {
               EN
             </button>
           </div>
+
+          <ThemeControls />
 
           <button
             type="button"

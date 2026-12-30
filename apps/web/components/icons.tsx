@@ -83,3 +83,12 @@ export const SparkleIcon = (p: IconProps) =>
 
 export const SnowflakeIcon = (p: IconProps) =>
   base({ ...p, children: (<><path d="M12 2v20" /><path d="m4 6 16 12" /><path d="M20 6 4 18" /><path d="m9 4 3 3 3-3" /><path d="m9 20 3-3 3 3" /></>) });
+
+export const SunIcon = (p: IconProps) =>
+  base({ ...p, children: (<><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.9 4.9 1.4 1.4" /><path d="m17.7 17.7 1.4 1.4" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m4.9 19.1 1.4-1.4" /><path d="m17.7 6.3 1.4-1.4" /></>) });
+
+export const MoonIcon = (p: IconProps) =>
+  base({ ...p, children: (<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />) });
+
+export const PaletteIcon = (p: IconProps) =>
+  base({ ...p, children: (<><path d="M12 22a10 10 0 1 1 10-10c0 2.4-1.9 4-4.2 4h-2.1a2.4 2.4 0 0 0-1.9 3.9c.5.7.1 1.8-.8 2.1" /><path d="M7.5 11v.01" /><path d="M12 7.5v.01" /><path d="M16.5 10.5v.01" /></>) });
