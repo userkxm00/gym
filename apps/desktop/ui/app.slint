@@ -35,7 +35,7 @@ component Field inherits Rectangle {
         LineEdit {
             height: 42px;
             placeholder-text: root.placeholder;
-            input-type: root.password ? password : text;
+            input-type: root.password ? InputType.password : InputType.text;
             text <=> root.value;
         }
     }
@@ -425,7 +425,7 @@ export component MainWindow inherits Window {
                         spacing: 8px;
                         Rectangle {
                             horizontal-stretch: 1;
-                            LineEdit { height: 40px; placeholder-text: "PIN"; input-type: password; text <=> root.li-pin; }
+                            LineEdit { height: 40px; placeholder-text: "PIN"; input-type: InputType.password; text <=> root.li-pin; }
                         }
                         Button {
                             width: 120px; height: 40px;
