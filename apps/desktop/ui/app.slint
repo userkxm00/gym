@@ -294,10 +294,41 @@ component CardTitle inherits Text {
 // ---------------------------------------------------------------------------
 // Main window
 // ---------------------------------------------------------------------------
+component TitleBarButton inherits Rectangle {
+    in property <string> icon-commands;
+    in property <color> hover-background: #ffffff1f;
+    in property <string> label;
+    callback clicked;
+    width: 46px;
+    height: 40px;
+    background: touch.has-hover ? root.hover-background : #00000000;
+    animate background { duration: 150ms; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    touch := TouchArea { clicked => { root.clicked(); } }
+    Path {
+        commands: root.icon-commands;
+        stroke: #e6f4ff;
+        stroke-width: 1px;
+        viewbox-width: 10;
+        viewbox-height: 10;
+        width: 10px;
+        height: 10px;
+        x: (parent.width - 10px) / 2;
+        y: (parent.height - 10px) / 2;
+    }
+}
+
 export component MainWindow inherits Window {
     title: "GymFlow";
     width: 1280px;
     height: 820px;
+    min-width: 900px;
+    min-height: 560px;
+    no-frame: true;
+    background: transparent;
+    resize-border-width: root.maximized ? 0px : 6px;
     default-font-family: "Inter";
 
     in-out property <int> lang: 0; // 0 FR, 1 EN
@@ -305,6 +336,7 @@ export component MainWindow inherits Window {
     in-out property <bool> logged-in: false;
     in-out property <bool> setup-needed: false;
     in-out property <bool> recovery-mode: false;
+    in-out property <bool> reset-confirm: false;
     in-out property <string> user-name: "";
     in-out property <string> user-role: "";
     in-out property <int> page: 0;
@@ -437,6 +469,7 @@ export component MainWindow inherits Window {
     callback login(string, string);
     callback login-pin(string);
     callback logout();
+    callback reset-app();
     callback recover(string, string, string, string);
     callback set-lang(int);
     callback refresh-all();
@@ -475,6 +508,13 @@ export component MainWindow inherits Window {
     callback seed-demo();
     callback restore-backup(string);
 
+    Rectangle {
+        border-radius: root.maximized ? 0px : 14px;
+        border-width: 1px;
+        border-color: #ffffff2e;
+        clip: true;
+        background: #020617;
+
     // ---- background --------------------------------------------------------
     Rectangle {
         x: 0px; y: 0px; width: root.width; height: root.height;
@@ -497,8 +537,36 @@ export component MainWindow inherits Window {
         background: #ffffff; opacity: 0.05;
     }
 
+        VerticalLayout {
+            spacing: 0px;
+            Rectangle {
+                height: 40px;
+                WindowMoveArea {
+                    TouchArea { double-clicked => { root.maximized = !root.maximized; } }
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        spacing: 10px;
+                        Rectangle {
+                            width: 22px;
+                            height: 22px;
+                            border-radius: 6px;
+                            clip: true;
+                            background: #06203d;
+                            cross-axis-self-alignment: center;
+                            Image { source: @image-url("logo.png"); width: 22px; height: 22px; }
+                        }
+                        Text { text: "GymFlow"; color: #e6f4ff; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; background: #00000000; }
+                        TitleBarButton { label: "Minimize"; icon-commands: "M 0.5 5.5 L 9.5 5.5"; clicked => { root.minimized = true; } }
+                        TitleBarButton { label: root.maximized ? "Restore" : "Maximize"; icon-commands: root.maximized ? "M 0.5 3.5 L 6.5 3.5 L 6.5 9.5 L 0.5 9.5 Z M 2.5 3.5 L 2.5 0.5 L 9.5 0.5 L 9.5 7.5 L 6.5 7.5" : "M 0.5 0.5 L 9.5 0.5 L 9.5 9.5 L 0.5 9.5 Z"; clicked => { root.maximized = !root.maximized; } }
+                        TitleBarButton { label: "Close"; hover-background: #e81123; icon-commands: "M 0.5 0.5 L 9.5 9.5 M 9.5 0.5 L 0.5 9.5"; clicked => { root.close(); } }
+                    }
+                }
+            }
+
     // ---- first-run setup -----------------------------------------------------
     if root.setup-needed: VerticalLayout {
+        vertical-stretch: 1;
         alignment: center;
         HorizontalLayout {
             alignment: center;
@@ -510,9 +578,10 @@ export component MainWindow inherits Window {
                         alignment: center;
                         Rectangle {
                             width: 64px; height: 64px; border-radius: 18px;
-                            background: @linear-gradient(135deg, root.accent-light, root.accent);
+                            clip: true;
+                            background: #06203d;
                             drop-shadow-blur: 22px; drop-shadow-color: #0284c766;
-                            Image { source: @image-url("icons/dumbbell.svg"); width: 34px; height: 34px; x: 15px; y: 15px; colorize: white; }
+                            Image { source: @image-url("logo.png"); width: 64px; height: 64px; }
                         }
                     }
                     Text { text: "GymFlow"; color: white; font-size: 32px; font-weight: 800; horizontal-alignment: center; }
@@ -546,6 +615,7 @@ export component MainWindow inherits Window {
 
     // ---- login ---------------------------------------------------------------
     if !root.setup-needed && !root.logged-in && !root.recovery-mode: VerticalLayout {
+        vertical-stretch: 1;
         alignment: center;
         HorizontalLayout {
             alignment: center;
@@ -557,9 +627,10 @@ export component MainWindow inherits Window {
                         alignment: center;
                         Rectangle {
                             width: 64px; height: 64px; border-radius: 18px;
-                            background: @linear-gradient(135deg, root.accent-light, root.accent);
+                            clip: true;
+                            background: #06203d;
                             drop-shadow-blur: 22px; drop-shadow-color: #0284c766;
-                            Image { source: @image-url("icons/dumbbell.svg"); width: 34px; height: 34px; x: 15px; y: 15px; colorize: white; }
+                            Image { source: @image-url("logo.png"); width: 64px; height: 64px; }
                         }
                     }
                     Text { text: root.gym-name; color: white; font-size: 30px; font-weight: 800; horizontal-alignment: center; }
@@ -597,6 +668,43 @@ export component MainWindow inherits Window {
                         text: root.lang == 0 ? "J'ai déjà un compte (récupérer mes données)" : "I already have an account (recover my data)";
                         clicked => { root.recovery-mode = true; }
                     }
+                    if !root.reset-confirm: GButton {
+                        accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
+                        height: 34px;
+                        text: root.lang == 0 ? "Mot de passe oublié ?" : "Forgot password?";
+                        clicked => { root.reset-confirm = true; }
+                    }
+                    if root.reset-confirm: VerticalLayout {
+                        spacing: 8px;
+                        Rectangle {
+                            border-radius: 12px;
+                            background: #7f1d1d4d;
+                            border-width: 1px;
+                            border-color: #f8717180;
+                            VerticalLayout {
+                                padding: 12px;
+                                Text { text: root.lang == 0 ? "Vous pouvez réinitialiser l'application : toutes les données locales seront effacées et vous repartirez de zéro (nouveau compte propriétaire)." : "You can reset the app: all local data will be erased and you'll start over (new owner account)."; color: #fecaca; font-size: 12px; wrap: word-wrap; }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            GButton {
+                                accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
+                                danger: true;
+                                height: 36px;
+                                horizontal-stretch: 1;
+                                text: root.lang == 0 ? "Oui, tout effacer" : "Yes, erase everything";
+                                clicked => { root.reset-app(); }
+                            }
+                            GButton {
+                                accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
+                                height: 36px;
+                                horizontal-stretch: 1;
+                                text: root.lang == 0 ? "Annuler" : "Cancel";
+                                clicked => { root.reset-confirm = false; }
+                            }
+                        }
+                    }
                     if root.status-msg != "": Text {
                         text: root.status-msg;
                         color: root.msg-error ? #fca5a5 : #86efac;
@@ -609,6 +717,7 @@ export component MainWindow inherits Window {
 
     // ---- recovery --------------------------------------------------------------
     if !root.setup-needed && !root.logged-in && root.recovery-mode: VerticalLayout {
+        vertical-stretch: 1;
         alignment: center;
         HorizontalLayout {
             alignment: center;
@@ -648,6 +757,7 @@ export component MainWindow inherits Window {
 
     // ---- main app ---------------------------------------------------------------
     if root.logged-in: HorizontalLayout {
+        vertical-stretch: 1;
         padding: 14px;
         spacing: 14px;
         // Sidebar
@@ -664,10 +774,11 @@ export component MainWindow inherits Window {
                         width: 42px;
                         height: 42px;
                         border-radius: 13px;
-                        background: @linear-gradient(135deg, root.accent-light, root.accent 55%, root.accent-deep);
+                        clip: true;
+                        background: #06203d;
                         drop-shadow-blur: 14px;
                         drop-shadow-color: #00000050;
-                        Image { source: @image-url("icons/dumbbell.svg"); width: 22px; height: 22px; x: 10px; y: 10px; colorize: #ffffff; }
+                        Image { source: @image-url("logo.png"); width: 42px; height: 42px; }
                     }
                     VerticalLayout {
                         spacing: 2px;
@@ -692,7 +803,7 @@ export component MainWindow inherits Window {
                 Rectangle { height: 1px; background: #ffffff26; }
                 Text { text: root.user-name; color: white; font-size: 14px; font-weight: 600; overflow: elide; }
                 Text { text: root.user-role; color: root.accent-light; font-size: 12px; font-weight: 600; }
-                Text { text: "GymFlow v1.2"; color: #64748b; font-size: 11px; }
+                Text { text: "GymFlow v1.3"; color: #64748b; font-size: 11px; }
                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                     height: 40px;
                     text: root.lang == 0 ? "Se déconnecter" : "Sign out";
@@ -1713,6 +1824,8 @@ export component MainWindow inherits Window {
                     Text { text: root.status-msg; color: white; font-size: 13px; vertical-alignment: center; }
                 }
             }
+        }
+    }
         }
     }
 }
