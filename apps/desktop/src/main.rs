@@ -676,12 +676,12 @@ fn refresh_all(ui: &MainWindow, st: &AppState) {
     let plan_list0 = db.list_plans();
     let plan_name_of = |pid: &str| -> String {
         if pid.trim().is_empty() {
-            pick(lang, "Toutes les formules", "All plans", "كل الخطط", "Todos los planes", "Alle Tarife").to_string()
+            i18n::pick(lang, "Toutes les formules", "All plans", "كل الخطط", "Todos los planes", "Alle Tarife").to_string()
         } else {
             plan_list0
                 .iter()
                 .find(|pl| pl.id == pid)
-                .map(|pl| pick(lang, &pl.name_fr, &pl.name_en, &pl.name_en, &pl.name_en, &pl.name_en).to_string())
+                .map(|pl| i18n::pick(lang, &pl.name_fr, &pl.name_en, &pl.name_en, &pl.name_en, &pl.name_en).to_string())
                 .unwrap_or_else(|| pid.to_string())
         }
     };
@@ -690,15 +690,15 @@ fn refresh_all(ui: &MainWindow, st: &AppState) {
         .iter()
         .map(|p| ProgramRow {
             id: p.id.clone().into(),
-            title: pick(lang, &p.title_fr, &p.title_en, &p.title_en, &p.title_en, &p.title_en).into(),
+            title: i18n::pick(lang, &p.title_fr, &p.title_en, &p.title_en, &p.title_en, &p.title_en).into(),
             plan: plan_name_of(&p.plan_id).into(),
         })
         .collect();
     ui.set_programs_items(models(programs));
-    let mut pr_plans: Vec<SharedString> = vec![pick(lang, "Toutes les formules", "All plans", "كل الخطط", "Todos los planes", "Alle Tarife").into()];
+    let mut pr_plans: Vec<slint::SharedString> = vec![i18n::pick(lang, "Toutes les formules", "All plans", "كل الخطط", "Todos los planes", "Alle Tarife").into()];
     let plan_list = db.list_plans();
     for pl in &plan_list {
-        pr_plans.push(pick(lang, &pl.name_fr, &pl.name_en, &pl.name_en, &pl.name_en, &pl.name_en).into());
+        pr_plans.push(i18n::pick(lang, &pl.name_fr, &pl.name_en, &pl.name_en, &pl.name_en, &pl.name_en).into());
     }
     ui.set_pr_plans(models(pr_plans));
 
@@ -706,7 +706,7 @@ fn refresh_all(ui: &MainWindow, st: &AppState) {
         .at_risk_members()
         .iter()
         .map(|a| {
-            let plan_name = pick(lang, &a.plan_fr, &a.plan_en, &a.plan_en, &a.plan_en, &a.plan_en);
+            let plan_name = i18n::pick(lang, &a.plan_fr, &a.plan_en, &a.plan_en, &a.plan_en, &a.plan_en);
             let sub = format!("{} · {}", plan_name, a.end_date);
             AtRiskRow {
                 id: a.id.clone().into(),
