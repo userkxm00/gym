@@ -1371,9 +1371,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 Err(e) => {
                     if e.contains("SESSIONS_EXHAUSTED") {
-                        say(&ui, st.lang, "Séances épuisées pour ce membre. Pensez au renouvellement.", "No sessions left for this member. Time to renew.");
+                        say(&ui, st.lang, "Séances épuisées pour ce membre. Pensez au renouvellement.", "No sessions left for this member. Time to renew.", true);
                     } else {
-                        say(&ui, st.lang, "Code inconnu. Vérifiez le code ou le téléphone.", "Unknown code. Check the code or phone number.");
+                        say(&ui, st.lang, "Code inconnu. Vérifiez le code ou le téléphone.", "Unknown code. Check the code or phone number.", true);
                     }
                 }
             }

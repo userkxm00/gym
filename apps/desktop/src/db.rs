@@ -223,7 +223,7 @@ pub struct AnnouncementView {
 
 #[derive(Clone, Default)]
 #[derive(Clone, Default)]
-pub struct AuditView {
+pub struct AuditLogView {
     pub actor: String,
     pub action: String,
     pub entity: String,
@@ -776,7 +776,7 @@ impl Db {
             .ok()
     }
 
-    pub fn latest_audit(&self, limit: i64) -> Vec<AuditView> {
+    pub fn latest_audit(&self, limit: i64) -> Vec<AuditLogView> {
         let mut stmt = match self.conn.prepare(
             "SELECT COALESCE(actor_email,''), action, COALESCE(entity,''), COALESCE(entity_id,''), created_at FROM audit_log ORDER BY created_at DESC, rowid DESC LIMIT ?1",
         ) {
@@ -784,7 +784,7 @@ impl Db {
             Err(_) => return Vec::new(),
         };
         let rows = stmt.query_map(params![limit], |r| {
-            Ok(AuditView {
+            Ok(AuditLogView {
                 actor: r.get(0)?,
                 action: r.get(1)?,
                 entity: r.get(2)?,
