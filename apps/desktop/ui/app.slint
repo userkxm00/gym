@@ -585,7 +585,6 @@ export component MainWindow inherits Window {
         running: root.stats-grow < 0.999;
         triggered => { root.stats-grow = 1.0; }
     }
-    changed locked => { if (root.locked) { lk-f.focus-input(); } }
     Timer {
         interval: 100ms;
         running: root.status-msg != "";
@@ -2554,6 +2553,7 @@ export component MainWindow inherits Window {
                         Text { text: root.lang == 0 ? "Session verrouillée" : "Session locked"; color: white; font-size: 19px; font-weight: 800; horizontal-alignment: center; }
                         lk-f := Field {
                             accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
+                            auto-focus: true;
                             label: root.lang == 0 ? "Mot de passe" : "Password";
                             placeholder: "••••••••";
                             password: true;
