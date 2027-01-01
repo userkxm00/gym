@@ -70,6 +70,11 @@ export const dict = {
     statCoaches: 'coachs',
     statClasses: 'cours / semaine',
     newBadge: 'Nouveauté',
+    nextClass: 'Prochain cours',
+    placesWord: 'places',
+    allWeek: 'Toute la semaine',
+    trainerClasses: 'Voir ses cours',
+    whatsappFloat: 'Discuter sur WhatsApp',
   },
   en: {
     navHome: 'Home',
@@ -134,6 +139,11 @@ export const dict = {
     statCoaches: 'coaches',
     statClasses: 'classes / week',
     newBadge: 'New',
+    nextClass: 'Next class',
+    placesWord: 'spots',
+    allWeek: 'Full week',
+    trainerClasses: 'See classes',
+    whatsappFloat: 'Chat on WhatsApp',
   },
 } as const;
 

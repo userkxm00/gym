@@ -21,7 +21,7 @@ import {
   ClockIcon,
   MapPinIcon,
   MegaphoneIcon,
-  MessageIcon,
+  WhatsAppIcon,
   PhoneIcon,
   SearchIcon,
   ShieldIcon,
@@ -157,8 +157,8 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
                 </a>
               )}
               {wa !== '#' && (
-                <a className="btn" href={wa} target="_blank" rel="noreferrer" style={{ padding: '9px 16px', fontSize: 14 }}>
-                  <MessageIcon size={16} /> {t.whatsappUs}
+                <a className="btn btn-whatsapp" href={wa} target="_blank" rel="noreferrer" style={{ padding: '9px 16px', fontSize: 14 }}>
+                  <WhatsAppIcon size={17} /> {t.whatsappUs}
                 </a>
               )}
             </p>
