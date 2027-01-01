@@ -1354,3 +1354,5 @@ body::after {
 .legal-page h1 { font-size: 32px; letter-spacing: -0.02em; margin: 0 0 22px; }
 .legal-page p { color: var(--muted); line-height: 1.75; margin: 0 0 16px; font-size: 15px; }
 .legal-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
+
+.plan-pay { margin-top: 16px; }

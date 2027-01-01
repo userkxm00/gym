@@ -4,7 +4,7 @@ import { useLang } from './LanguageProvider';
 import { fmtMoney, localize, type Plan } from '@/lib/data';
 import { CalendarIcon, CreditCardIcon, SparkleIcon } from './icons';
 
-export default function PlansClient({ plans, currency }: { plans: Plan[]; currency: string }) {
+export default function PlansClient({ plans, currency, paymentLink }: { plans: Plan[]; currency: string; paymentLink?: string }) {
   const { lang, t } = useLang();
   const featuredId = plans.reduce<string | null>(
     (best, p) =>
@@ -58,6 +58,11 @@ export default function PlansClient({ plans, currency }: { plans: Plan[]; curren
                     </span>
                   )}
                 </div>
+                {paymentLink && (
+                  <a className="btn btn-primary plan-pay" href={paymentLink} target="_blank" rel="noreferrer">
+                    {t.payOnline}
+                  </a>
+                )}
               </div>
             ))}
           </div>

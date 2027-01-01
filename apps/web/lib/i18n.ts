@@ -113,6 +113,7 @@ export const dict = {
     supportP1: "Une question, un problème avec votre abonnement ou le site ? Contactez directement votre salle — elle vous répondra le plus vite possible.",
     supportP2: "Utilisez le bouton WhatsApp ou appelez la salle aux heures d'ouverture. Pour un problème technique avec l'application de bureau, la salle peut envoyer le rapport de diagnostic généré dans les Paramètres.",
     supportP3: "Heures d'ouverture et coordonnées complètes : voir la page d'accueil.",
+    payOnline: 'Payer en ligne',
   },
   en: {
     navHome: 'Home',
@@ -220,6 +221,7 @@ export const dict = {
     supportP1: "A question, a problem with your subscription or this website? Contact your gym directly — they will reply as soon as possible.",
     supportP2: "Use the WhatsApp button or call the gym during opening hours. For a desktop app technical issue, the gym can send the diagnostics report generated in Settings.",
     supportP3: "Opening hours and full contact details: see the home page.",
+    payOnline: 'Pay online',
   },
   ar: {
     navHome: 'الرئيسية',
@@ -327,6 +329,7 @@ export const dict = {
     supportP1: 'سؤال أو مشكلة في اشتراكك أو في هذا الموقع؟ اتصل بقاعتك مباشرة — سترد عليك في أقرب وقت ممكن.',
     supportP2: 'استخدم زر واتساب أو اتصل بالقاعة خلال ساعات العمل. ولأي مشكلة تقنية في تطبيق سطح المكتب، يمكن للقاعة إرسال تقرير التشخيص من الإعدادات.',
     supportP3: 'ساعات العمل وبيانات الاتصال الكاملة: راجع الصفحة الرئيسية.',
+    payOnline: 'الدفع عبر الإنترنت',
   },
   es: {
     navHome: 'Inicio',
@@ -434,6 +437,7 @@ export const dict = {
     supportP1: '¿Una pregunta o un problema con tu suscripción o este sitio web? Contacta directamente con tu gimnasio: te responderá lo antes posible.',
     supportP2: 'Usa el botón de WhatsApp o llama al gimnasio en horario de apertura. Ante un problema técnico con la aplicación de escritorio, el gimnasio puede enviar el informe de diagnóstico generado en Ajustes.',
     supportP3: 'Horario de apertura y datos de contacto completos: consulta la página principal.',
+    payOnline: 'Pagar en línea',
   },
 } as const;
 
