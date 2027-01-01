@@ -23,6 +23,7 @@ export interface GymSettings {
   instagram: string;
   facebook: string;
   googleMapsUrl: string;
+  paymentLink: string;
 }
 
 export interface Plan {
@@ -89,6 +90,7 @@ export const DEMO_SETTINGS: GymSettings = {
   instagram: 'https://instagram.com',
   facebook: 'https://facebook.com',
   googleMapsUrl: 'https://maps.google.com',
+    paymentLink: '',
 };
 
 export const DEMO_PLANS: Plan[] = [
@@ -153,6 +155,7 @@ export async function fetchSettings(): Promise<GymSettings> {
     instagram: str(r.instagram),
     facebook: str(r.facebook),
     googleMapsUrl: str(r.google_maps_url),
+    paymentLink: str(r.payment_link),
   };
 }
 
