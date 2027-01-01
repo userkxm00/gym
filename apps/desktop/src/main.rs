@@ -4,6 +4,10 @@
 // Later launches: sign-in only (owner password or staff PIN).
 // Recovery screen: reconnect Supabase and rebuild the local database.
 
+// Windows GUI subsystem: without this the exe is built as a console app and
+// double-clicking it opens a black console window next to the app window.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 mod auth;
 mod db;
 mod i18n;
