@@ -817,7 +817,7 @@ impl Db {
                 plan_fr: r.get(7)?,
                 plan_en: r.get(8)?,
                 photo_url: r.get(9)?,
-                branch_name: r.get(10)?,,
+                branch_name: r.get(10)?,
             })
         };
         let rows = if let Some(a) = arg {
