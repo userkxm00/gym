@@ -150,7 +150,7 @@ fn columns(table: &str) -> Option<Vec<&'static str>> {
         "gym_settings" => vec!["id","name","tagline_en","tagline_fr","logo_url","hero_image_url","primary_color","currency","language","timezone","opens_at","closes_at","is_open","open_mode","address","phone","whatsapp","instagram","facebook","google_maps_url","updated_by_email","payment_link","created_at","updated_at"],
         "branches" => vec!["id","name","city","address","phone","is_main","created_at","updated_at","deleted_at"],
         "members" => vec!["id","full_name","phone","email","birth_date","gender","photo_url","medical_notes","notes","member_code","branch_id","created_at","updated_at","deleted_at"],
-        "plans" => vec!["id","name_en","name_fr","description_en","description_fr","price","duration_days","sessions_count","is_active","sort_order","created_at","updated_at","deleted_at"],
+        "plans" => vec!["id","name_en","name_fr","description_en","description_fr","price","duration_days","sessions_count","is_active","sort_order","payment_link","created_at","updated_at","deleted_at"],
         "subscriptions" => vec!["id","member_id","plan_id","price_snapshot","start_date","end_date","status","frozen_from","frozen_days","notes","created_at","updated_at","deleted_at"],
         "payments" => vec!["id","subscription_id","member_id","amount","method","paid_at","receipt_no","recorded_by_email","note","branch_id","created_at","updated_at","deleted_at"],
         "attendance" => vec!["id","member_id","checked_at","method","recorded_by_email","created_at","updated_at","deleted_at"],

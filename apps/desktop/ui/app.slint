@@ -169,6 +169,7 @@ component Field inherits Rectangle {
     in property <string> placeholder;
     in property <bool> password: false;
     in property <bool> auto-focus: false;
+    in property <bool> rtl: false;
     in property <color> accent: #0ea5e9;
     in property <color> accent-deep: #075985;
     in property <color> accent-light: #38bdf8;
@@ -178,7 +179,7 @@ component Field inherits Rectangle {
     background: #00000000;
     VerticalLayout {
         spacing: 4px;
-        Text { text: root.label; color: #e0f2fe; font-size: 12px; font-weight: 600; overflow: elide; }
+        Text { text: root.label; color: #e0f2fe; font-size: 12px; font-weight: 600; overflow: elide; horizontal-alignment: root.rtl ? right : left; }
         gf := GTextField {
             accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
             height: 42px;
@@ -202,6 +203,7 @@ component NavItem inherits Rectangle {
     in property <string> shortcut: "";
     in property <bool> collapsed: false;
     in property <bool> compact: false;
+    in property <bool> rtl: false;
     in property <string> badge: "";
     callback activated;
     height: root.compact ? 36px : 44px;
@@ -229,7 +231,46 @@ component NavItem inherits Rectangle {
         x: parent.width - 13px; y: 5px; width: 9px; height: 9px; border-radius: 5px;
         background: #ef4444;
     }
-    if !root.collapsed: HorizontalLayout {
+    if !root.collapsed && root.rtl: HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+        if root.shortcut != "": Text {
+            text: root.shortcut;
+            color: root.active ? #ffffffcc : #5b829e;
+            font-size: 10px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+        if root.shortcut != "": Rectangle { horizontal-stretch: 1; background: #00000000; }
+        if root.badge != "": Rectangle {
+            width: 24px; height: 22px; border-radius: 11px;
+            background: #ef4444;
+            cross-axis-self-alignment: center;
+            animate width { duration: 180ms; }
+            Text { text: root.badge; color: white; font-size: 11px; font-weight: 800; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; }
+        }
+        Text {
+            text: root.label;
+            color: root.active ? white : #bae6fd;
+            font-size: 14px;
+            font-weight: root.active ? 700 : 500;
+            vertical-alignment: center;
+        }
+        Image {
+            source: root.icon;
+            width: 22px;
+            height: 22px;
+            colorize: root.active ? white : #bae6fd;
+        }
+        Rectangle {
+            width: 0px;
+            height: 24px;
+            border-radius: 2px;
+            background: root.accent;
+        }
+    }
+    if !root.collapsed && !root.rtl: HorizontalLayout {
         padding-left: 12px;
         padding-right: 12px;
         spacing: 10px;
@@ -353,6 +394,8 @@ component GlassCard inherits Rectangle {
 }
 
 component CardTitle inherits Text {
+    in property <bool> rtl: false;
+    horizontal-alignment: root.rtl ? right : left;
     color: white;
     font-size: 18px;
     font-weight: 700;
@@ -396,7 +439,8 @@ export component MainWindow inherits Window {
     resize-border-width: root.maximized ? 0px : 6px;
     default-font-family: "Inter";
 
-    in-out property <int> lang: 0; // 0 FR, 1 EN
+    in-out property <int> lang: 0; // 0 FR, 1 EN, 2 AR, 3 ES, 4 DE
+    property <bool> is-rtl: root.lang == 2;
     in-out property <string> gym-name: "GymFlow";
     in-out property <bool> logged-in: false;
     in-out property <bool> setup-needed: false;
@@ -432,6 +476,7 @@ export component MainWindow inherits Window {
     in-out property <[AnnouncementRow]> announcements;
     in-out property <[MiniRow]> expiring;
     in-out property <[string]> plans-model;
+    in-out property <[string]> plans-ids;
     in-out property <[string]> methods-model;
     in-out property <[string]> days-model;
     in-out property <[string]> trainers-names;
@@ -470,6 +515,9 @@ export component MainWindow inherits Window {
     in-out property <string> np-name-en: "";
     in-out property <string> np-price: "";
     in-out property <string> np-days: "";
+    in-out property <string> np-payment-link: "";
+    in-out property <int> pp-index: 0;
+    in-out property <string> pp-link: "";
     in-out property <string> pay-amount: "";
     in-out property <string> att-code: "";
     in-out property <string> tr-name: "";
@@ -642,7 +690,8 @@ export component MainWindow inherits Window {
     callback select-member(string);
     callback delete-member();
     callback create-subscription(int);
-    callback add-plan(string, string, string, string);
+    callback add-plan(string, string, string, string, string);
+    callback set-plan-payment-link(string, string);
     callback freeze-sub(string);
     callback unfreeze-sub(string);
     callback renew-sub(string);
@@ -812,11 +861,11 @@ export component MainWindow inherits Window {
                         spacing: 8px;
                         Rectangle { width: 112px; height: 26px; border-radius: 13px; background: #ffffff14; border-width: 1px; border-color: #ffffff2b; Text { text: root.tr(root.lang, "100% offline"); color: #bae6fd; font-size: 11px; font-weight: 600; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; } }
                         Rectangle { width: 92px; height: 26px; border-radius: 13px; background: #ffffff14; border-width: 1px; border-color: #ffffff2b; Text { text: root.tr(root.lang, "Local SQLite"); color: #bae6fd; font-size: 11px; font-weight: 600; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; } }
-                        Rectangle { width: 64px; height: 26px; border-radius: 13px; background: #ffffff14; border-width: 1px; border-color: #ffffff2b; Text { text: "FR / EN"; color: #bae6fd; font-size: 11px; font-weight: 600; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; } }
+                        Rectangle { width: 172px; height: 26px; border-radius: 13px; background: #ffffff14; border-width: 1px; border-color: #ffffff2b; Text { text: "FR · EN · AR · ES · DE"; color: #bae6fd; font-size: 11px; font-weight: 600; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; } }
                     }
-                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Gym name"); placeholder: "Power House"; value <=> root.su-gym; }
-                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Owner email"); placeholder: "owner@gymflow.app"; value <=> root.su-email; }
-                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Owner password"); placeholder: "••••••••"; password: true; value <=> root.su-pass; }
+                    Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Gym name"); placeholder: "Power House"; value <=> root.su-gym; }
+                    Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Owner email"); placeholder: "owner@gymflow.app"; value <=> root.su-email; }
+                    Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Owner password"); placeholder: "••••••••"; password: true; value <=> root.su-pass; }
                     GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                         height: 48px; primary: true;
                         text: root.tr(root.lang, "Create account and start");
@@ -856,8 +905,8 @@ export component MainWindow inherits Window {
                         text: root.tr(root.lang, "Welcome back!");
                         color: #bae6fd; font-size: 15px; horizontal-alignment: center;
                     }
-                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Email"); placeholder: "owner@gymflow.app"; auto-focus: true; value <=> root.li-email; accepted => { li-pass-f.focus-input(); } }
-                    li-pass-f := Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Password"); placeholder: "••••••••"; password: true; value <=> root.li-pass; accepted => { root.login(root.li-email, root.li-pass); } }
+                    Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Email"); placeholder: "owner@gymflow.app"; auto-focus: true; value <=> root.li-email; accepted => { li-pass-f.focus-input(); } }
+                    li-pass-f := Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Password"); placeholder: "••••••••"; password: true; value <=> root.li-pass; accepted => { root.login(root.li-email, root.li-pass); } }
                     GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                         height: 48px; primary: true;
                         text: root.tr(root.lang, "Sign in");
@@ -948,10 +997,10 @@ export component MainWindow inherits Window {
                         text: root.tr(root.lang, "Enter your gym's Supabase info (URL + service_role key), then your credentials.");
                         color: #bae6fd; font-size: 13px; wrap: word-wrap;
                     }
-                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Supabase URL"; placeholder: "https://xxxx.supabase.co"; value <=> root.rc-url; }
-                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "service_role key"); placeholder: "eyJ..."; password: true; value <=> root.rc-key; }
-                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Supabase account email"); placeholder: "owner@gymflow.app"; value <=> root.rc-email; }
-                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Password"); placeholder: "••••••••"; password: true; value <=> root.rc-pass; }
+                    Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Supabase URL"; placeholder: "https://xxxx.supabase.co"; value <=> root.rc-url; }
+                    Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "service_role key"); placeholder: "eyJ..."; password: true; value <=> root.rc-key; }
+                    Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Supabase account email"); placeholder: "owner@gymflow.app"; value <=> root.rc-email; }
+                    Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Password"); placeholder: "••••••••"; password: true; value <=> root.rc-pass; }
                     GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                         height: 48px; primary: true;
                         text: root.tr(root.lang, "Sign in and restore");
@@ -977,8 +1026,7 @@ export component MainWindow inherits Window {
         vertical-stretch: 1;
         padding: 14px;
         spacing: 14px;
-        // Sidebar
-        GlassCard {
+        if !root.is-rtl: GlassCard {
             preferred-width: root.sidebar-collapsed ? 86px : 262px; min-width: root.sidebar-collapsed ? 86px : 204px;
             animate preferred-width { duration: 230ms; easing: ease-in-out; }
             animate min-width { duration: 230ms; easing: ease-in-out; }
@@ -1043,19 +1091,19 @@ export component MainWindow inherits Window {
                 Rectangle { height: 1px; background: #ffffff26; }
                 Rectangle { height: 4px; background: #00000000; }
                 if !root.sidebar-collapsed: Text { text: "NAVIGATION"; color: #5b829e; font-size: 10px; font-weight: 700; }
-                NavItem { icon: @image-url("icons/home.svg"); label: root.tr(root.lang, "Dashboard"); active: root.page == 0; shortcut: "Ctrl+1"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 0; } }
-                NavItem { icon: @image-url("icons/users.svg"); label: root.tr(root.lang, "Members"); active: root.page == 1; shortcut: "Ctrl+2"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 1; } }
-                NavItem { icon: @image-url("icons/calendar-check.svg"); label: root.tr(root.lang, "Subscriptions"); active: root.page == 2; shortcut: "Ctrl+3"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 2; } }
-                NavItem { icon: @image-url("icons/credit-card.svg"); label: root.tr(root.lang, "Payments"); active: root.page == 3; shortcut: "Ctrl+4"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 3; } }
-                NavItem { icon: @image-url("icons/qr.svg"); label: root.tr(root.lang, "Attendance"); active: root.page == 4; shortcut: "Ctrl+5"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 4; } }
-                if root.user-role-code != "staff": NavItem { icon: @image-url("icons/dumbbell.svg"); label: root.tr(root.lang, "Coaches & classes"); active: root.page == 5; shortcut: "Ctrl+6"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 5; } }
-                NavItem { icon: @image-url("icons/cart.svg"); label: root.tr(root.lang, "Shop"); active: root.page == 6; shortcut: "Ctrl+7"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 6; } }
-                if root.user-role-code != "staff": NavItem { icon: @image-url("icons/wallet.svg"); label: root.tr(root.lang, "Expenses"); active: root.page == 7; shortcut: "Ctrl+8"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 7; } }
-                if root.user-role-code != "staff": NavItem { icon: @image-url("icons/megaphone.svg"); label: root.tr(root.lang, "Announcements"); active: root.page == 8; shortcut: "Ctrl+9"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 8; } }
-                if root.user-role-code == "owner" || root.user-role-code == "manager": NavItem { icon: @image-url("icons/settings.svg"); label: root.tr(root.lang, "Settings"); active: root.page == 9; shortcut: "Ctrl+0"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 9; } }
-                if root.user-role-code == "owner" || root.user-role-code == "manager": NavItem { icon: @image-url("icons/chart.svg"); label: root.tr(root.lang, "Reports"); active: root.page == 10; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 10; } }
-                if root.user-role-code == "owner": NavItem { icon: @image-url("icons/shield.svg"); label: root.tr(root.lang, "Audit log"); active: root.page == 11; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 11; } }
-                NavItem { icon: @image-url("icons/inbox.svg"); label: root.tr(root.lang, "Bookings"); active: root.page == 12; badge: root.bookings-new > 0 ? "" + root.bookings-new : ""; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 12; } }
+                NavItem { rtl: root.is-rtl; icon: @image-url("icons/home.svg"); label: root.tr(root.lang, "Dashboard"); active: root.page == 0; shortcut: "Ctrl+1"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 0; } }
+                NavItem { rtl: root.is-rtl; icon: @image-url("icons/users.svg"); label: root.tr(root.lang, "Members"); active: root.page == 1; shortcut: "Ctrl+2"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 1; } }
+                NavItem { rtl: root.is-rtl; icon: @image-url("icons/calendar-check.svg"); label: root.tr(root.lang, "Subscriptions"); active: root.page == 2; shortcut: "Ctrl+3"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 2; } }
+                NavItem { rtl: root.is-rtl; icon: @image-url("icons/credit-card.svg"); label: root.tr(root.lang, "Payments"); active: root.page == 3; shortcut: "Ctrl+4"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 3; } }
+                NavItem { rtl: root.is-rtl; icon: @image-url("icons/qr.svg"); label: root.tr(root.lang, "Attendance"); active: root.page == 4; shortcut: "Ctrl+5"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 4; } }
+                if root.user-role-code != "staff": NavItem { rtl: root.is-rtl; icon: @image-url("icons/dumbbell.svg"); label: root.tr(root.lang, "Coaches & classes"); active: root.page == 5; shortcut: "Ctrl+6"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 5; } }
+                NavItem { rtl: root.is-rtl; icon: @image-url("icons/cart.svg"); label: root.tr(root.lang, "Shop"); active: root.page == 6; shortcut: "Ctrl+7"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 6; } }
+                if root.user-role-code != "staff": NavItem { rtl: root.is-rtl; icon: @image-url("icons/wallet.svg"); label: root.tr(root.lang, "Expenses"); active: root.page == 7; shortcut: "Ctrl+8"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 7; } }
+                if root.user-role-code != "staff": NavItem { rtl: root.is-rtl; icon: @image-url("icons/megaphone.svg"); label: root.tr(root.lang, "Announcements"); active: root.page == 8; shortcut: "Ctrl+9"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 8; } }
+                if root.user-role-code == "owner" || root.user-role-code == "manager": NavItem { rtl: root.is-rtl; icon: @image-url("icons/settings.svg"); label: root.tr(root.lang, "Settings"); active: root.page == 9; shortcut: "Ctrl+0"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 9; } }
+                if root.user-role-code == "owner" || root.user-role-code == "manager": NavItem { rtl: root.is-rtl; icon: @image-url("icons/chart.svg"); label: root.tr(root.lang, "Reports"); active: root.page == 10; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 10; } }
+                if root.user-role-code == "owner": NavItem { rtl: root.is-rtl; icon: @image-url("icons/shield.svg"); label: root.tr(root.lang, "Audit log"); active: root.page == 11; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 11; } }
+                NavItem { rtl: root.is-rtl; icon: @image-url("icons/inbox.svg"); label: root.tr(root.lang, "Bookings"); active: root.page == 12; badge: root.bookings-new > 0 ? "" + root.bookings-new : ""; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 12; } }
                 Rectangle { vertical-stretch: 1; background: #00000000; }
                 Rectangle { height: 1px; background: #ffffff26; }
                 if !root.sidebar-collapsed: HorizontalLayout {
@@ -1153,7 +1201,7 @@ export component MainWindow inherits Window {
                         : root.page == 7 ? (root.tr(root.lang, "Expenses"))
                         : root.page == 8 ? (root.tr(root.lang, "Announcements"))
                         : (root.tr(root.lang, "Settings"));
-                    color: white; font-size: 26px; font-weight: 800; vertical-alignment: center; horizontal-stretch: 1; overflow: elide;
+                    color: white; font-size: 26px; font-weight: 800; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; horizontal-alignment: root.is-rtl ? right : left;
                 }
                 Rectangle { horizontal-stretch: 1; background: #00000000; }
                 if root.clock-text != "": Text { text: root.clock-text; color: #7dd3fc; font-size: 13px; font-weight: 600; vertical-alignment: center; }
@@ -1194,6 +1242,7 @@ export component MainWindow inherits Window {
                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 64px; height: 38px; primary: root.lang == 1; text: "EN"; clicked => { root.set-lang(1); } }
                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 64px; height: 38px; primary: root.lang == 2; text: "AR"; clicked => { root.set-lang(2); } }
                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 64px; height: 38px; primary: root.lang == 3; text: "ES"; clicked => { root.set-lang(3); } }
+                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 64px; height: 38px; primary: root.lang == 4; text: "DE"; clicked => { root.set-lang(4); } }
                 Rectangle {
                     width: 42px; height: 38px; border-radius: 11px;
                     background: #ffffff14; border-width: 1px; border-color: #ffffff2b;
@@ -1222,7 +1271,7 @@ export component MainWindow inherits Window {
                     GlassCard {
                         VerticalLayout {
                             padding: 22px; spacing: 12px;
-                            CardTitle { text: root.tr(root.lang, "Attendance — last 7 days"); }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Attendance — last 7 days"); }
                             Rectangle {
                                 height: 180px;
                                 Rectangle { x: 0px; y: 32px; width: parent.width; height: 1px; background: #ffffff12; }
@@ -1259,7 +1308,7 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1;
                             VerticalLayout {
                                 padding: 24px; spacing: 14px;
-                                CardTitle { text: root.tr(root.lang, "Expiring soon (7 days)"); }
+                                CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Expiring soon (7 days)"); }
                                 for r in root.expiring: HorizontalLayout {
                                     spacing: 8px;
                                     Text { text: r.name; color: white; font-size: 14px; horizontal-stretch: 1; overflow: elide; }
@@ -1283,7 +1332,7 @@ export component MainWindow inherits Window {
                             preferred-width: 300px; min-width: 232px;
                             VerticalLayout {
                                 padding: 24px; spacing: 14px;
-                                CardTitle { text: root.tr(root.lang, "Quick actions"); }
+                                CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Quick actions"); }
                                 HorizontalLayout {
                                     spacing: 9px;
                                     VerticalLayout {
@@ -1307,7 +1356,7 @@ export component MainWindow inherits Window {
                     if root.low-stock.length > 0: GlassCard {
                         VerticalLayout {
                             padding: 24px; spacing: 10px;
-                            CardTitle { text: root.tr(root.lang, "Low stock"); }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Low stock"); }
                             for r in root.low-stock: HorizontalLayout {
                                 spacing: 8px;
                                 Text { text: r.name; color: white; font-size: 13px; horizontal-stretch: 1; overflow: elide; }
@@ -1403,17 +1452,17 @@ export component MainWindow inherits Window {
                     ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                         VerticalLayout {
                             padding: 24px; spacing: 12px;
-                            CardTitle { text: root.tr(root.lang, "New member"); }
-                            mf-name-f := Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Full name"); placeholder: "Karim B."; value <=> root.mf-name; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Phone"); placeholder: "0550 00 00 00"; value <=> root.mf-phone; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "E-mail"; placeholder: "membre@mail.com"; value <=> root.mf-email; }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "New member"); }
+                            mf-name-f := Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Full name"); placeholder: "Karim B."; value <=> root.mf-name; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Phone"); placeholder: "0550 00 00 00"; value <=> root.mf-phone; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "E-mail"; placeholder: "membre@mail.com"; value <=> root.mf-email; }
                             GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 42px; primary: true;
                                 text: root.tr(root.lang, "Add member");
                                 clicked => { root.add-member(root.mf-name, root.mf-phone, root.mf-email); }
                             }
                             Rectangle { height: 1px; background: #ffffff42; }
-                            CardTitle { text: root.tr(root.lang, "Selected member"); }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Selected member"); }
                             if root.sel-name != "": VerticalLayout {
                                 spacing: 7px;
                                 HorizontalLayout {
@@ -1523,7 +1572,7 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.tr(root.lang, "All subscriptions"); }
+                        CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "All subscriptions"); }
                         HorizontalLayout {
                             padding-left: 14px; padding-right: 14px; spacing: 8px;
                             Text { text: root.tr(root.lang, "MEMBER"); color: #64748b; font-size: 11px; font-weight: 700; horizontal-stretch: 1; }
@@ -1571,17 +1620,26 @@ export component MainWindow inherits Window {
                     ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                         VerticalLayout {
                             padding: 24px; spacing: 12px;
-                            CardTitle { text: root.tr(root.lang, "New plan"); }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Name (French)"); placeholder: "Mensuel"; value <=> root.np-name-fr; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Name (English)"; placeholder: "Monthly"; value <=> root.np-name-en; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Price"); placeholder: "3000"; value <=> root.np-price; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Duration (days)"); placeholder: "30"; value <=> root.np-days; }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "New plan"); }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Name (French)"); placeholder: "Mensuel"; value <=> root.np-name-fr; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Name (English)"; placeholder: "Monthly"; value <=> root.np-name-en; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Price"); placeholder: "3000"; value <=> root.np-price; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Duration (days)"); placeholder: "30"; value <=> root.np-days; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Payment link (optional)"); placeholder: "https://buy.stripe.com/…"; value <=> root.np-payment-link; }
                             GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 42px; primary: true;
                                 text: root.tr(root.lang, "Add plan");
-                                clicked => { root.add-plan(root.np-name-fr, root.np-name-en, root.np-price, root.np-days); }
+                                clicked => { root.add-plan(root.np-name-fr, root.np-name-en, root.np-price, root.np-days, root.np-payment-link); }
                             }
                             Rectangle { height: 1px; background: #ffffff42; }
+                            Text { text: root.tr(root.lang, "Payment link for a plan"); color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                            ComboBox { height: 42px; model: root.plans-model; current-index <=> root.pp-index; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Payment link (optional)"); placeholder: "https://buy.stripe.com/…"; value <=> root.pp-link; }
+                            GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
+                                height: 42px;
+                                text: root.tr(root.lang, "Save payment link");
+                                clicked => { if (root.pp-index >= 0 && root.pp-index < root.plans-ids.length) { root.set-plan-payment-link(root.plans-ids[root.pp-index], root.pp-link); } }
+                            }
                             Text {
                                 text: root.tr(root.lang, "Tip: select a member (Members page), pick the plan, then « Create subscription ».");
                                 color: #7dd3fc; font-size: 12px; wrap: word-wrap;
@@ -1599,13 +1657,13 @@ export component MainWindow inherits Window {
                     preferred-width: 340px; min-width: 256px;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.tr(root.lang, "Record a payment"); }
+                        CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Record a payment"); }
                         Text {
                             text: root.tr(root.lang, "Member: ");
                             color: #7dd3fc; font-size: 12px; font-weight: 600;
                         }
                         Text { text: root.selected-member-name == "" ? (root.tr(root.lang, "(none — select in Members)")) : root.selected-member-name; color: white; font-size: 15px; font-weight: 600; }
-                        Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Amount"); placeholder: "3000"; value <=> root.pay-amount; }
+                        Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Amount"); placeholder: "3000"; value <=> root.pay-amount; }
                         Text { text: root.tr(root.lang, "Payment method"); color: #e0f2fe; font-size: 12px; font-weight: 600; }
                         ComboBox { height: 42px; model: root.methods-model; current-index <=> root.pay-method; }
                         GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
@@ -1628,7 +1686,7 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.tr(root.lang, "Payment history"); }
+                        CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Payment history"); }
                         ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
@@ -1675,7 +1733,7 @@ export component MainWindow inherits Window {
                                 Image { source: @image-url("icons/qr.svg"); width: 40px; height: 40px; x: 16px; y: 16px; colorize: white; }
                             }
                         }
-                        CardTitle { text: root.tr(root.lang, "Quick check-in"); }
+                        CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Quick check-in"); }
                         Text {
                             text: root.tr(root.lang, "Scan the card (barcode reader) or type the member code / phone, then Enter.");
                             color: #bae6fd; font-size: 13px; wrap: word-wrap;
@@ -1700,7 +1758,7 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.tr(root.lang, "Today's check-ins"); }
+                        CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Today's check-ins"); }
                         ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
@@ -1735,7 +1793,7 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.tr(root.lang, "Coaches"); }
+                        CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Coaches"); }
                         ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
@@ -1760,7 +1818,7 @@ export component MainWindow inherits Window {
                             }
                         }
                         Rectangle { height: 1px; background: #ffffff42; }
-                        CardTitle { text: root.tr(root.lang, "Class schedule"); }
+                        CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Class schedule"); }
                         ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             height: 220px;
                             VerticalLayout {
@@ -1797,27 +1855,27 @@ export component MainWindow inherits Window {
                     ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                         VerticalLayout {
                             padding: 24px; spacing: 12px;
-                            CardTitle { text: root.tr(root.lang, "New coach"); }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Name"); placeholder: "Sara M."; value <=> root.tr-name; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Specialty (FR)"); placeholder: "Musculation"; value <=> root.tr-spec-fr; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Specialty (EN)"; placeholder: "Strength"; value <=> root.tr-spec-en; }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "New coach"); }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Name"); placeholder: "Sara M."; value <=> root.tr-name; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Specialty (FR)"); placeholder: "Musculation"; value <=> root.tr-spec-fr; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Specialty (EN)"; placeholder: "Strength"; value <=> root.tr-spec-en; }
                             GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 42px; primary: true;
                                 text: root.tr(root.lang, "Add coach");
                                 clicked => { root.add-trainer(root.tr-name, root.tr-spec-fr, root.tr-spec-en); }
                             }
                             Rectangle { height: 1px; background: #ffffff42; }
-                            CardTitle { text: root.tr(root.lang, "New class"); }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Title (FR)"); placeholder: "Cardio du matin"; value <=> root.cl-title-fr; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Title (EN)"; placeholder: "Morning cardio"; value <=> root.cl-title-en; }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "New class"); }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Title (FR)"); placeholder: "Cardio du matin"; value <=> root.cl-title-fr; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Title (EN)"; placeholder: "Morning cardio"; value <=> root.cl-title-en; }
                             Text { text: root.tr(root.lang, "Day"); color: #e0f2fe; font-size: 12px; font-weight: 600; }
                             ComboBox { height: 42px; model: root.days-model; current-index <=> root.class-day; }
                             Text { text: root.tr(root.lang, "Coach"); color: #e0f2fe; font-size: 12px; font-weight: 600; }
                             ComboBox { height: 42px; model: root.trainers-names; current-index <=> root.class-trainer; }
                             HorizontalLayout {
                                 spacing: 8px;
-                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Start"); placeholder: "10:00"; value <=> root.cl-start; } }
-                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "End"); placeholder: "11:00"; value <=> root.cl-end; } }
+                                Rectangle { horizontal-stretch: 1; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Start"); placeholder: "10:00"; value <=> root.cl-start; } }
+                                Rectangle { horizontal-stretch: 1; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "End"); placeholder: "11:00"; value <=> root.cl-end; } }
                             }
                             GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 42px; primary: true;
@@ -1837,7 +1895,7 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.tr(root.lang, "Products"); }
+                        CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Products"); }
                         ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
@@ -1875,12 +1933,12 @@ export component MainWindow inherits Window {
                             }
                         }
                         Rectangle { height: 1px; background: #ffffff42; }
-                        if root.user-role-code != "staff": CardTitle { text: root.tr(root.lang, "Add a product"); }
+                        if root.user-role-code != "staff": CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Add a product"); }
                         HorizontalLayout { visible: root.user-role-code != "staff";
                             spacing: 8px;
-                            Rectangle { horizontal-stretch: 2; pr-name-f := Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Name"); placeholder: "Protéine whey"; value <=> root.pr-name; } }
-                            Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Price"); placeholder: "4500"; value <=> root.pr-price; } }
-                            Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Stock"; placeholder: "20"; value <=> root.pr-stock; } }
+                            Rectangle { horizontal-stretch: 2; pr-name-f := Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Name"); placeholder: "Protéine whey"; value <=> root.pr-name; } }
+                            Rectangle { horizontal-stretch: 1; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Price"); placeholder: "4500"; value <=> root.pr-price; } }
+                            Rectangle { horizontal-stretch: 1; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Stock"; placeholder: "20"; value <=> root.pr-stock; } }
                             GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 width: 130px; height: 42px;
                                 text: root.tr(root.lang, "Add");
@@ -1896,7 +1954,7 @@ export component MainWindow inherits Window {
                         HorizontalLayout {
                             spacing: 10px;
                             Image { source: @image-url("icons/cart.svg"); width: 24px; height: 24px; colorize: root.accent-light; }
-                            CardTitle { text: root.tr(root.lang, "Cart"); }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Cart"); }
                         }
                         Text { text: (root.tr(root.lang, "Sales today: ")) + root.stat-sales; color: #7dd3fc; font-size: 12px; }
                         ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
@@ -1944,10 +2002,10 @@ export component MainWindow inherits Window {
                     preferred-width: 340px; min-width: 256px;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.tr(root.lang, "New expense"); }
-                        Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Title"); placeholder: "Électricité"; value <=> root.ex-title; }
-                        Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Category"); placeholder: "Utilities / Énergie"; value <=> root.ex-category; }
-                        Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Amount"); placeholder: "8500"; value <=> root.ex-amount; }
+                        CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "New expense"); }
+                        Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Title"); placeholder: "Électricité"; value <=> root.ex-title; }
+                        Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Category"); placeholder: "Utilities / Énergie"; value <=> root.ex-category; }
+                        Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Amount"); placeholder: "8500"; value <=> root.ex-amount; }
                         GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                             height: 44px; primary: true;
                             text: root.tr(root.lang, "Save");
@@ -1964,7 +2022,7 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.tr(root.lang, "Recent expenses"); }
+                        CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Recent expenses"); }
                         ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
@@ -2000,7 +2058,7 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.tr(root.lang, "Announcements (shown on the website)"); }
+                        CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Announcements (shown on the website)"); }
                         ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
@@ -2043,11 +2101,11 @@ export component MainWindow inherits Window {
                     ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                         VerticalLayout {
                             padding: 24px; spacing: 12px;
-                            CardTitle { text: root.tr(root.lang, "New announcement"); }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Title (FR)"); placeholder: "Promo été -20%"; value <=> root.an-title-fr; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Title (EN)"; placeholder: "Summer sale -20%"; value <=> root.an-title-en; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Body (FR)"); placeholder: "..."; value <=> root.an-body-fr; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Body (EN)"; placeholder: "..."; value <=> root.an-body-en; }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "New announcement"); }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Title (FR)"); placeholder: "Promo été -20%"; value <=> root.an-title-fr; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Title (EN)"; placeholder: "Summer sale -20%"; value <=> root.an-title-en; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Body (FR)"); placeholder: "..."; value <=> root.an-body-fr; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Body (EN)"; placeholder: "..."; value <=> root.an-body-en; }
                             CheckBox { text: root.tr(root.lang, "Publish now"); checked <=> root.an-publish; }
                             GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 44px; primary: true;
@@ -2108,42 +2166,42 @@ export component MainWindow inherits Window {
                     if root.settings-tab == 0: GlassCard {
                         VerticalLayout {
                             padding: 24px; spacing: 14px;
-                            CardTitle { text: root.tr(root.lang, "Gym profile & hours"); }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Gym profile & hours"); }
                             HorizontalLayout {
                                 spacing: 10px;
-                                Rectangle { horizontal-stretch: 2; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Gym name"); value <=> root.s-name; } }
-                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Phone"); value <=> root.s-phone; } }
-                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "WhatsApp"; value <=> root.s-whatsapp; } }
+                                Rectangle { horizontal-stretch: 2; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Gym name"); value <=> root.s-name; } }
+                                Rectangle { horizontal-stretch: 1; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Phone"); value <=> root.s-phone; } }
+                                Rectangle { horizontal-stretch: 1; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "WhatsApp"; value <=> root.s-whatsapp; } }
                             }
                             HorizontalLayout {
                                 spacing: 10px;
-                                Rectangle { horizontal-stretch: 2; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Address"); value <=> root.s-address; } }
-                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Opens at"); placeholder: "06:00"; value <=> root.s-opens; } }
-                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Closes at"); placeholder: "22:00"; value <=> root.s-closes; } }
+                                Rectangle { horizontal-stretch: 2; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Address"); value <=> root.s-address; } }
+                                Rectangle { horizontal-stretch: 1; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Opens at"); placeholder: "06:00"; value <=> root.s-opens; } }
+                                Rectangle { horizontal-stretch: 1; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Closes at"); placeholder: "22:00"; value <=> root.s-closes; } }
                             }
                             HorizontalLayout {
                                 spacing: 10px;
-                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Currency"); placeholder: "DZD"; value <=> root.s-currency; } }
-                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Primary color"); placeholder: "#0EA5E9"; value <=> root.s-color; } }
-                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Instagram"; value <=> root.s-instagram; } }
-                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Facebook"; value <=> root.s-facebook; } }
+                                Rectangle { horizontal-stretch: 1; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Currency"); placeholder: "DZD"; value <=> root.s-currency; } }
+                                Rectangle { horizontal-stretch: 1; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Primary color"); placeholder: "#0EA5E9"; value <=> root.s-color; } }
+                                Rectangle { horizontal-stretch: 1; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Instagram"; value <=> root.s-instagram; } }
+                                Rectangle { horizontal-stretch: 1; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Facebook"; value <=> root.s-facebook; } }
                             }
                             HorizontalLayout {
                                 spacing: 10px;
-                                Rectangle { horizontal-stretch: 3; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Online payment link"); placeholder: "https://buy.stripe.com/…"; value <=> root.s-payment-link; } }
+                                Rectangle { horizontal-stretch: 3; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Online payment link"); placeholder: "https://buy.stripe.com/…"; value <=> root.s-payment-link; } }
                             }
                             VerticalLayout {
                                 spacing: 8px;
                                 Text { text: root.tr(root.lang, "Branches"); color: #e0f2fe; font-size: 13px; font-weight: 700; }
                                 HorizontalLayout {
                                     spacing: 10px;
-                                    Rectangle { horizontal-stretch: 2; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Branch name"); value <=> root.s-branch-name; } }
-                                    Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "City"); value <=> root.s-branch-city; } }
+                                    Rectangle { horizontal-stretch: 2; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Branch name"); value <=> root.s-branch-name; } }
+                                    Rectangle { horizontal-stretch: 1; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "City"); value <=> root.s-branch-city; } }
                                     GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 150px; height: 38px; text: root.tr(root.lang, "Add branch"); clicked => { root.add-branch(); } }
                                 }
                                 for b in root.branches-list: HorizontalLayout {
                                     spacing: 8px;
-                                    Text { text: b.name + (b.city == "" ? "" : " — " + b.city) + (b.active ? "  [actuel]" : "") + (b.main ? "  [principal]" : ""); color: white; font-size: 13px; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
+                                    Text { text: b.name + (b.city == "" ? "" : " — " + b.city) + (b.active ? "  [" + root.tr(root.lang, "current") + "]" : "") + (b.main ? "  [" + root.tr(root.lang, "main") + "]" : ""); color: white; font-size: 13px; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
                                     GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 110px; height: 34px; text: root.tr(root.lang, "Use"); clicked => { root.use-branch(b.id); } }
                                     GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 110px; height: 34px; text: root.tr(root.lang, "Main"); clicked => { root.main-branch(b.id); } }
                                 }
@@ -2161,7 +2219,7 @@ export component MainWindow inherits Window {
                             }
                             HorizontalLayout {
                                 spacing: 10px;
-                                Rectangle { horizontal-stretch: 2; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Google Maps link"); value <=> root.s-maps; } }
+                                Rectangle { horizontal-stretch: 2; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Google Maps link"); value <=> root.s-maps; } }
                                 VerticalLayout {
                                     spacing: 4px;
                                     Text { text: root.tr(root.lang, "Interface language"); color: #e0f2fe; font-size: 12px; font-weight: 600; }
@@ -2198,14 +2256,14 @@ export component MainWindow inherits Window {
                     if root.settings-tab == 1 && root.user-role-code == "owner": GlassCard {
                         VerticalLayout {
                             padding: 24px; spacing: 14px;
-                            CardTitle { text: "Supabase (synchronisation & récupération)"; }
+                            CardTitle { rtl: root.is-rtl; text: "Supabase (synchronisation & récupération)"; }
                             Text {
                                 text: root.tr(root.lang, "1) Create a project on supabase.com  2) SQL Editor: paste supabase/schema.sql then Run  3) Copy URL + keys (Settings → API) here.");
                                 color: #bae6fd; font-size: 13px; wrap: word-wrap;
                             }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Project URL"; placeholder: "https://xxxx.supabase.co"; value <=> root.sb-url; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "service_role key (PC only)"); placeholder: "eyJ..."; password: true; value <=> root.sb-service; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "anon key (for the website)"); placeholder: "eyJ..."; password: true; value <=> root.sb-anon; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Project URL"; placeholder: "https://xxxx.supabase.co"; value <=> root.sb-url; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "service_role key (PC only)"); placeholder: "eyJ..."; password: true; value <=> root.sb-service; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "anon key (for the website)"); placeholder: "eyJ..."; password: true; value <=> root.sb-anon; }
                             HorizontalLayout {
                                 spacing: 10px;
                                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
@@ -2228,7 +2286,7 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1; min-width: 252px;
                             VerticalLayout {
                                 padding: 24px; spacing: 12px;
-                                CardTitle { text: root.tr(root.lang, "Users & roles"); }
+                                CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Users & roles"); }
                                 ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                                     height: 176px;
                                     VerticalLayout {
@@ -2263,13 +2321,13 @@ export component MainWindow inherits Window {
                                     }
                                 }
                                 Rectangle { height: 1px; background: #ffffff42; }
-                                CardTitle { text: root.tr(root.lang, "New user"); }
-                                Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Full name"); placeholder: "Sofiane M."; value <=> root.us-name; }
-                                Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Email (sign-in)"); placeholder: "manager@gymflow.app"; value <=> root.us-email; }
+                                CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "New user"); }
+                                Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Full name"); placeholder: "Sofiane M."; value <=> root.us-name; }
+                                Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Email (sign-in)"); placeholder: "manager@gymflow.app"; value <=> root.us-email; }
                                 HorizontalLayout {
                                     spacing: 8px;
-                                    Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Password"); placeholder: "••••••••"; password: true; value <=> root.us-pass; } }
-                                    Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "PIN (optionnel)"; placeholder: "1234"; password: true; value <=> root.us-pin; } }
+                                    Rectangle { horizontal-stretch: 1; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Password"); placeholder: "••••••••"; password: true; value <=> root.us-pass; } }
+                                    Rectangle { horizontal-stretch: 1; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "PIN (optionnel)"; placeholder: "1234"; password: true; value <=> root.us-pin; } }
                                 }
                                 Text { text: root.tr(root.lang, "Role"); color: #e0f2fe; font-size: 12px; font-weight: 600; }
                                 ComboBox { height: 42px; model: root.roles-model; current-index <=> root.us-role; }
@@ -2288,7 +2346,7 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1; min-width: 252px;
                             VerticalLayout {
                                 padding: 24px; spacing: 14px;
-                                CardTitle { text: root.tr(root.lang, "Local backup"); }
+                                CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Local backup"); }
                                 Text {
                                     text: root.tr(root.lang, "Full copy of the local database (.db) into the GymFlow\\backups folder.");
                                     color: #bae6fd; font-size: 13px; wrap: word-wrap;
@@ -2300,7 +2358,7 @@ export component MainWindow inherits Window {
                                 }
                                 Text { text: root.backup-path; color: #86efac; font-size: 12px; }
                                 Rectangle { height: 1px; background: #ffffff42; }
-                                Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Restore from a (.db) file"); placeholder: "C:\\Users\\...\\gymflow-backup-....db"; value <=> root.bk-path; }
+                                Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Restore from a (.db) file"); placeholder: "C:\\Users\\...\\gymflow-backup-....db"; value <=> root.bk-path; }
                                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 42px;
                                     text: root.tr(root.lang, "Restore this backup");
@@ -2333,6 +2391,161 @@ export component MainWindow inherits Window {
             }
             }
         }
+
+        if root.is-rtl: GlassCard {
+            preferred-width: root.sidebar-collapsed ? 86px : 262px; min-width: root.sidebar-collapsed ? 86px : 204px;
+            animate preferred-width { duration: 230ms; easing: ease-in-out; }
+            animate min-width { duration: 230ms; easing: ease-in-out; }
+            border-radius: 26px;
+            background: #ffffff17;
+            border-color: #ffffff38;
+            VerticalLayout {
+                padding: 20px; spacing: 8px;
+                if !root.sidebar-collapsed: HorizontalLayout {
+                    spacing: 10px;
+                    Rectangle {
+                        width: 42px;
+                        height: 42px;
+                        border-radius: 13px;
+                        clip: true;
+                        background: #06203d;
+                        drop-shadow-blur: 14px;
+                        drop-shadow-color: #00000050;
+                        Image { source: @image-url("logo.png"); width: 42px; height: 42px; }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        alignment: center;
+                        Text { text: root.gym-name; color: white; font-size: 18px; font-weight: 800; overflow: elide; }
+                        Text { text: root.open-hours; color: #7dd3fc; font-size: 11px; }
+                    }
+                    Rectangle {
+                            width: 34px; height: 34px; border-radius: 10px;
+                            background: #ffffff14; border-width: 1px; border-color: #ffffff2b;
+                            cross-axis-self-alignment: center;
+                            Image { source: @image-url("icons/panel-left.svg"); width: 18px; height: 18px; x: 8px; y: 8px; colorize: #bae6fd; }
+                            TouchArea { clicked => { root.sidebar-collapsed = !root.sidebar-collapsed; root.toggle-sidebar(root.sidebar-collapsed); } }
+                        }
+                }
+                if root.sidebar-collapsed: VerticalLayout {
+                    spacing: 10px;
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                        width: 42px;
+                        height: 42px;
+                        border-radius: 13px;
+                        clip: true;
+                        background: #06203d;
+                        drop-shadow-blur: 14px;
+                        drop-shadow-color: #00000050;
+                        Image { source: @image-url("logo.png"); width: 42px; height: 42px; }
+                    }
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 34px; height: 34px; border-radius: 10px;
+                            background: #ffffff14; border-width: 1px; border-color: #ffffff2b;
+                            cross-axis-self-alignment: center;
+                            Image { source: @image-url("icons/panel-left.svg"); width: 18px; height: 18px; x: 8px; y: 8px; colorize: #bae6fd; }
+                            TouchArea { clicked => { root.sidebar-collapsed = !root.sidebar-collapsed; root.toggle-sidebar(root.sidebar-collapsed); } }
+                        }
+                    }
+                }
+                Rectangle { height: 1px; background: #ffffff26; }
+                Rectangle { height: 4px; background: #00000000; }
+                if !root.sidebar-collapsed: Text { text: "NAVIGATION"; color: #5b829e; font-size: 10px; font-weight: 700; }
+                NavItem { rtl: root.is-rtl; icon: @image-url("icons/home.svg"); label: root.tr(root.lang, "Dashboard"); active: root.page == 0; shortcut: "Ctrl+1"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 0; } }
+                NavItem { rtl: root.is-rtl; icon: @image-url("icons/users.svg"); label: root.tr(root.lang, "Members"); active: root.page == 1; shortcut: "Ctrl+2"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 1; } }
+                NavItem { rtl: root.is-rtl; icon: @image-url("icons/calendar-check.svg"); label: root.tr(root.lang, "Subscriptions"); active: root.page == 2; shortcut: "Ctrl+3"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 2; } }
+                NavItem { rtl: root.is-rtl; icon: @image-url("icons/credit-card.svg"); label: root.tr(root.lang, "Payments"); active: root.page == 3; shortcut: "Ctrl+4"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 3; } }
+                NavItem { rtl: root.is-rtl; icon: @image-url("icons/qr.svg"); label: root.tr(root.lang, "Attendance"); active: root.page == 4; shortcut: "Ctrl+5"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 4; } }
+                if root.user-role-code != "staff": NavItem { rtl: root.is-rtl; icon: @image-url("icons/dumbbell.svg"); label: root.tr(root.lang, "Coaches & classes"); active: root.page == 5; shortcut: "Ctrl+6"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 5; } }
+                NavItem { rtl: root.is-rtl; icon: @image-url("icons/cart.svg"); label: root.tr(root.lang, "Shop"); active: root.page == 6; shortcut: "Ctrl+7"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 6; } }
+                if root.user-role-code != "staff": NavItem { rtl: root.is-rtl; icon: @image-url("icons/wallet.svg"); label: root.tr(root.lang, "Expenses"); active: root.page == 7; shortcut: "Ctrl+8"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 7; } }
+                if root.user-role-code != "staff": NavItem { rtl: root.is-rtl; icon: @image-url("icons/megaphone.svg"); label: root.tr(root.lang, "Announcements"); active: root.page == 8; shortcut: "Ctrl+9"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 8; } }
+                if root.user-role-code == "owner" || root.user-role-code == "manager": NavItem { rtl: root.is-rtl; icon: @image-url("icons/settings.svg"); label: root.tr(root.lang, "Settings"); active: root.page == 9; shortcut: "Ctrl+0"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 9; } }
+                if root.user-role-code == "owner" || root.user-role-code == "manager": NavItem { rtl: root.is-rtl; icon: @image-url("icons/chart.svg"); label: root.tr(root.lang, "Reports"); active: root.page == 10; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 10; } }
+                if root.user-role-code == "owner": NavItem { rtl: root.is-rtl; icon: @image-url("icons/shield.svg"); label: root.tr(root.lang, "Audit log"); active: root.page == 11; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 11; } }
+                NavItem { rtl: root.is-rtl; icon: @image-url("icons/inbox.svg"); label: root.tr(root.lang, "Bookings"); active: root.page == 12; badge: root.bookings-new > 0 ? "" + root.bookings-new : ""; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 12; } }
+                Rectangle { vertical-stretch: 1; background: #00000000; }
+                Rectangle { height: 1px; background: #ffffff26; }
+                if !root.sidebar-collapsed: HorizontalLayout {
+                    spacing: 10px;
+                    Rectangle {
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 18px;
+                        background: @linear-gradient(135deg, root.accent-light, root.accent-deep);
+                        Text { text: root.user-initial; color: white; font-size: 15px; font-weight: 800; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 1px;
+                        alignment: center;
+                        Text { text: root.user-name; color: white; font-size: 13px; font-weight: 600; overflow: elide; }
+                        Text { text: root.user-role; color: root.accent-light; font-size: 11px; font-weight: 600; }
+                    }
+                    Rectangle {
+                        width: 34px;
+                        height: 34px;
+                        border-radius: 10px;
+                        background: #ffffff14;
+                        border-width: 1px;
+                        border-color: #ffffff2b;
+                        cross-axis-self-alignment: center;
+                        Image { source: @image-url("icons/lock.svg"); width: 17px; height: 17px; x: 8.5px; y: 8.5px; colorize: #bae6fd; }
+                        TouchArea { clicked => { root.locked = true; } }
+                    }
+                    Rectangle {
+                        width: 34px;
+                        height: 34px;
+                        border-radius: 10px;
+                        background: #ffffff14;
+                        border-width: 1px;
+                        border-color: #ffffff2b;
+                        cross-axis-self-alignment: center;
+                        Image { source: @image-url("icons/logout.svg"); width: 17px; height: 17px; x: 8.5px; y: 8.5px; colorize: #bae6fd; }
+                        TouchArea { clicked => { root.logout(); } }
+                    }
+                }
+                if root.sidebar-collapsed: VerticalLayout {
+                    spacing: 10px;
+                    HorizontalLayout { alignment: center; Rectangle {
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 18px;
+                        background: @linear-gradient(135deg, root.accent-light, root.accent-deep);
+                        Text { text: root.user-initial; color: white; font-size: 15px; font-weight: 800; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; }
+                    } }
+                    HorizontalLayout { alignment: center; Rectangle {
+                        width: 34px;
+                        height: 34px;
+                        border-radius: 10px;
+                        background: #ffffff14;
+                        border-width: 1px;
+                        border-color: #ffffff2b;
+                        cross-axis-self-alignment: center;
+                        Image { source: @image-url("icons/lock.svg"); width: 17px; height: 17px; x: 8.5px; y: 8.5px; colorize: #bae6fd; }
+                        TouchArea { clicked => { root.locked = true; } }
+                    } }
+                    HorizontalLayout { alignment: center; Rectangle {
+                        width: 34px;
+                        height: 34px;
+                        border-radius: 10px;
+                        background: #ffffff14;
+                        border-width: 1px;
+                        border-color: #ffffff2b;
+                        cross-axis-self-alignment: center;
+                        Image { source: @image-url("icons/logout.svg"); width: 17px; height: 17px; x: 8.5px; y: 8.5px; colorize: #bae6fd; }
+                        TouchArea { clicked => { root.logout(); } }
+                    } }
+                }
+                if !root.sidebar-collapsed: Text { text: "GymFlow v1.6"; color: #64748b; font-size: 11px; }
+            }
+        }
     }
         }
     }
@@ -2345,7 +2558,7 @@ export component MainWindow inherits Window {
                     GlassCard {
                         VerticalLayout {
                             padding: 24px; spacing: 12px;
-                            CardTitle { text: root.tr(root.lang, "CSV exports"); }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "CSV exports"); }
                             HorizontalLayout {
                                 spacing: 8px;
                                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; horizontal-stretch: 1; text: root.tr(root.lang, "Members"); clicked => { root.export-csv(0); } }
@@ -2358,7 +2571,7 @@ export component MainWindow inherits Window {
                     GlassCard {
                         VerticalLayout {
                             padding: 24px; spacing: 12px;
-                            CardTitle { text: root.tr(root.lang, "Revenue — last 6 months"); }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Revenue — last 6 months"); }
                             Rectangle {
                                 height: 170px;
                                 HorizontalLayout {
@@ -2383,7 +2596,7 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1;
                             VerticalLayout {
                                 padding: 24px; spacing: 10px;
-                                CardTitle { text: root.tr(root.lang, "Top products"); }
+                                CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Top products"); }
                                 for tp in root.top-products: HorizontalLayout {
                                     spacing: 8px;
                                     Text { text: tp.name; color: white; font-size: 13px; horizontal-stretch: 1; overflow: elide; }
@@ -2397,7 +2610,7 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1;
                             VerticalLayout {
                                 padding: 24px; spacing: 10px;
-                                CardTitle { text: root.tr(root.lang, "Top plans"); }
+                                CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Top plans"); }
                                 for tp in root.top-plans: HorizontalLayout {
                                     spacing: 8px;
                                     Text { text: tp.name; color: white; font-size: 13px; horizontal-stretch: 1; overflow: elide; }
@@ -2410,7 +2623,7 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1;
                             VerticalLayout {
                                 padding: 24px; spacing: 10px;
-                                CardTitle { text: root.tr(root.lang, "Revenue by branch"); }
+                                CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Revenue by branch"); }
                                 for br in root.branch-revs: HorizontalLayout {
                                     spacing: 8px;
                                     Text { text: br.name; color: white; font-size: 13px; horizontal-stretch: 1; overflow: elide; }
@@ -2423,7 +2636,7 @@ export component MainWindow inherits Window {
                     GlassCard {
                         VerticalLayout {
                             padding: 24px; spacing: 10px;
-                            CardTitle { text: root.tr(root.lang, "Sales by staff"); }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Sales by staff"); }
                             for tp in root.top-staff: HorizontalLayout {
                                 spacing: 8px;
                                 Text { text: tp.name; color: white; font-size: 13px; horizontal-stretch: 1; overflow: elide; }
@@ -2443,7 +2656,7 @@ export component MainWindow inherits Window {
                     GlassCard {
                         VerticalLayout {
                             padding: 24px; spacing: 8px;
-                            CardTitle { text: root.tr(root.lang, "Audit log (recent)"); }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Audit log (recent)"); }
                             for a in root.audit-items: HorizontalLayout {
                                 spacing: 8px;
                                 Text { text: a.at; color: #7dd3fc; font-size: 12px; width: 155px; overflow: elide; }
@@ -2465,7 +2678,7 @@ export component MainWindow inherits Window {
                     GlassCard {
                         VerticalLayout {
                             padding: 24px; spacing: 10px;
-                            CardTitle { text: root.tr(root.lang, "Website bookings"); }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Website bookings"); }
                             for b in root.bookings-items: Rectangle {
                                 border-radius: 12px;
                                 background: b.status == "new" ? #0ea5e933 : #ffffff14;
@@ -2600,7 +2813,7 @@ export component MainWindow inherits Window {
                         padding: 28px; spacing: 14px;
                         HorizontalLayout { alignment: center; Image { source: @image-url("icons/lock.svg"); width: 34px; height: 34px; colorize: root.accent-light; } }
                         Text { text: root.tr(root.lang, "Session locked"); color: white; font-size: 19px; font-weight: 800; horizontal-alignment: center; }
-                        lk-f := Field {
+                        lk-f := Field { rtl: root.is-rtl;
                             accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                             auto-focus: true;
                             label: root.tr(root.lang, "Password");

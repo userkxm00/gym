@@ -98,6 +98,7 @@ create table if not exists public.plans (
   sessions_count integer check (sessions_count is null or sessions_count > 0), -- null = unlimited
   is_active      boolean not null default true,
   sort_order     integer not null default 0,
+  payment_link   text not null default '',
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now(),
   deleted_at     timestamptz
@@ -564,6 +565,7 @@ grant execute on function public.class_booked_count(text, date) to anon, authent
 ALTER TABLE public.gym_settings ADD COLUMN IF NOT EXISTS payment_link text NOT NULL DEFAULT '';
 ALTER TABLE public.members ADD COLUMN IF NOT EXISTS branch_id text NOT NULL DEFAULT '';
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS branch_id text NOT NULL DEFAULT '';
+ALTER TABLE public.plans ADD COLUMN IF NOT EXISTS payment_link text NOT NULL DEFAULT '';
 
 CREATE TABLE IF NOT EXISTS public.branches (
   id text PRIMARY KEY,

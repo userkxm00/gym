@@ -147,6 +147,7 @@ pub struct Plan {
     pub price: f64,
     pub duration_days: i64,
     pub sessions_count: i64, // 0 = unlimited
+    pub payment_link: String,
 }
 
 #[derive(Clone, Default)]
@@ -310,6 +311,7 @@ CREATE TABLE IF NOT EXISTS plans (
   description_en TEXT NOT NULL DEFAULT '', description_fr TEXT NOT NULL DEFAULT '',
   price REAL NOT NULL DEFAULT 0, duration_days INTEGER NOT NULL DEFAULT 30, sessions_count INTEGER,
   is_active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0,
+  payment_link TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
 );
 CREATE TABLE IF NOT EXISTS subscriptions (
@@ -399,6 +401,7 @@ fn migrate(conn: &Connection) {
         ("gym_settings", "payment_link", "TEXT NOT NULL DEFAULT ''"),
         ("members", "branch_id", "TEXT NOT NULL DEFAULT ''"),
         ("payments", "branch_id", "TEXT NOT NULL DEFAULT ''"),
+        ("plans", "payment_link", "TEXT NOT NULL DEFAULT ''"),
     ];
     for (table, col, ddl) in cols {
         let sql = format!("SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name='{col}'");
@@ -1119,7 +1122,7 @@ impl Db {
     // -- plans ------------------------------------------------------------------
     pub fn list_plans(&self) -> Vec<Plan> {
         let mut stmt = match self.conn.prepare(
-            "SELECT id,name_fr,name_en,price,duration_days,COALESCE(sessions_count,0) FROM plans WHERE deleted_at IS NULL AND is_active=1 ORDER BY sort_order, name_fr",
+            "SELECT id,name_fr,name_en,price,duration_days,COALESCE(sessions_count,0),COALESCE(payment_link,'') FROM plans WHERE deleted_at IS NULL AND is_active=1 ORDER BY sort_order, name_fr",
         ) {
             Ok(s) => s,
             Err(_) => return Vec::new(),
@@ -1132,6 +1135,7 @@ impl Db {
                 price: r.get(3)?,
                 duration_days: r.get(4)?,
                 sessions_count: r.get(5)?,
+                payment_link: r.get(6)?,
             })
         });
         match rows {
@@ -1140,7 +1144,7 @@ impl Db {
         }
     }
 
-    pub fn add_plan(&self, name_fr: &str, name_en: &str, price: f64, duration_days: i64, actor: &str) -> Res<String> {
+    pub fn add_plan(&self, name_fr: &str, name_en: &str, price: f64, duration_days: i64, payment_link: &str, actor: &str) -> Res<String> {
         if name_fr.trim().is_empty() && name_en.trim().is_empty() {
             return Err("plan name required".into());
         }
@@ -1149,18 +1153,43 @@ impl Db {
         let en = if name_en.trim().is_empty() { name_fr } else { name_en };
         self.conn
             .execute(
-                "INSERT INTO plans(id,name_fr,name_en,price,duration_days,sort_order,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,0,?6,?6)",
-                params![id, fr, en, price, duration_days.max(1), now_iso()],
+                "INSERT INTO plans(id,name_fr,name_en,price,duration_days,sort_order,payment_link,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,0,?6,?7,?7)",
+                params![id, fr, en, price, duration_days.max(1), payment_link.trim(), now_iso()],
             )
             .map_err(|e| e.to_string())?;
         let payload = json!({
             "id": id, "name_fr": fr, "name_en": en, "description_fr": "", "description_en": "",
-            "price": price, "duration_days": duration_days.max(1), "sessions_count": null,
+            "price": price, "duration_days": duration_days.max(1), "sessions_count": null, "payment_link": null_if_empty(payment_link),
             "is_active": true, "sort_order": 0, "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
         });
         self.outbox("plans", &id, &payload)?;
         self.audit(actor, "plan.create", "plans", &id, &json!({"fr": fr, "en": en}))?;
         Ok(id)
+    }
+
+    /// Set (or clear) the online-payment URL synced to the website for one plan.
+    pub fn set_plan_payment_link(&self, id: &str, payment_link: &str, actor: &str) -> Res<()> {
+        let link = payment_link.trim();
+        self.conn
+            .execute("UPDATE plans SET payment_link=?2, updated_at=?3 WHERE id=?1", params![id, link, now_iso()])
+            .map_err(|e| e.to_string())?;
+        let payload = self.conn.query_row(
+            "SELECT name_fr,name_en,COALESCE(description_fr,''),COALESCE(description_en,''),price,duration_days,sessions_count,is_active,sort_order,created_at,updated_at,COALESCE(payment_link,'') FROM plans WHERE id=?1",
+            params![id],
+            |r| {
+                Ok(json!({
+                    "id": id, "name_fr": r.get::<_, String>(0)?, "name_en": r.get::<_, String>(1)?,
+                    "description_fr": r.get::<_, String>(2)?, "description_en": r.get::<_, String>(3)?,
+                    "price": r.get::<_, f64>(4)?, "duration_days": r.get::<_, i64>(5)?,
+                    "sessions_count": r.get::<_, Option<i64>>(6)?, "is_active": r.get::<_, i64>(7)? == 1,
+                    "sort_order": r.get::<_, i64>(8)?, "payment_link": null_if_empty(&r.get::<_, String>(11)?),
+                    "created_at": r.get::<_, String>(9)?, "updated_at": r.get::<_, String>(10)?, "deleted_at": null
+                }))
+            },
+        ).map_err(|e| e.to_string())?;
+        self.outbox("plans", id, &payload)?;
+        self.audit(actor, "plan.payment_link", "plans", id, &json!({"payment_link": link}))?;
+        Ok(())
     }
 
     // -- subscriptions ------------------------------------------------------------
@@ -2002,9 +2031,9 @@ impl Db {
         if !self.list_plans().is_empty() || !self.list_members("").is_empty() {
             return Err("database not empty".into());
         }
-        let p1 = self.add_plan("Mensuel", "Monthly", 3000.0, 30, actor)?;
-        let p2 = self.add_plan("Trimestriel", "Quarterly", 7500.0, 90, actor)?;
-        let _p3 = self.add_plan("Annuel", "Yearly", 24000.0, 365, actor)?;
+        let p1 = self.add_plan("Mensuel", "Monthly", 3000.0, 30, "", actor)?;
+        let p2 = self.add_plan("Trimestriel", "Quarterly", 7500.0, 90, "", actor)?;
+        let _p3 = self.add_plan("Annuel", "Yearly", 24000.0, 365, "", actor)?;
 
         let m1 = self.add_member("Karim Benali", "0550000000", "karim@mail.com", actor)?;
         let m2 = self.add_member("Sara Mansouri", "0661000000", "sara@mail.com", actor)?;
@@ -2063,7 +2092,7 @@ mod tests {
     fn sessions_gate_blocks_checkin() {
         let db = test_db();
         let m = db.add_member("Session Member", "0551111111", "", "owner@test").unwrap();
-        let plan = db.add_plan("Pack 1 Seance", "Pack 1 Session", 5000.0, 30, "owner@test").unwrap();
+        let plan = db.add_plan("Pack 1 Seance", "Pack 1 Session", 5000.0, 30, "", "owner@test").unwrap();
         db.conn
             .execute("UPDATE plans SET sessions_count=1 WHERE id=?1", params![plan])
             .unwrap();
