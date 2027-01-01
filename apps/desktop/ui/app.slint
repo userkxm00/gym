@@ -770,7 +770,7 @@ export component MainWindow inherits Window {
             }
 
     // ---- first-run setup -----------------------------------------------------
-    if root.setup-needed: VerticalLayout { opacity: root.page-opacity; transform-translation-y: (1.0 - root.page-opacity) * 14px;
+    if root.setup-needed: VerticalLayout { opacity: root.page-opacity;
         vertical-stretch: 1;
         alignment: center;
         HorizontalLayout {
@@ -819,7 +819,7 @@ export component MainWindow inherits Window {
     }
 
     // ---- login ---------------------------------------------------------------
-    if !root.setup-needed && !root.logged-in && !root.recovery-mode: VerticalLayout { opacity: root.page-opacity; transform-translation-y: (1.0 - root.page-opacity) * 14px;
+    if !root.setup-needed && !root.logged-in && !root.recovery-mode: VerticalLayout { opacity: root.page-opacity;
         vertical-stretch: 1;
         alignment: center;
         HorizontalLayout {
@@ -921,7 +921,7 @@ export component MainWindow inherits Window {
     }
 
     // ---- recovery --------------------------------------------------------------
-    if !root.setup-needed && !root.logged-in && root.recovery-mode: VerticalLayout { opacity: root.page-opacity; transform-translation-y: (1.0 - root.page-opacity) * 14px;
+    if !root.setup-needed && !root.logged-in && root.recovery-mode: VerticalLayout { opacity: root.page-opacity;
         vertical-stretch: 1;
         alignment: center;
         HorizontalLayout {
@@ -1194,7 +1194,7 @@ export component MainWindow inherits Window {
             }
 
             // ---------- PAGE 0 : Dashboard ----------
-            if root.page == 0: ScrollView { opacity: root.page-opacity; transform-translation-y: (1.0 - root.page-opacity) * 14px; horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+            if root.page == 0: ScrollView { opacity: root.page-opacity; horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                 vertical-stretch: 1;
                 VerticalLayout {
                     spacing: 16px;
@@ -1306,7 +1306,7 @@ export component MainWindow inherits Window {
             }
 
             // ---------- PAGE 1 : Members ----------
-            if root.page == 1: HorizontalLayout { opacity: root.page-opacity; transform-translation-y: (1.0 - root.page-opacity) * 14px;
+            if root.page == 1: HorizontalLayout { opacity: root.page-opacity;
                 vertical-stretch: 1;
                 spacing: 14px;
                 GlassCard {
@@ -1501,7 +1501,7 @@ export component MainWindow inherits Window {
             }
 
             // ---------- PAGE 2 : Subscriptions ----------
-            if root.page == 2: HorizontalLayout { opacity: root.page-opacity; transform-translation-y: (1.0 - root.page-opacity) * 14px;
+            if root.page == 2: HorizontalLayout { opacity: root.page-opacity;
                 vertical-stretch: 1;
                 spacing: 14px;
                 GlassCard {
@@ -1578,7 +1578,7 @@ export component MainWindow inherits Window {
             }
 
             // ---------- PAGE 3 : Payments ----------
-            if root.page == 3: HorizontalLayout { opacity: root.page-opacity; transform-translation-y: (1.0 - root.page-opacity) * 14px;
+            if root.page == 3: HorizontalLayout { opacity: root.page-opacity;
                 vertical-stretch: 1;
                 spacing: 14px;
                 GlassCard {
@@ -1647,7 +1647,7 @@ export component MainWindow inherits Window {
             }
 
             // ---------- PAGE 4 : Attendance ----------
-            if root.page == 4: HorizontalLayout { opacity: root.page-opacity; transform-translation-y: (1.0 - root.page-opacity) * 14px;
+            if root.page == 4: HorizontalLayout { opacity: root.page-opacity;
                 vertical-stretch: 1;
                 spacing: 14px;
                 GlassCard {
@@ -1717,7 +1717,7 @@ export component MainWindow inherits Window {
             }
 
             // ---------- PAGE 5 : Coaches & classes ----------
-            if root.page == 5: HorizontalLayout { opacity: root.page-opacity; transform-translation-y: (1.0 - root.page-opacity) * 14px;
+            if root.page == 5: HorizontalLayout { opacity: root.page-opacity;
                 vertical-stretch: 1;
                 spacing: 14px;
                 GlassCard {
@@ -1819,7 +1819,7 @@ export component MainWindow inherits Window {
             }
 
             // ---------- PAGE 6 : Shop ----------
-            if root.page == 6: HorizontalLayout { opacity: root.page-opacity; transform-translation-y: (1.0 - root.page-opacity) * 14px;
+            if root.page == 6: HorizontalLayout { opacity: root.page-opacity;
                 vertical-stretch: 1;
                 spacing: 14px;
                 GlassCard {
@@ -1927,7 +1927,7 @@ export component MainWindow inherits Window {
             }
 
             // ---------- PAGE 7 : Expenses ----------
-            if root.page == 7: HorizontalLayout { opacity: root.page-opacity; transform-translation-y: (1.0 - root.page-opacity) * 14px;
+            if root.page == 7: HorizontalLayout { opacity: root.page-opacity;
                 vertical-stretch: 1;
                 spacing: 14px;
                 GlassCard {
@@ -1984,7 +1984,7 @@ export component MainWindow inherits Window {
             }
 
             // ---------- PAGE 8 : Announcements ----------
-            if root.page == 8: HorizontalLayout { opacity: root.page-opacity; transform-translation-y: (1.0 - root.page-opacity) * 14px;
+            if root.page == 8: HorizontalLayout { opacity: root.page-opacity;
                 vertical-stretch: 1;
                 spacing: 14px;
                 GlassCard {
@@ -2056,7 +2056,7 @@ export component MainWindow inherits Window {
             }
 
             // ---------- PAGE 9 : Settings ----------
-            if root.page == 9: VerticalLayout { opacity: root.page-opacity; transform-translation-y: (1.0 - root.page-opacity) * 14px;
+            if root.page == 9: VerticalLayout { opacity: root.page-opacity;
                 vertical-stretch: 1;
                 spacing: 14px;
                 HorizontalLayout {
@@ -2303,7 +2303,7 @@ export component MainWindow inherits Window {
     }
     }
             // ---------- PAGE 10 : Reports ----------
-            if root.page == 10: ScrollView { opacity: root.page-opacity; transform-translation-y: (1.0 - root.page-opacity) * 14px; horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+            if root.page == 10: ScrollView { opacity: root.page-opacity; horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                 vertical-stretch: 1;
                 VerticalLayout {
                     spacing: 14px;
@@ -2388,7 +2388,7 @@ export component MainWindow inherits Window {
             }
 
             // ---------- PAGE 11 : Audit log ----------
-            if root.page == 11: ScrollView { opacity: root.page-opacity; transform-translation-y: (1.0 - root.page-opacity) * 14px; horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+            if root.page == 11: ScrollView { opacity: root.page-opacity; horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                 vertical-stretch: 1;
                 VerticalLayout {
                     spacing: 12px;
@@ -2410,7 +2410,7 @@ export component MainWindow inherits Window {
             }
 
             // ---------- PAGE 12 : Bookings ----------
-            if root.page == 12: ScrollView { opacity: root.page-opacity; transform-translation-y: (1.0 - root.page-opacity) * 14px; horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+            if root.page == 12: ScrollView { opacity: root.page-opacity; horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                 vertical-stretch: 1;
                 VerticalLayout {
                     spacing: 12px;
