@@ -734,6 +734,16 @@ impl Db {
         }
     }
 
+    pub fn latest_subscription_dates(&self, member_id: &str) -> Option<(String, String)> {
+        self.conn
+            .query_row(
+                "SELECT start_date, end_date FROM subscriptions WHERE member_id=?1 AND deleted_at IS NULL ORDER BY end_date DESC LIMIT 1",
+                params![member_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .ok()
+    }
+
     pub fn member_view_by_id(&self, id: &str) -> Res<MemberView> {
         let v = self.member_view_query("AND m.id=?1", Some(id.to_string()));
         v.into_iter().next().ok_or_else(|| "member not found".to_string())
