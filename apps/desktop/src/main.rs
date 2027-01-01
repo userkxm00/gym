@@ -347,6 +347,8 @@ fn fill_selection(ui: &MainWindow, st: &AppState) {
         ui.set_sel_sessions_left(-1);
         ui.set_sel_sessions_total(0);
         ui.set_sel_wa("".into());
+        ui.set_body_items(models(Vec::<slint::SharedString>::new()));
+        ui.set_workout_items(models(Vec::<slint::SharedString>::new()));
         return;
     }
     if let Ok(m) = st.db.member_view_by_id(&st.selected_member_id) {
@@ -387,6 +389,32 @@ fn fill_selection(ui: &MainWindow, st: &AppState) {
         ui.set_sel_has_photo(!m.photo_url.is_empty() && photos_dir().join(&m.photo_url).exists());
         ui.set_sel_photo(photo_image(&m.photo_url));
         ui.set_sel_wa(wa_link(&m.phone, &wa_expiring_text(st.lang, &m.full_name, &m.end_date)).into());
+        let body_lines: Vec<slint::SharedString> = st
+            .db
+            .list_body_logs(&m.id)
+            .iter()
+            .map(|b| {
+                if b.note.trim().is_empty() {
+                    format!("{} · {:.1} kg", b.log_date, b.weight_kg).into()
+                } else {
+                    format!("{} · {:.1} kg · {}", b.log_date, b.weight_kg, b.note).into()
+                }
+            })
+            .collect();
+        ui.set_body_items(models(body_lines));
+        let workout_lines: Vec<slint::SharedString> = st
+            .db
+            .list_workout_logs(&m.id)
+            .iter()
+            .map(|w| {
+                if w.detail.trim().is_empty() {
+                    format!("{} · {}", w.log_date, w.exercise).into()
+                } else {
+                    format!("{} · {} — {}", w.log_date, w.exercise, w.detail).into()
+                }
+            })
+            .collect();
+        ui.set_workout_items(models(workout_lines));
     }
 }
 
@@ -1892,7 +1920,49 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
         let stc = Rc::clone(&state);
         let weak = ui.as_weak();
-        ui.on_add_class(move |title_fr, title_en, day, start, end, trainer_idx| {
+        ui.on_add_body_log(move |weight| {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            if st.selected_member_id.is_empty() {
+                say(&ui, st.lang, "Sélectionnez d'abord un membre.", "Select a member first.", "اختر عضوًا أولًا.", "Selecciona primero un miembro.", "Wählen Sie zuerst ein Mitglied.", true);
+                return;
+            }
+            let mid = st.selected_member_id.clone();
+            match weight.trim().replace(',', ".").parse::<f64>() {
+                Ok(w) => match st.db.add_body_log(&mid, w, "", &actor(&st)) {
+                    Ok(_) => {
+                        ui.set_wg_weight("".into());
+                        fill_selection(&ui, &st);
+                        say(&ui, st.lang, "Poids enregistré.", "Weight saved.", "تم حفظ الوزن.", "Peso guardado.", "Gewicht gespeichert.", false);
+                    }
+                    Err(e) => say_raw(&ui, e, true),
+                },
+                Err(_) => say(&ui, st.lang, "Poids invalide.", "Invalid weight.", "وزن غير صالح.", "Peso no válido.", "Ungültiges Gewicht.", true),
+            }
+        });
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_add_workout_log(move |exercise, detail| {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            if st.selected_member_id.is_empty() {
+                say(&ui, st.lang, "Sélectionnez d'abord un membre.", "Select a member first.", "اختر عضوًا أولًا.", "Selecciona primero un miembro.", "Wählen Sie zuerst ein Mitglied.", true);
+                return;
+            }
+            let mid = st.selected_member_id.clone();
+            match st.db.add_workout_log(&mid, &exercise, &detail, &actor(&st)) {
+                Ok(_) => {
+                    ui.set_wl_exercise("".into());
+                    ui.set_wl_detail("".into());
+                    fill_selection(&ui, &st);
+                    say(&ui, st.lang, "Entraînement enregistré.", "Workout saved.", "تم حفظ التمرين.", "Entrenamiento guardado.", "Training gespeichert.", false);
+                }
+                Err(e) => say_raw(&ui, e, true),
+            }
+        });
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_add_class(move |title_fr, title_en, day, start, end, trainer_idx, capacity| {
             let ui = weak.unwrap();
             let st = stc.borrow();
             if !require(&ui, &st, "manage_trainers") { return; }
@@ -1905,10 +1975,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .map(|t| t.id.clone())
                     .unwrap_or_default()
             };
-            match st.db.add_class(&title_fr, &title_en, &tid, day as i64, &start, &end, &actor(&st)) {
+            let cap: i64 = capacity.trim().parse::<i64>().unwrap_or(0);
+            match st.db.add_class(&title_fr, &title_en, &tid, day as i64, &start, &end, cap, &actor(&st)) {
                 Ok(_) => {
                     ui.set_cl_title_fr("".into());
                     ui.set_cl_title_en("".into());
+                    ui.set_cl_capacity("".into());
                     refresh_all(&ui, &st);
                     say(&ui, st.lang, "Cours ajouté au planning.", "Class added to the schedule.", "تمت إضافة الحصة إلى الجدول.", "Clase añadida al horario.", "Kurs zum Stundenplan hinzugefügt.", false);
                 }

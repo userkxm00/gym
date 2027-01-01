@@ -68,6 +68,7 @@ export default function Header({ gymName, logoUrl }: Props) {
     { href: '/trainers', label: t.navTrainers, shortFr: 'Coachs', shortEn: 'Coaches', shortAr: 'المدربون', shortEs: 'Equipo', shortDe: 'Trainer', Icon: UsersIcon },
     { href: '/schedule', label: t.navSchedule, shortFr: 'Planning', shortEn: 'Schedule', shortAr: 'الجدول', shortEs: 'Horario', shortDe: 'Stundenplan', Icon: ClockIcon },
     { href: '/book', label: t.navBook, shortFr: 'Réserver', shortEn: 'Book', shortAr: 'احجز', shortEs: 'Reservar', shortDe: 'Buchen', Icon: DumbbellIcon },
+    { href: '/exercises', label: t.navExercises, shortFr: 'Exercices', shortEn: 'Exercises', shortAr: 'التمارين', shortEs: 'Ejercicios', shortDe: 'Übungen', Icon: DumbbellIcon },
     { href: '/announcements', label: t.navNews, shortFr: 'Actualités', shortEn: 'News', shortAr: 'الأخبار', shortEs: 'Noticias', shortDe: 'Neuigkeiten', Icon: MegaphoneIcon },
   ];
 

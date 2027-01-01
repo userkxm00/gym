@@ -453,6 +453,15 @@ pub fn lookup(lang: i32, key: &str) -> Option<&'static str> {
         "Add as member" => match lang { 1 => "Add as member", 2 => "إضافة كعضو", 3 => "Añadir como miembro", 4 => "Als Mitglied hinzufügen", _ => "Ajouter comme membre" },
         "Converted" => match lang { 1 => "Converted", 2 => "تم تحويله", 3 => "Convertido", 4 => "Umgewandelt", _ => "Converti" },
         "Check-in cooldown (minutes, 0 = off)" => match lang { 1 => "Check-in cooldown (minutes, 0 = off)", 2 => "فاصل منع الدخول المتكرر (دقائق، 0 = إيقاف)", 3 => "Intervalo anti-reingreso (minutos, 0 = desactivado)", 4 => "Anti-Wiedereintritt-Sperre (Minuten, 0 = aus)", _ => "Anti-aller-retour (minutes, 0 = désactivé)" },
+        "Body progress" => match lang { 1 => "Body progress", 2 => "تقدم الجسم", 3 => "Progreso corporal", 4 => "Körperfortschritt", _ => "Progrès corporel" },
+        "Add weight" => match lang { 1 => "Add weight", 2 => "إضافة الوزن", 3 => "Añadir peso", 4 => "Gewicht eintragen", _ => "Ajouter le poids" },
+        "Weight (kg)" => match lang { 1 => "Weight (kg)", 2 => "الوزن (كغ)", 3 => "Peso (kg)", 4 => "Gewicht (kg)", _ => "Poids (kg)" },
+        "Workout log" => match lang { 1 => "Workout log", 2 => "سجل التدريب", 3 => "Registro de entrenamiento", 4 => "Trainingsprotokoll", _ => "Journal d'entraînement" },
+        "Log workout" => match lang { 1 => "Log workout", 2 => "تسجيل تمرين", 3 => "Registrar entrenamiento", 4 => "Training eintragen", _ => "Enregistrer l'entraînement" },
+        "Exercise" => match lang { 1 => "Exercise", 2 => "التمرين", 3 => "Ejercicio", 4 => "Übung", _ => "Exercice" },
+        "e.g. 3x10 @ 60 kg" => match lang { 1 => "e.g. 3x10 @ 60 kg", 2 => "مثال: 3x10 @ 60 كغ", 3 => "ej. 3x10 @ 60 kg", 4 => "z. B. 3x10 @ 60 kg", _ => "ex. 3x10 @ 60 kg" },
+        "Capacity (0 = unlimited)" => match lang { 1 => "Capacity (0 = unlimited)", 2 => "السعة (0 = غير محدود)", 3 => "Capacidad (0 = ilimitado)", 4 => "Kapazität (0 = unbegrenzt)", _ => "Capacité (0 = illimité)" },
+        "Select a member first." => match lang { 1 => "Select a member first.", 2 => "اختر عضوًا أولًا.", 3 => "Selecciona primero un miembro.", 4 => "Wählen Sie zuerst ein Mitglied.", _ => "Sélectionnez d'abord un membre." },
         _ => return None,
     })
 }

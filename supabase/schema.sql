@@ -290,6 +290,32 @@ create table if not exists public.programs (
 create index if not exists idx_programs_plan on public.programs (plan_id, sort_order) where deleted_at is null;
 
 -- ----------------------------------------------------------------------------
+-- body_logs / workout_logs (member progress, written from desktop + hub RPCs)
+-- ----------------------------------------------------------------------------
+create table if not exists public.body_logs (
+  id         uuid primary key default gen_random_uuid(),
+  member_id  uuid not null references public.members(id),
+  log_date   date not null default current_date,
+  weight_kg  double precision not null,
+  note       text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+create index if not exists idx_body_logs_member on public.body_logs (member_id, log_date desc) where deleted_at is null;
+create table if not exists public.workout_logs (
+  id         uuid primary key default gen_random_uuid(),
+  member_id  uuid not null references public.members(id),
+  log_date   date not null default current_date,
+  exercise   text not null default '',
+  detail     text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+create index if not exists idx_workout_logs_member on public.workout_logs (member_id, log_date desc) where deleted_at is null;
+
+-- ----------------------------------------------------------------------------
 -- audit_log (append-only, internal)
 -- ----------------------------------------------------------------------------
 create table if not exists public.audit_log (
@@ -311,7 +337,7 @@ declare t text;
 begin
   foreach t in array array[
     'gym_settings','members','plans','subscriptions','payments','attendance',
-    'trainers','classes','products','sales','sale_items','expenses','announcements','programs'
+    'trainers','classes','products','sales','sale_items','expenses','announcements','programs','body_logs','workout_logs'
   ] loop
     execute format('drop trigger if exists %I on public.%I;', 'trg_' || t || '_updated_at', t);
     execute format(
@@ -338,6 +364,8 @@ alter table public.sale_items    enable row level security;
 alter table public.expenses      enable row level security;
 alter table public.announcements enable row level security;
 alter table public.programs      enable row level security;
+alter table public.body_logs     enable row level security;
+alter table public.workout_logs  enable row level security;
 alter table public.audit_log     enable row level security;
 
 -- Owner (any authenticated Supabase user = the gym owner account): full access.
@@ -383,6 +411,12 @@ create policy owner_full_access on public.announcements
   for all to authenticated using (true) with check (true);
 drop policy if exists owner_full_access on public.programs;
 create policy owner_full_access on public.programs
+  for all to authenticated using (true) with check (true);
+drop policy if exists owner_full_access on public.body_logs;
+create policy owner_full_access on public.body_logs
+  for all to authenticated using (true) with check (true);
+drop policy if exists owner_full_access on public.workout_logs;
+create policy owner_full_access on public.workout_logs
   for all to authenticated using (true) with check (true);
 drop policy if exists owner_read_audit on public.audit_log;
 create policy owner_read_audit on public.audit_log
@@ -435,7 +469,9 @@ returns table (
   member_code    text,
   sessions_left  integer,
   plan_id        text,
-  payment_link   text
+  payment_link   text,
+  visits_30d     integer,
+  last_visit     date
 )
 language plpgsql
 security definer
@@ -484,6 +520,8 @@ begin
     sessions_left  := null;
     plan_id        := null;
     payment_link   := null;
+    visits_30d     := 0;
+    last_visit     := null;
     return next;
     return;
   end if;
@@ -514,12 +552,122 @@ begin
         and a.checked_at::date between v_sub.start_date and v_sub.end_date
     ), 0);
   end if;
+  select count(*) into visits_30d from public.attendance a
+    where a.member_id = v_member.id and a.deleted_at is null
+      and a.checked_at::date >= current_date - 30;
+  select max(a.checked_at::date) into last_visit from public.attendance a
+    where a.member_id = v_member.id and a.deleted_at is null;
   return next;
 end;
 $$;
 
 revoke all on function public.check_subscription(text) from public;
 grant execute on function public.check_subscription(text) to anon, authenticated;
+
+-- ----------------------------------------------------------------------------
+-- Member progress RPCs (hub): read body/workout logs + write new entries.
+-- SECURITY DEFINER with the same exact phone/code member match as above.
+-- ----------------------------------------------------------------------------
+create or replace function public.member_progress(p_identifier text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_id text := nullif(btrim(coalesce(p_identifier, '')), '');
+  v_member public.members%rowtype;
+begin
+  if v_id is null then
+    return '{"body":[],"workouts":[]}'::jsonb;
+  end if;
+  select * into v_member
+  from public.members m
+  where m.deleted_at is null
+    and (replace(coalesce(m.phone, ''), ' ', '') = replace(v_id, ' ', '')
+         or upper(coalesce(m.member_code, '')) = upper(v_id))
+  limit 1;
+  if not found then
+    return '{"body":[],"workouts":[]}'::jsonb;
+  end if;
+  return jsonb_build_object(
+    'body', coalesce((
+      select jsonb_agg(row_to_json(b) order by b.log_date desc)
+      from (select log_date, weight_kg, note from public.body_logs
+            where member_id = v_member.id and deleted_at is null
+            order by log_date desc limit 30) b
+    ), '[]'::jsonb),
+    'workouts', coalesce((
+      select jsonb_agg(row_to_json(w) order by w.log_date desc)
+      from (select log_date, exercise, detail from public.workout_logs
+            where member_id = v_member.id and deleted_at is null
+            order by log_date desc limit 30) w
+    ), '[]'::jsonb)
+  );
+end;
+$$;
+revoke all on function public.member_progress(text) from public;
+grant execute on function public.member_progress(text) to anon, authenticated;
+
+create or replace function public.log_body(p_identifier text, p_weight double precision, p_note text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_id text := nullif(btrim(coalesce(p_identifier, '')), '');
+  v_member public.members%rowtype;
+begin
+  if v_id is null or p_weight is null or p_weight <= 0 or p_weight > 500 then
+    return false;
+  end if;
+  select * into v_member
+  from public.members m
+  where m.deleted_at is null
+    and (replace(coalesce(m.phone, ''), ' ', '') = replace(v_id, ' ', '')
+         or upper(coalesce(m.member_code, '')) = upper(v_id))
+  limit 1;
+  if not found then
+    return false;
+  end if;
+  insert into public.body_logs (member_id, log_date, weight_kg, note)
+  values (v_member.id, current_date, p_weight, coalesce(p_note, ''));
+  return true;
+end;
+$$;
+revoke all on function public.log_body(text, double precision, text) from public;
+grant execute on function public.log_body(text, double precision, text) to anon, authenticated;
+
+create or replace function public.log_workout(p_identifier text, p_exercise text, p_detail text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_id text := nullif(btrim(coalesce(p_identifier, '')), '');
+  v_member public.members%rowtype;
+begin
+  if v_id is null or nullif(btrim(coalesce(p_exercise, '')), '') is null then
+    return false;
+  end if;
+  select * into v_member
+  from public.members m
+  where m.deleted_at is null
+    and (replace(coalesce(m.phone, ''), ' ', '') = replace(v_id, ' ', '')
+         or upper(coalesce(m.member_code, '')) = upper(v_id))
+  limit 1;
+  if not found then
+    return false;
+  end if;
+  insert into public.workout_logs (member_id, log_date, exercise, detail)
+  values (v_member.id, current_date, btrim(p_exercise), coalesce(p_detail, ''));
+  return true;
+end;
+$$;
+revoke all on function public.log_workout(text, text, text) from public;
+grant execute on function public.log_workout(text, text, text) to anon, authenticated;
 
 -- ----------------------------------------------------------------------------
 -- Realtime: stream gym_settings so the website open/closed badge is live.

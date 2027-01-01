@@ -14,7 +14,7 @@ InstallDir "$PROGRAMFILES64\GymFlow"
 InstallDirRegKey HKLM "Software\GymFlow" "InstallDir"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
-VIProductVersion "2.0.0.0"
+VIProductVersion "2.1.0.0"
 VIAddVersionKey "ProductName" "GymFlow"
 VIAddVersionKey "FileDescription" "GymFlow - Gestion de salle de sport"
 VIAddVersionKey "CompanyName" "GymFlow"
@@ -60,7 +60,7 @@ Section "GymFlow" SecMain
   WriteRegStr HKLM "Software\GymFlow" "InstallDir" "$INSTDIR"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\GymFlow" "DisplayName" "GymFlow"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\GymFlow" "UninstallString" '"$INSTDIR\Uninstall.exe"'
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\GymFlow" "DisplayVersion" "2.0.0"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\GymFlow" "DisplayVersion" "2.1.0"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 SectionEnd
 

@@ -272,6 +272,20 @@ pub struct AtRiskView {
 }
 
 #[derive(Clone, Default)]
+pub struct BodyLogView {
+    pub log_date: String,
+    pub weight_kg: f64,
+    pub note: String,
+}
+
+#[derive(Clone, Default)]
+pub struct WorkoutLogView {
+    pub log_date: String,
+    pub exercise: String,
+    pub detail: String,
+}
+
+#[derive(Clone, Default)]
 pub struct Stats {
     pub revenue_today: f64,
     pub sales_today: f64,
@@ -402,6 +416,17 @@ CREATE TABLE IF NOT EXISTS programs (
   title_fr TEXT NOT NULL, title_en TEXT NOT NULL,
   body_fr TEXT NOT NULL DEFAULT '', body_en TEXT NOT NULL DEFAULT '',
   is_active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS body_logs (
+  id TEXT PRIMARY KEY, member_id TEXT NOT NULL,
+  log_date TEXT NOT NULL DEFAULT '', weight_kg REAL NOT NULL DEFAULT 0,
+  note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS workout_logs (
+  id TEXT PRIMARY KEY, member_id TEXT NOT NULL,
+  log_date TEXT NOT NULL DEFAULT '', exercise TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
 );
 CREATE TABLE IF NOT EXISTS trial_bookings (
@@ -1340,6 +1365,81 @@ impl Db {
         }
     }
 
+    // -- member progress: body weight + workout logs (wger-steal) ------------------
+    pub fn list_body_logs(&self, member_id: &str) -> Vec<BodyLogView> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT log_date, weight_kg, note FROM body_logs WHERE member_id=?1 AND deleted_at IS NULL ORDER BY log_date DESC, created_at DESC LIMIT 8",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map(params![member_id], |r| {
+            Ok(BodyLogView { log_date: r.get(0)?, weight_kg: r.get(1)?, note: r.get(2)? })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn add_body_log(&self, member_id: &str, weight_kg: f64, note: &str, actor: &str) -> Res<String> {
+        if !(weight_kg > 0.0 && weight_kg <= 500.0) {
+            return Err("invalid weight".into());
+        }
+        let id = uid();
+        let d = today().format("%Y-%m-%d").to_string();
+        self.conn
+            .execute(
+                "INSERT INTO body_logs(id,member_id,log_date,weight_kg,note,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?6)",
+                params![id, member_id, d, weight_kg, note, now_iso()],
+            )
+            .map_err(|e| e.to_string())?;
+        let payload = json!({
+            "id": id, "member_id": member_id, "log_date": d, "weight_kg": weight_kg,
+            "note": note, "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
+        });
+        self.outbox("body_logs", &id, &payload)?;
+        self.audit(actor, "member.body_log", "body_logs", &id, &json!({"member_id": member_id}))?;
+        Ok(id)
+    }
+
+    pub fn list_workout_logs(&self, member_id: &str) -> Vec<WorkoutLogView> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT log_date, exercise, detail FROM workout_logs WHERE member_id=?1 AND deleted_at IS NULL ORDER BY log_date DESC, created_at DESC LIMIT 8",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map(params![member_id], |r| {
+            Ok(WorkoutLogView { log_date: r.get(0)?, exercise: r.get(1)?, detail: r.get(2)? })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn add_workout_log(&self, member_id: &str, exercise: &str, detail: &str, actor: &str) -> Res<String> {
+        if exercise.trim().is_empty() {
+            return Err("exercise required".into());
+        }
+        let id = uid();
+        let d = today().format("%Y-%m-%d").to_string();
+        self.conn
+            .execute(
+                "INSERT INTO workout_logs(id,member_id,log_date,exercise,detail,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?6)",
+                params![id, member_id, d, exercise.trim(), detail, now_iso()],
+            )
+            .map_err(|e| e.to_string())?;
+        let payload = json!({
+            "id": id, "member_id": member_id, "log_date": d, "exercise": exercise.trim(),
+            "detail": detail, "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
+        });
+        self.outbox("workout_logs", &id, &payload)?;
+        self.audit(actor, "member.workout_log", "workout_logs", &id, &json!({"member_id": member_id}))?;
+        Ok(id)
+    }
+
     // -- subscriptions ------------------------------------------------------------
     pub fn create_subscription(&self, member_id: &str, plan_id: &str, actor: &str) -> Res<String> {
         let plan = self
@@ -1836,20 +1936,22 @@ impl Db {
         day_of_week: i64,
         start_time: &str,
         end_time: &str,
+        capacity: i64,
         actor: &str,
     ) -> Res<String> {
         let id = uid();
         let trainer: Option<String> = if trainer_id.is_empty() { None } else { Some(trainer_id.to_string()) };
+        let cap: Option<i64> = if capacity > 0 { Some(capacity) } else { None };
         self.conn
             .execute(
-                "INSERT INTO classes(id,trainer_id,title_fr,title_en,day_of_week,start_time,end_time,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8)",
-                params![id, trainer, title_fr, title_en, day_of_week.clamp(0, 6), start_time, end_time, now_iso()],
+                "INSERT INTO classes(id,trainer_id,title_fr,title_en,day_of_week,start_time,end_time,capacity,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?9)",
+                params![id, trainer, title_fr, title_en, day_of_week.clamp(0, 6), start_time, end_time, cap, now_iso()],
             )
             .map_err(|e| e.to_string())?;
         let payload = json!({
             "id": id, "trainer_id": trainer, "title_fr": title_fr, "title_en": title_en,
             "day_of_week": day_of_week.clamp(0, 6), "start_time": start_time, "end_time": end_time,
-            "capacity": null, "room": "", "is_active": true,
+            "capacity": cap, "room": "", "is_active": true,
             "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
         });
         self.outbox("classes", &id, &payload)?;
@@ -2216,7 +2318,7 @@ impl Db {
         self.checkin(&m2.phone, actor)?;
 
         let t1 = self.add_trainer("Sara Mansouri", "Musculation, perte de poids", "Strength, weight loss", actor)?;
-        let _ = self.add_class("Cardio du matin", "Morning cardio", &t1, 0, "07:00", "08:00", actor);
+        let _ = self.add_class("Cardio du matin", "Morning cardio", &t1, 0, "07:00", "08:00", 20, actor);
         let _ = self.add_product("Proteine whey 1kg", 4500.0, 24, actor);
         let _ = self.add_product("Eau minerale 1L", 100.0, 120, actor);
         let _ = self.add_expense("Electricite", "utilities", 8500.0, actor);
