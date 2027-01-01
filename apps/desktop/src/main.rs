@@ -33,6 +33,7 @@ struct AppState {
     search: String,
     selected_member_id: String,
     cart: Vec<CartItem>,
+    palette: Vec<PaletteItem>,
 }
 
 type Shared = Rc<RefCell<AppState>>;
@@ -450,6 +451,7 @@ fn after_login(ui: &MainWindow, st: &AppState) {
     ui.set_logged_in(true);
     ui.set_setup_needed(false);
     ui.set_recovery_mode(false);
+    ui.set_user_initial(name.chars().next().unwrap_or('G').to_uppercase().to_string().into());
     ui.set_user_name(name.into());
     ui.set_user_role(role_label.into());
     ui.set_user_role_code(st.user.as_ref().map(|u| u.role.clone()).unwrap_or_default().into());
@@ -461,6 +463,108 @@ fn after_login(ui: &MainWindow, st: &AppState) {
         refresh_all(ui, st);
     }
 }
+
+fn build_palette(st: &AppState, query: &str) -> Vec<PaletteItem> {
+    let fr = st.lang == 0;
+    let pick = |f: &str, en: &str| if fr { f.to_string() } else { en.to_string() };
+    let role = st.user.as_ref().map(|u| u.role.as_str()).unwrap_or("");
+    let staff = role == "staff";
+    let can_settings = role == "owner" || role == "manager";
+    let mut all: Vec<PaletteItem> = Vec::new();
+    let mut pg = |f: &str, e: &str, hint: &str, p: i32, all: &mut Vec<PaletteItem>| {
+        all.push(PaletteItem { title: pick(f, e).into(), hint: hint.into(), page: p, act: 0 });
+    };
+    pg("Tableau de bord", "Dashboard", "Ctrl+1", 0, &mut all);
+    pg("Membres", "Members", "Ctrl+2", 1, &mut all);
+    pg("Abonnements", "Subscriptions", "Ctrl+3", 2, &mut all);
+    pg("Paiements", "Payments", "Ctrl+4", 3, &mut all);
+    pg("Présences", "Attendance", "Ctrl+5", 4, &mut all);
+    if !staff {
+        pg("Coachs & cours", "Coaches & classes", "Ctrl+6", 5, &mut all);
+    }
+    pg("Boutique", "Shop", "Ctrl+7", 6, &mut all);
+    if !staff {
+        pg("Dépenses", "Expenses", "Ctrl+8", 7, &mut all);
+        pg("Annonces", "Announcements", "Ctrl+9", 8, &mut all);
+    }
+    if can_settings {
+        pg("Paramètres", "Settings", "Ctrl+0", 9, &mut all);
+    }
+    pg("Nouveau membre", "New member", "", 1, &mut all);
+    pg("Enregistrer une présence", "Check in a member", "", 4, &mut all);
+    all.push(PaletteItem { title: pick("Actualiser", "Refresh").into(), hint: "".into(), page: -1, act: 1 });
+    all.push(PaletteItem { title: pick("Synchroniser Supabase", "Sync Supabase").into(), hint: "".into(), page: -1, act: 2 });
+    if can_settings {
+        let open_now = Db::effective_is_open(&st.db.get_settings());
+        all.push(PaletteItem {
+            title: pick(
+                if open_now { "Marquer fermé" } else { "Marquer ouvert" },
+                if open_now { "Mark closed" } else { "Mark open" },
+            ).into(),
+            hint: "".into(),
+            page: -1,
+            act: 3,
+        });
+    }
+    let q = query.trim().to_lowercase();
+    if q.is_empty() {
+        return all;
+    }
+    all.into_iter().filter(|it| it.title.to_lowercase().contains(q.as_str())).collect()
+}
+
+fn palette_go(stc: &Shared, ui: &MainWindow, page: i32, act: i32) {
+    ui.set_palette_open(false);
+    ui.set_palette_query("".into());
+    ui.set_palette_items(models(Vec::new()));
+    stc.borrow_mut().palette.clear();
+    match act {
+        1 => {
+            let st = stc.borrow();
+            refresh_all(ui, &st);
+        }
+        2 => {
+            let st = stc.borrow();
+            match sync::load_cfg() {
+                Some(cfg) if !cfg.url.is_empty() && !cfg.service_key.is_empty() => {
+                    let res = sync::sync_now(&st.db, &cfg);
+                    refresh_all(ui, &st);
+                    say_raw(ui, format!("{} ({})", i18n::pick(st.lang, "Synchronisation terminée.", "Sync complete."), res), false);
+                }
+                _ => say(ui, st.lang, "Supabase n'est pas lié. Ouvrez Paramètres pour le connecter.", "Supabase is not linked. Open Settings to connect it.", true),
+            }
+        }
+        3 => {
+            let st = stc.borrow();
+            if !require(ui, &st, "settings") {
+                return;
+            }
+            let cur = Db::effective_is_open(&st.db.get_settings());
+            let mut s = st.db.get_settings();
+            s.is_open = !cur;
+            s.open_mode = "manual".into();
+            s.updated_by_email = actor(&st);
+            match st.db.save_settings(&s) {
+                Ok(()) => {
+                    let synced = try_sync(&st);
+                    refresh_all(ui, &st);
+                    let base = if !cur {
+                        i18n::pick(st.lang, "Salle marquée OUVERTE — le site est à jour.", "Gym marked OPEN — website updated.")
+                    } else {
+                        i18n::pick(st.lang, "Salle marquée FERMÉE — le site est à jour.", "Gym marked CLOSED — website updated.")
+                    };
+                    match synced {
+                        Some(r) => say_raw(ui, format!("{base} ({r})"), false),
+                        None => say_raw(ui, base, false),
+                    }
+                }
+                Err(e) => say_raw(ui, e, true),
+            }
+        }
+        _ => ui.set_page(page),
+    }
+}
+
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Single-instance guard: hold a loopback port for the process lifetime.
@@ -482,6 +586,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         search: String::new(),
         selected_member_id: String::new(),
         cart: Vec::new(),
+        palette: Vec::new(),
     }));
 
     let ui = MainWindow::new()?;
@@ -524,6 +629,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     say_raw(&ui, "Application réinitialisée. Créez un nouveau compte propriétaire.".to_string(), false);
                 }
                 Err(e) => say_raw(&ui, e, true),
+            }
+        });
+    }
+
+    // -- command palette --------------------------------------------------------
+    {
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_palette_search(move |q| {
+            let ui = weak.unwrap();
+            let mut st = stc.borrow_mut();
+            let items = build_palette(&st, &q);
+            st.palette = items.clone();
+            drop(st);
+            ui.set_palette_items(models(items));
+        });
+        let stc2 = Rc::clone(&state);
+        let weak2 = ui.as_weak();
+        ui.on_palette_go(move |page, act| {
+            let ui = weak2.unwrap();
+            palette_go(&stc2, &ui, page, act);
+        });
+        let stc3 = Rc::clone(&state);
+        let weak3 = ui.as_weak();
+        ui.on_palette_accept(move || {
+            let ui = weak3.unwrap();
+            let first = stc3.borrow().palette.first().cloned();
+            if let Some(it) = first {
+                palette_go(&stc3, &ui, it.page, it.act);
             }
         });
     }
