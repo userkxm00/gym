@@ -266,6 +266,12 @@ to ship it. 🌍
 - [x] Workout programs per plan — written in desktop, shown in the member hub
 - [x] CRM-lite: one-click booking → member conversion + win-back list (inactive 14+ days) with WhatsApp
 - [x] Access control lite: check-in cooldown (anti-passback) in settings
+- [x] Body-progress tracking (weight log) — desktop + member hub
+- [x] Workout logging with personal records (PR) in the member hub
+- [x] Gym Mode: program checklist with rest timers in the member hub
+- [x] Exercise library page (muscle groups + equipment, 5 languages)
+- [x] Hub engagement stats (visits last 30 days, last visit)
+- [x] Class capacity in desktop — live spots-left already shows on the web schedule
 
 ## 🤝 Contributing
 

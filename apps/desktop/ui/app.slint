@@ -526,6 +526,12 @@ export component MainWindow inherits Window {
     in-out property <string> tr-spec-fr: "";
     in-out property <string> tr-spec-en: "";
     in-out property <string> cl-title-fr: "";
+    in-out property <string> cl-capacity: "";
+    in-out property <string> wg-weight: "";
+    in-out property <string> wl-exercise: "";
+    in-out property <string> wl-detail: "";
+    in-out property <[string]> body-items;
+    in-out property <[string]> workout-items;
     in-out property <string> pr-title-fr: "";
     in-out property <string> pr-title-en: "";
     in-out property <string> pr-body-fr: "";
@@ -712,7 +718,9 @@ export component MainWindow inherits Window {
     callback record-payment(string, int);
     callback checkin(string);
     callback add-trainer(string, string, string);
-    callback add-class(string, string, int, string, string, int);
+    callback add-class(string, string, int, string, string, int, string);
+    callback add-body-log(string);
+    callback add-workout-log(string, string);
     callback add-product(string, string, string);
     callback cart-add(string);
     callback cart-remove(string);
@@ -1573,6 +1581,22 @@ export component MainWindow inherits Window {
                                     clicked => { root.remove-photo(); }
                                 }
                             }
+                            if root.sel-name != "": VerticalLayout {
+                                spacing: 8px;
+                                Rectangle { height: 1px; background: #ffffff42; }
+                                CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Body progress"); }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Rectangle { horizontal-stretch: 1; GTextField { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; placeholder-text: root.tr(root.lang, "Weight (kg)"); text <=> root.wg-weight; } }
+                                    GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 118px; height: 40px; text: root.tr(root.lang, "Add weight"); clicked => { root.add-body-log(root.wg-weight); } }
+                                }
+                                for bl in root.body-items: Text { text: bl; color: #7dd3fc; font-size: 12px; }
+                                CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Workout log"); }
+                                GTextField { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; placeholder-text: root.tr(root.lang, "Exercise"); text <=> root.wl-exercise; }
+                                GTextField { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; placeholder-text: root.tr(root.lang, "e.g. 3x10 @ 60 kg"); text <=> root.wl-detail; }
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 38px; text: root.tr(root.lang, "Log workout"); clicked => { root.add-workout-log(root.wl-exercise, root.wl-detail); } }
+                                for wl in root.workout-items: Text { text: wl; color: #7dd3fc; font-size: 12px; wrap: word-wrap; }
+                            }
                         }
                     }
                 }
@@ -1886,6 +1910,7 @@ export component MainWindow inherits Window {
                             ComboBox { height: 42px; model: root.days-model; current-index <=> root.class-day; }
                             Text { text: root.tr(root.lang, "Coach"); color: #e0f2fe; font-size: 12px; font-weight: 600; }
                             ComboBox { height: 42px; model: root.trainers-names; current-index <=> root.class-trainer; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Capacity (0 = unlimited)"); placeholder: "20"; value <=> root.cl-capacity; }
                             HorizontalLayout {
                                 spacing: 8px;
                                 Rectangle { horizontal-stretch: 1; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Start"); placeholder: "10:00"; value <=> root.cl-start; } }
@@ -1894,7 +1919,7 @@ export component MainWindow inherits Window {
                             GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 42px; primary: true;
                                 text: root.tr(root.lang, "Add class");
-                                clicked => { root.add-class(root.cl-title-fr, root.cl-title-en, root.class-day, root.cl-start, root.cl-end, root.class-trainer); }
+                                clicked => { root.add-class(root.cl-title-fr, root.cl-title-en, root.class-day, root.cl-start, root.cl-end, root.class-trainer, root.cl-capacity); }
                             }
                             Rectangle { height: 1px; background: #ffffff42; }
                             CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Workout programs"); }
