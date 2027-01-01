@@ -133,6 +133,7 @@ pub struct MemberView {
     pub days_remaining: i64,
     pub plan_fr: String,
     pub plan_en: String,
+    pub photo_url: String,
 }
 
 #[derive(Clone, Default)]
@@ -221,6 +222,29 @@ pub struct AnnouncementView {
 }
 
 #[derive(Clone, Default)]
+#[derive(Clone, Default)]
+pub struct AuditView {
+    pub actor: String,
+    pub action: String,
+    pub entity: String,
+    pub entity_id: String,
+    pub at: String,
+}
+
+#[derive(Clone, Default)]
+pub struct BookingView {
+    pub id: String,
+    pub kind: String,
+    pub name: String,
+    pub phone: String,
+    pub email: String,
+    pub message: String,
+    pub class_title: String,
+    pub booking_date: String,
+    pub status: String,
+    pub created_at: String,
+}
+
 pub struct Stats {
     pub revenue_today: f64,
     pub sales_today: f64,
@@ -329,6 +353,13 @@ CREATE TABLE IF NOT EXISTS announcements (
   body_fr TEXT NOT NULL DEFAULT '', is_published INTEGER NOT NULL DEFAULT 0, published_at TEXT,
   expires_at TEXT,
   created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS trial_bookings (
+  id TEXT PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'trial', name TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', message TEXT NOT NULL DEFAULT '',
+  class_title TEXT NOT NULL DEFAULT '', booking_date TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '',
+  deleted_at TEXT
 );
 CREATE TABLE IF NOT EXISTS audit_log (
   id TEXT PRIMARY KEY, actor_email TEXT, action TEXT NOT NULL, entity TEXT, entity_id TEXT,
@@ -683,7 +714,7 @@ impl Db {
                     COALESCE((SELECT s.status FROM subscriptions s WHERE s.member_id=m.id AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1),'none'),
                     COALESCE((SELECT s.end_date FROM subscriptions s WHERE s.member_id=m.id AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1),''),
                     COALESCE((SELECT p.name_fr FROM subscriptions s LEFT JOIN plans p ON p.id=s.plan_id WHERE s.member_id=m.id AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1),''),
-                    COALESCE((SELECT p.name_en FROM subscriptions s LEFT JOIN plans p ON p.id=s.plan_id WHERE s.member_id=m.id AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1),'')
+                    COALESCE((SELECT p.name_en FROM subscriptions s LEFT JOIN plans p ON p.id=s.plan_id WHERE s.member_id=m.id AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1),''), COALESCE(m.photo_url,'')
              FROM members m WHERE m.deleted_at IS NULL {where_clause} ORDER BY m.full_name LIMIT 300"
         );
         let mut stmt = match self.conn.prepare(&sql) {
@@ -709,6 +740,7 @@ impl Db {
                 end_date,
                 plan_fr: r.get(7)?,
                 plan_en: r.get(8)?,
+                photo_url: r.get(9)?,
             })
         };
         let rows = if let Some(a) = arg {
@@ -742,6 +774,255 @@ impl Db {
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .ok()
+    }
+
+    pub fn latest_audit(&self, limit: i64) -> Vec<AuditView> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT COALESCE(actor_email,''), action, COALESCE(entity,''), COALESCE(entity_id,''), created_at FROM audit_log ORDER BY created_at DESC, rowid DESC LIMIT ?1",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map(params![limit], |r| {
+            Ok(AuditView {
+                actor: r.get(0)?,
+                action: r.get(1)?,
+                entity: r.get(2)?,
+                entity_id: r.get(3)?,
+                at: r.get(4)?,
+            })
+        });
+        match rows {
+            Ok(it) => it.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn list_bookings(&self) -> Vec<BookingView> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT id, kind, name, phone, email, message, class_title, COALESCE(booking_date,''), status, created_at FROM trial_bookings WHERE deleted_at IS NULL ORDER BY created_at DESC, rowid DESC LIMIT 100",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            Ok(BookingView {
+                id: r.get(0)?,
+                kind: r.get(1)?,
+                name: r.get(2)?,
+                phone: r.get(3)?,
+                email: r.get(4)?,
+                message: r.get(5)?,
+                class_title: r.get(6)?,
+                booking_date: r.get(7)?,
+                status: r.get(8)?,
+                created_at: r.get(9)?,
+            })
+        });
+        match rows {
+            Ok(it) => it.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn new_bookings_count(&self) -> i64 {
+        self.conn
+            .query_row(
+                "SELECT COUNT(*) FROM trial_bookings WHERE deleted_at IS NULL AND status='new'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(0)
+    }
+
+    pub fn set_booking_status(&self, id: &str, status: &str, actor: &str) -> Res<()> {
+        self.conn
+            .execute(
+                "UPDATE trial_bookings SET status=?1, updated_at=?2 WHERE id=?3",
+                params![status, now_iso(), id],
+            )
+            .map_err(|e| e.to_string())?;
+        if let Some(b) = self.list_bookings().into_iter().find(|b| b.id == id) {
+            let payload = json!({
+                "id": b.id, "kind": b.kind, "name": b.name, "phone": b.phone, "email": b.email,
+                "message": b.message, "class_title": b.class_title,
+                "booking_date": null_if_empty(&b.booking_date), "status": b.status,
+                "created_at": b.created_at, "updated_at": now_iso(), "deleted_at": null
+            });
+            self.outbox("trial_bookings", &b.id, &payload)?;
+        }
+        self.audit(actor, "booking.status", "trial_bookings", id, &json!({"status": status}))
+    }
+
+    pub fn low_stock_products(&self, threshold: i64) -> Vec<(String, String, i64)> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT id, name, stock FROM products WHERE deleted_at IS NULL AND is_active=1 AND stock<=?1 ORDER BY stock ASC, name LIMIT 6",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map(params![threshold], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))
+        });
+        match rows {
+            Ok(it) => it.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    fn member_payload(&self, id: &str) -> Res<Value> {
+        let r = self
+            .conn
+            .query_row(
+                "SELECT full_name, COALESCE(phone,''), COALESCE(email,''), COALESCE(birth_date,''), COALESCE(gender,''), COALESCE(photo_url,''), COALESCE(medical_notes,''), COALESCE(notes,''), COALESCE(member_code,''), created_at, updated_at FROM members WHERE id=?1",
+                params![id],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
+                        row.get::<_, String>(4)?,
+                        row.get::<_, String>(5)?,
+                        row.get::<_, String>(6)?,
+                        row.get::<_, String>(7)?,
+                        row.get::<_, String>(8)?,
+                        row.get::<_, String>(9)?,
+                        row.get::<_, String>(10)?,
+                    ))
+                },
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(json!({
+            "id": id, "full_name": r.0, "phone": null_if_empty(&r.1), "email": null_if_empty(&r.2),
+            "birth_date": null_if_empty(&r.3), "gender": null_if_empty(&r.4),
+            "photo_url": null_if_empty(&r.5), "medical_notes": r.6, "notes": r.7,
+            "member_code": r.8, "created_at": r.9, "updated_at": r.10, "deleted_at": null
+        }))
+    }
+
+    pub fn set_member_photo(&self, member_id: &str, filename: &str, actor: &str) -> Res<()> {
+        self.conn
+            .execute(
+                "UPDATE members SET photo_url=?1, updated_at=?2 WHERE id=?3",
+                params![null_if_empty(filename), now_iso(), member_id],
+            )
+            .map_err(|e| e.to_string())?;
+        let payload = self.member_payload(member_id)?;
+        self.outbox("members", member_id, &payload)?;
+        self.audit(actor, "member.photo", "members", member_id, &json!({"photo": filename}))
+    }
+
+    /// (remaining, total) for session-based plans; None = unlimited or no subscription.
+    pub fn sessions_remaining(&self, member_id: &str) -> Option<(i64, i64)> {
+        let sub: Option<(String, String, i64)> = self
+            .conn
+            .query_row(
+                "SELECT s.start_date, s.end_date, COALESCE(p.sessions_count,0) FROM subscriptions s LEFT JOIN plans p ON p.id=s.plan_id WHERE s.member_id=?1 AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1",
+                params![member_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()
+            .ok()?;
+        let (start, end, total) = sub?;
+        if total <= 0 {
+            return None;
+        }
+        let used: i64 = self
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM attendance WHERE member_id=?1 AND deleted_at IS NULL AND substr(checked_at,1,10) >= ?2 AND substr(checked_at,1,10) <= ?3",
+                params![member_id, start, end],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        Some(((total - used).max(0), total))
+    }
+
+    /// Last N months (oldest first): ("YYYY-MM", revenue payments+sales).
+    pub fn revenue_by_month(&self, months: i64) -> Vec<(String, f64)> {
+        let mut stmt = match self.conn.prepare(
+            "WITH RECURSIVE seq(n) AS (SELECT ?1 UNION ALL SELECT n-1 FROM seq WHERE n > 0)
+             SELECT strftime('%Y-%m', date('now', '-'||n||' months')) AS k,
+               COALESCE((SELECT SUM(amount) FROM payments WHERE deleted_at IS NULL AND strftime('%Y-%m', paid_at) = strftime('%Y-%m', date('now', '-'||n||' months'))),0)
+               + COALESCE((SELECT SUM(total) FROM sales WHERE deleted_at IS NULL AND strftime('%Y-%m', sold_at) = strftime('%Y-%m', date('now', '-'||n||' months'))),0) AS v
+             FROM seq ORDER BY k",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map(params![months - 1], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?))
+        });
+        match rows {
+            Ok(it) => it.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn top_products(&self, limit: i64) -> Vec<(String, i64, f64)> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT product_name, SUM(quantity), SUM(line_total) FROM sale_items WHERE deleted_at IS NULL GROUP BY product_name ORDER BY 2 DESC LIMIT ?1",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map(params![limit], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, f64>(2)?))
+        });
+        match rows {
+            Ok(it) => it.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    /// (name_fr, name_en, count)
+    pub fn top_plans(&self, limit: i64) -> Vec<(String, String, i64)> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT COALESCE(p.name_fr,''), COALESCE(p.name_en,''), COUNT(*) FROM subscriptions s LEFT JOIN plans p ON p.id=s.plan_id WHERE s.deleted_at IS NULL GROUP BY p.id ORDER BY 3 DESC LIMIT ?1",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map(params![limit], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))
+        });
+        match rows {
+            Ok(it) => it.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn staff_sales(&self, limit: i64) -> Vec<(String, f64)> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT recorded_by_email, SUM(total) FROM sales WHERE deleted_at IS NULL AND recorded_by_email IS NOT NULL AND recorded_by_email<>'' GROUP BY recorded_by_email ORDER BY 2 DESC LIMIT ?1",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map(params![limit], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?))
+        });
+        match rows {
+            Ok(it) => it.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn list_sales_export(&self) -> Vec<(String, String, String, f64)> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT sold_at, COALESCE(recorded_by_email,''), method, total FROM sales WHERE deleted_at IS NULL ORDER BY sold_at DESC LIMIT 1000",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, f64>(3)?))
+        });
+        match rows {
+            Ok(it) => it.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
     }
 
     pub fn member_view_by_id(&self, id: &str) -> Res<MemberView> {
@@ -1020,6 +1301,11 @@ impl Db {
             .optional()
             .map_err(|e| e.to_string())?;
         let (member_id, name) = found.ok_or_else(|| "member not found".to_string())?;
+        if let Some((remaining, _total)) = self.sessions_remaining(&member_id) {
+            if remaining <= 0 {
+                return Err("SESSIONS_EXHAUSTED".into());
+            }
+        }
         let id = uid();
         self.conn
             .execute(

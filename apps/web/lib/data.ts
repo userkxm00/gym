@@ -317,3 +317,89 @@ export function whatsappLink(settings: GymSettings): string {
   const digits = raw.replace('+', '');
   return digits ? `https://wa.me/${digits}` : '#';
 }
+
+// ---------------------------------------------------------------------------
+// Bookings (trial requests & class reservations from the public website)
+// ---------------------------------------------------------------------------
+export interface BookingInput {
+  kind: 'trial' | 'class';
+  name: string;
+  phone: string;
+  email?: string;
+  message?: string;
+  classTitle?: string;
+  bookingDate?: string; // YYYY-MM-DD
+}
+
+export async function createBooking(input: BookingInput): Promise<boolean> {
+  const sb = getSupabase();
+  if (!sb) return true; // demo mode: accept silently
+  const now = new Date().toISOString();
+  const { error } = await sb.from('trial_bookings').insert({
+    id: crypto.randomUUID(),
+    kind: input.kind,
+    name: input.name,
+    phone: input.phone,
+    email: input.email ?? '',
+    message: input.message ?? '',
+    class_title: input.classTitle ?? '',
+    booking_date: input.kind === 'class' && input.bookingDate ? input.bookingDate : null,
+    status: 'new',
+    created_at: now,
+    updated_at: now,
+  });
+  return !error;
+}
+
+function gymTodayParts(timeZone: string): { y: number; m: number; d: number; weekday: number } {
+  // weekday convention: 0 = Monday ... 6 = Sunday
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short',
+    }).formatToParts(new Date());
+    const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+    const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const js = names.indexOf(get('weekday'));
+    return {
+      y: Number(get('year')), m: Number(get('month')), d: Number(get('day')),
+      weekday: js === 0 ? 6 : Math.max(0, js - 1),
+    };
+  } catch {
+    const n = new Date();
+    return { y: n.getFullYear(), m: n.getMonth() + 1, d: n.getDate(), weekday: (n.getDay() + 6) % 7 };
+  }
+}
+
+/** YYYY-MM-DD of the next occurrence (today included) of a weekday, in the gym timezone. */
+export function nextClassDate(dayOfWeek: number, timeZone: string): string {
+  const { y, m, d, weekday } = gymTodayParts(timeZone);
+  const diff = (dayOfWeek - weekday + 7) % 7;
+  return new Date(Date.UTC(y, m - 1, d + diff)).toISOString().slice(0, 10);
+}
+
+/** Booked-place counts for each class's next session (via RPC; {} in demo mode). */
+export async function fetchBookedCounts(
+  classes: GymClass[],
+  timeZone: string,
+): Promise<Record<string, number>> {
+  const sb = getSupabase();
+  const out: Record<string, number> = {};
+  if (!sb) return out;
+  await Promise.all(
+    classes.map(async (c) => {
+      if (c.capacity == null || c.capacity <= 0) return;
+      const date = nextClassDate(c.dayOfWeek, timeZone);
+      const titles = Array.from(new Set([c.titleFr, c.titleEn].filter(Boolean)));
+      let total = 0;
+      for (const title of titles) {
+        const { data } = await sb.rpc('class_booked_count', {
+          p_class_title: title,
+          p_booking_date: date,
+        });
+        if (typeof data === 'number') total += data;
+      }
+      out[c.id] = total;
+    }),
+  );
+  return out;
+}

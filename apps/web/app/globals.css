@@ -1324,3 +1324,27 @@ body::after {
   70% { box-shadow: 0 0 0 16px rgba(37, 211, 102, 0); }
   100% { box-shadow: 0 0 0 0 rgba(37, 211, 102, 0); }
 }
+
+/* v1.6: booking form fields (reuse .check-form input styling family) */
+.check-form select, .check-form textarea {
+  width: 100%; padding: 13px 16px; border-radius: 14px;
+  border: 1px solid rgba(255,255,255,.22); background: rgba(2,6,23,.35);
+  color: var(--text); font-size: 15px; font-family: inherit;
+}
+.check-form select:focus, .check-form textarea:focus {
+  border-color: var(--primary); outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 28%, transparent), inset 0 2px 8px rgba(0,0,0,.35);
+}
+.check-form textarea { resize: vertical; min-height: 88px; }
+.check-form label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+[data-theme="light"] .check-form select, [data-theme="light"] .check-form textarea {
+  background: rgba(255,255,255,.92); border-color: rgba(15,23,42,.16);
+}
+.booking-kind { display: flex; gap: 8px; flex-wrap: wrap; }
+.gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.gallery-grid img {
+  width: 100%; height: 190px; object-fit: cover; display: block;
+  border-radius: 16px; border: 1px solid rgba(255,255,255,.18);
+  transition: transform .35s ease, border-color .35s ease;
+}
+.gallery-grid img:hover { transform: translateY(-3px); border-color: rgba(255,255,255,.35); }

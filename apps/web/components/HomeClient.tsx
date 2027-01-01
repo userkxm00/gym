@@ -41,6 +41,14 @@ interface Props {
 }
 
 export default function HomeClient({ settings, plans, announcement, initialOpen, todayClasses, todayIndex, trainersCount, classesCount }: Props) {
+  const galleryImages = [
+    settings.heroImageUrl,
+    'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=900&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1571902943202-507ec2618e8f?q=80&w=900&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=900&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?q=80&w=900&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?q=80&w=900&auto=format&fit=crop',
+  ].filter(Boolean);
   const { lang, t } = useLang();
   const tagline = localize(settings.taglineEn, settings.taglineFr, lang);
   const wa = whatsappLink(settings);
@@ -270,6 +278,30 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="container">
+          <div className="eyebrow">{lang === 'fr' ? 'Galerie' : 'Gallery'}</div>
+          <h2 style={{ fontSize: 30, letterSpacing: '-0.02em', margin: '0 0 20px' }}>{t.galleryTitle}</h2>
+          <div className="gallery-grid">
+            {galleryImages.map((src, i) => (
+              <img key={i} src={src} alt="" loading="lazy" />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="container">
+          <div className="card" style={{ padding: 32, textAlign: 'center' }}>
+            <h2 style={{ marginTop: 0 }}>{t.bookCtaTitle}</h2>
+            <p style={{ color: 'var(--muted)' }}>{t.bookCtaText}</p>
+            <Link href="/book" className="btn btn-primary">
+              {t.bookCtaButton} <ArrowRightIcon size={15} />
+            </Link>
           </div>
         </div>
       </section>

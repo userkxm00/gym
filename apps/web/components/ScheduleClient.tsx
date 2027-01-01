@@ -8,7 +8,7 @@ import { CalendarIcon, ClockIcon, MapPinIcon, SparkleIcon, UsersIcon } from './i
 
 type DayFilter = number | 'all';
 
-export default function ScheduleClient({ classes }: { classes: GymClass[] }) {
+export default function ScheduleClient({ classes, bookedCounts }: { classes: GymClass[]; bookedCounts?: Record<string, number> }) {
   const { lang, t } = useLang();
 
   const byDay = useMemo(() => {
@@ -99,6 +99,7 @@ export default function ScheduleClient({ classes }: { classes: GymClass[] }) {
                 </h3>
                 {dayClasses.map((c) => {
                   const isNext = showNext && c.id === nextId;
+                  const booked = bookedCounts?.[c.id];
                   return (
                     <div className={isNext ? 'schedule-row next' : 'schedule-row'} key={c.id}>
                       <span className="time">
@@ -122,6 +123,13 @@ export default function ScheduleClient({ classes }: { classes: GymClass[] }) {
                       )}
                       {c.capacity != null && c.capacity > 0 && (
                         <span className="meta">{c.capacity} {t.placesWord}</span>
+                      )}
+                      {c.capacity != null && c.capacity > 0 && booked !== undefined && (
+                        <span className="meta" style={{ color: c.capacity - booked <= 0 ? '#f87171' : '#4ade80' }}>
+                          {c.capacity - booked <= 0
+                            ? (lang === 'fr' ? 'Complet à la prochaine séance' : 'Full at next session')
+                            : `${c.capacity - booked} ${t.placesWord} ${lang === 'fr' ? 'restantes' : 'left'}`}
+                        </span>
                       )}
                     </div>
                   );

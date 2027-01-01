@@ -515,3 +515,45 @@ on conflict (id) do nothing;
 --   ('Quarterly', 'Trimestriel', 7500,  90, 2),
 --   ('Yearly',    'Annuel',    24000, 365, 3);
 -- ============================================================================
+
+-- ============================================================================
+-- Trial & class bookings from the public website (added in GymFlow v1.6)
+-- Anon visitors can only INSERT (status forced to 'new'); they can never read
+-- the table (PII). Booked counts per class/date go through a SECURITY DEFINER
+-- RPC that returns only a number. The desktop pulls rows with service_role.
+-- ============================================================================
+create table if not exists public.trial_bookings (
+  id text primary key default gen_random_uuid()::text,
+  kind text not null default 'trial' check (kind in ('trial', 'class')),
+  name text not null default '',
+  phone text not null default '',
+  email text not null default '',
+  message text not null default '',
+  class_title text not null default '',
+  booking_date date,
+  status text not null default 'new' check (status in ('new', 'done', 'cancelled')),
+  created_at text not null default '',
+  updated_at text not null default '',
+  deleted_at text
+);
+alter table public.trial_bookings enable row level security;
+drop policy if exists anon_insert_bookings on public.trial_bookings;
+create policy anon_insert_bookings on public.trial_bookings
+  for insert to anon with check (status = 'new' and deleted_at is null);
+drop policy if exists authenticated_all_bookings on public.trial_bookings;
+create policy authenticated_all_bookings on public.trial_bookings
+  for all to authenticated using (true) with check (true);
+grant insert on public.trial_bookings to anon;
+grant select, update, delete on public.trial_bookings to authenticated;
+
+create or replace function public.class_booked_count(p_class_title text, p_booking_date date)
+returns integer
+language sql
+security definer
+set search_path = public
+as $$
+  select count(*)::integer from public.trial_bookings
+  where kind = 'class' and class_title = p_class_title and booking_date = p_booking_date
+    and status <> 'cancelled' and deleted_at is null;
+$$;
+grant execute on function public.class_booked_count(text, date) to anon, authenticated;
