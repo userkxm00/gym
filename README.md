@@ -263,6 +263,7 @@ to ship it. 🌍
 - [x] Per-plan payment links — any provider (Stripe Payment Links, PayPal, your bank…)
 - [x] Deeper PWA offline support (cached pages + offline fallback page)
 - [x] Member hub (PWA): subscription, sessions left, member code, pay/renew button
+- [x] **Android member app (APK)** — native installable app: QR check-in code, programs + Gym Mode, exercise library, schedule & booking, offline cache (see `apps/member`)
 - [x] Workout programs per plan — written in desktop, shown in the member hub
 - [x] CRM-lite: one-click booking → member conversion + win-back list (inactive 14+ days) with WhatsApp
 - [x] Access control lite: check-in cooldown (anti-passback) in settings
