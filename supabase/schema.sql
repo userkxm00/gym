@@ -557,3 +557,44 @@ as $$
     and status <> 'cancelled' and deleted_at is null;
 $$;
 grant execute on function public.class_booked_count(text, date) to anon, authenticated;
+
+-- ============================================================================
+-- v1.8: multi-branch chains, online payment link, anonymous crash reports
+-- ============================================================================
+ALTER TABLE public.gym_settings ADD COLUMN IF NOT EXISTS payment_link text NOT NULL DEFAULT '';
+ALTER TABLE public.members ADD COLUMN IF NOT EXISTS branch_id text NOT NULL DEFAULT '';
+ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS branch_id text NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS public.branches (
+  id text PRIMARY KEY,
+  name text NOT NULL DEFAULT '',
+  city text NOT NULL DEFAULT '',
+  address text NOT NULL DEFAULT '',
+  phone text NOT NULL DEFAULT '',
+  is_main boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  deleted_at timestamptz
+);
+ALTER TABLE public.branches ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS authenticated_all_branches ON public.branches;
+CREATE POLICY authenticated_all_branches ON public.branches
+  FOR ALL TO authenticated USING (true) WITH CHECK (true);
+GRANT ALL ON public.branches TO authenticated, service_role;
+
+CREATE TABLE IF NOT EXISTS public.crash_reports (
+  id text PRIMARY KEY,
+  app_version text NOT NULL DEFAULT '',
+  message text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.crash_reports ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS anon_insert_crash_reports ON public.crash_reports;
+CREATE POLICY anon_insert_crash_reports ON public.crash_reports
+  FOR INSERT TO anon WITH CHECK (true);
+DROP POLICY IF EXISTS authenticated_select_crash_reports ON public.crash_reports;
+CREATE POLICY authenticated_select_crash_reports ON public.crash_reports
+  FOR SELECT TO authenticated USING (true);
+GRANT INSERT ON public.crash_reports TO anon;
+GRANT SELECT ON public.crash_reports TO authenticated;
+GRANT ALL ON public.crash_reports TO service_role;

@@ -62,13 +62,13 @@ export default function Header({ gymName, logoUrl }: Props) {
   }, [pathname, lang]);
 
   const links = [
-    { href: '/', label: t.navHome, shortFr: 'Accueil', shortEn: 'Home', shortAr: 'الرئيسية', Icon: HomeIcon },
-    { href: '/check', label: t.navCheck, shortFr: 'Abonnement', shortEn: 'My sub', shortAr: 'اشتراكي', Icon: SearchIcon },
-    { href: '/plans', label: t.navPlans, shortFr: 'Formules', shortEn: 'Plans', shortAr: 'الخطط', Icon: CalendarIcon },
-    { href: '/trainers', label: t.navTrainers, shortFr: 'Coachs', shortEn: 'Coaches', shortAr: 'المدربون', Icon: UsersIcon },
-    { href: '/schedule', label: t.navSchedule, shortFr: 'Planning', shortEn: 'Schedule', shortAr: 'الجدول', Icon: ClockIcon },
-    { href: '/book', label: t.navBook, shortFr: 'Réserver', shortEn: 'Book', shortAr: 'احجز', Icon: DumbbellIcon },
-    { href: '/announcements', label: t.navNews, shortFr: 'Actualités', shortEn: 'News', shortAr: 'الأخبار', Icon: MegaphoneIcon },
+    { href: '/', label: t.navHome, shortFr: 'Accueil', shortEn: 'Home', shortAr: 'الرئيسية', shortEs: 'Inicio', Icon: HomeIcon },
+    { href: '/check', label: t.navCheck, shortFr: 'Abonnement', shortEn: 'My sub', shortAr: 'اشتراكي', shortEs: 'Mi sub', Icon: SearchIcon },
+    { href: '/plans', label: t.navPlans, shortFr: 'Formules', shortEn: 'Plans', shortAr: 'الخطط', shortEs: 'Planes', Icon: CalendarIcon },
+    { href: '/trainers', label: t.navTrainers, shortFr: 'Coachs', shortEn: 'Coaches', shortAr: 'المدربون', shortEs: 'Equipo', Icon: UsersIcon },
+    { href: '/schedule', label: t.navSchedule, shortFr: 'Planning', shortEn: 'Schedule', shortAr: 'الجدول', shortEs: 'Horario', Icon: ClockIcon },
+    { href: '/book', label: t.navBook, shortFr: 'Réserver', shortEn: 'Book', shortAr: 'احجز', shortEs: 'Reservar', Icon: DumbbellIcon },
+    { href: '/announcements', label: t.navNews, shortFr: 'Actualités', shortEn: 'News', shortAr: 'الأخبار', shortEs: 'Noticias', Icon: MegaphoneIcon },
   ];
 
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname?.startsWith(href));
@@ -116,6 +116,9 @@ export default function Header({ gymName, logoUrl }: Props) {
               <button type="button" className={lang === 'ar' ? 'active' : ''} onClick={() => setLang('ar')}>
                 AR
               </button>
+              <button type="button" className={lang === 'es' ? 'active' : ''} onClick={() => setLang('es')}>
+                ES
+              </button>
             </div>
 
             <ThemeControls />
@@ -134,7 +137,7 @@ export default function Header({ gymName, logoUrl }: Props) {
         {links.map((l) => (
           <Link key={l.href} href={l.href} className={isActive(l.href) ? 'active' : undefined}>
             <l.Icon size={20} />
-            <span>{lang === 'fr' ? l.shortFr : lang === 'en' ? l.shortEn : l.shortAr}</span>
+            <span>{lang === 'fr' ? l.shortFr : lang === 'en' ? l.shortEn : lang === 'es' ? l.shortEs : l.shortAr}</span>
           </Link>
         ))}
       </nav>

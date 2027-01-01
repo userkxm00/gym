@@ -20,6 +20,15 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://gymflow.example.co
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  alternates: {
+    languages: {
+      fr: '/fr',
+      en: '/en',
+      ar: '/ar',
+      es: '/es',
+      'x-default': '/',
+    },
+  },
   openGraph: {
     title: 'GymFlow — Votre salle de sport',
     description: 'Horaires, formules, coachs et vérification d\'abonnement de votre salle de sport.',

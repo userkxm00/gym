@@ -82,6 +82,7 @@ pub struct Settings {
     pub facebook: String,
     pub google_maps_url: String,
     pub updated_by_email: String,
+    pub payment_link: String,
 }
 
 impl Default for Settings {
@@ -108,6 +109,7 @@ impl Default for Settings {
             facebook: String::new(),
             google_maps_url: String::new(),
             updated_by_email: String::new(),
+            payment_link: String::new(),
         }
     }
 }
@@ -134,6 +136,7 @@ pub struct MemberView {
     pub plan_fr: String,
     pub plan_en: String,
     pub photo_url: String,
+    pub branch_name: String,
 }
 
 #[derive(Clone, Default)]
@@ -255,6 +258,15 @@ pub struct Stats {
 }
 
 #[derive(Clone, Default)]
+pub struct BranchView {
+    pub id: String,
+    pub name: String,
+    pub city: String,
+    pub is_main: bool,
+    pub active: bool,
+}
+
+#[derive(Clone, Default)]
 pub struct OutboxRow {
     pub id: i64,
     pub table_name: String,
@@ -273,8 +285,13 @@ CREATE TABLE IF NOT EXISTS gym_settings (
   is_open INTEGER NOT NULL DEFAULT 0, open_mode TEXT NOT NULL DEFAULT 'auto',
   address TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', whatsapp TEXT NOT NULL DEFAULT '',
   instagram TEXT NOT NULL DEFAULT '', facebook TEXT NOT NULL DEFAULT '', google_maps_url TEXT NOT NULL DEFAULT '',
-  updated_by_email TEXT NOT NULL DEFAULT '',
+  updated_by_email TEXT NOT NULL DEFAULT '', payment_link TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS branches (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', city TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', is_main INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
 );
 CREATE TABLE IF NOT EXISTS app_users (
   id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '',
@@ -285,7 +302,7 @@ CREATE TABLE IF NOT EXISTS app_users (
 CREATE TABLE IF NOT EXISTS members (
   id TEXT PRIMARY KEY, full_name TEXT NOT NULL, phone TEXT, email TEXT, birth_date TEXT,
   gender TEXT, photo_url TEXT NOT NULL DEFAULT '', medical_notes TEXT NOT NULL DEFAULT '',
-  notes TEXT NOT NULL DEFAULT '', member_code TEXT UNIQUE,
+  notes TEXT NOT NULL DEFAULT '', member_code TEXT UNIQUE, branch_id TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
 );
 CREATE TABLE IF NOT EXISTS plans (
@@ -376,6 +393,22 @@ CREATE INDEX IF NOT EXISTS idx_payments_date ON payments(paid_at) WHERE deleted_
 CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance(checked_at) WHERE deleted_at IS NULL;
 "#;
 
+/// Idempotent column migrations for databases created by older versions.
+fn migrate(conn: &Connection) {
+    let cols: &[(&str, &str, &str)] = &[
+        ("gym_settings", "payment_link", "TEXT NOT NULL DEFAULT ''"),
+        ("members", "branch_id", "TEXT NOT NULL DEFAULT ''"),
+        ("payments", "branch_id", "TEXT NOT NULL DEFAULT ''"),
+    ];
+    for (table, col, ddl) in cols {
+        let sql = format!("SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name='{col}'");
+        let exists: i64 = conn.query_row(&sql, [], |r| r.get(0)).unwrap_or(1);
+        if exists == 0 {
+            let _ = conn.execute(&format!("ALTER TABLE {table} ADD COLUMN {col} {ddl}"), []);
+        }
+    }
+}
+
 impl Db {
     pub fn open() -> Res<Db> {
         let dir = app_data_dir();
@@ -387,6 +420,7 @@ impl Db {
         )
         .map_err(|e| e.to_string())?;
         conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
+        migrate(&conn);
         Ok(Db { conn })
     }
 
@@ -635,7 +669,7 @@ impl Db {
     // -- settings -------------------------------------------------------------
     pub fn get_settings(&self) -> Settings {
         let row = self.conn.query_row(
-            "SELECT name,tagline_en,tagline_fr,logo_url,hero_image_url,primary_color,currency,language,timezone,opens_at,closes_at,is_open,open_mode,address,phone,whatsapp,instagram,facebook,google_maps_url,updated_by_email FROM gym_settings WHERE id=1",
+            "SELECT name,tagline_en,tagline_fr,logo_url,hero_image_url,primary_color,currency,language,timezone,opens_at,closes_at,is_open,open_mode,address,phone,whatsapp,instagram,facebook,google_maps_url,updated_by_email,payment_link FROM gym_settings WHERE id=1",
             [],
             |r| {
                 Ok(Settings {
@@ -660,6 +694,7 @@ impl Db {
                     facebook: r.get(17)?,
                     google_maps_url: r.get(18)?,
                     updated_by_email: r.get(19)?,
+                    payment_link: r.get(20)?,
                 })
             },
         );
@@ -683,6 +718,7 @@ impl Db {
             "whatsapp": s.whatsapp, "instagram": s.instagram, "facebook": s.facebook,
             "google_maps_url": s.google_maps_url,
             "updated_by_email": null_if_empty(&s.updated_by_email),
+            "payment_link": null_if_empty(&s.payment_link),
             "updated_at": now_iso()
         })
     }
@@ -690,19 +726,19 @@ impl Db {
     pub fn save_settings(&self, s: &Settings) -> Res<()> {
         self.conn
             .execute(
-                "INSERT INTO gym_settings(id,name,tagline_en,tagline_fr,logo_url,hero_image_url,primary_color,currency,language,timezone,opens_at,closes_at,is_open,open_mode,address,phone,whatsapp,instagram,facebook,google_maps_url,updated_by_email,created_at,updated_at)
-                 VALUES(1,?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22)
+                "INSERT INTO gym_settings(id,name,tagline_en,tagline_fr,logo_url,hero_image_url,primary_color,currency,language,timezone,opens_at,closes_at,is_open,open_mode,address,phone,whatsapp,instagram,facebook,google_maps_url,updated_by_email,payment_link,created_at,updated_at)
+                 VALUES(1,?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23)
                  ON CONFLICT(id) DO UPDATE SET name=excluded.name,tagline_en=excluded.tagline_en,tagline_fr=excluded.tagline_fr,
                  logo_url=excluded.logo_url,hero_image_url=excluded.hero_image_url,primary_color=excluded.primary_color,
                  currency=excluded.currency,language=excluded.language,timezone=excluded.timezone,opens_at=excluded.opens_at,
                  closes_at=excluded.closes_at,is_open=excluded.is_open,open_mode=excluded.open_mode,address=excluded.address,
                  phone=excluded.phone,whatsapp=excluded.whatsapp,instagram=excluded.instagram,facebook=excluded.facebook,
-                 google_maps_url=excluded.google_maps_url,updated_by_email=excluded.updated_by_email,updated_at=excluded.updated_at",
+                 google_maps_url=excluded.google_maps_url,updated_by_email=excluded.updated_by_email,payment_link=excluded.payment_link,updated_at=excluded.updated_at",
                 params![
                     s.name, s.tagline_en, s.tagline_fr, s.logo_url, s.hero_image_url, s.primary_color, s.currency,
                     s.language, s.timezone, s.opens_at, s.closes_at, if s.is_open { 1 } else { 0 }, s.open_mode,
                     s.address, s.phone, s.whatsapp, s.instagram, s.facebook, s.google_maps_url, s.updated_by_email,
-                    now_iso(), now_iso()
+                    s.payment_link, now_iso(), now_iso()
                 ],
             )
             .map_err(|e| e.to_string())?;
@@ -731,16 +767,17 @@ impl Db {
         }
         let id = uid();
         let code = format!("GF{}", uid().replace('-', "").chars().take(6).collect::<String>().to_uppercase());
+        let branch = self.active_branch_id();
         self.conn
             .execute(
-                "INSERT INTO members(id,full_name,phone,email,member_code,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?6)",
-                params![id, full_name.trim(), null_if_empty(phone), null_if_empty(email), code, now_iso()],
+                "INSERT INTO members(id,full_name,phone,email,member_code,branch_id,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?7)",
+                params![id, full_name.trim(), null_if_empty(phone), null_if_empty(email), code, branch, now_iso()],
             )
             .map_err(|e| e.to_string())?;
         let payload = json!({
             "id": id, "full_name": full_name.trim(), "phone": null_if_empty(phone), "email": null_if_empty(email),
             "birth_date": null, "gender": null, "photo_url": null, "medical_notes": "", "notes": "",
-            "member_code": code, "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
+            "member_code": code, "branch_id": branch, "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
         });
         self.outbox("members", &id, &payload)?;
         self.audit(actor, "member.create", "members", &id, &json!({"code": code}))?;
@@ -753,7 +790,7 @@ impl Db {
                     COALESCE((SELECT s.status FROM subscriptions s WHERE s.member_id=m.id AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1),'none'),
                     COALESCE((SELECT s.end_date FROM subscriptions s WHERE s.member_id=m.id AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1),''),
                     COALESCE((SELECT p.name_fr FROM subscriptions s LEFT JOIN plans p ON p.id=s.plan_id WHERE s.member_id=m.id AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1),''),
-                    COALESCE((SELECT p.name_en FROM subscriptions s LEFT JOIN plans p ON p.id=s.plan_id WHERE s.member_id=m.id AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1),''), COALESCE(m.photo_url,'')
+                    COALESCE((SELECT p.name_en FROM subscriptions s LEFT JOIN plans p ON p.id=s.plan_id WHERE s.member_id=m.id AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1),''), COALESCE(m.photo_url,''), COALESCE((SELECT b.name FROM branches b WHERE b.id=m.branch_id AND b.deleted_at IS NULL),'')
              FROM members m WHERE m.deleted_at IS NULL {where_clause} ORDER BY m.full_name LIMIT 5000"
         );
         let mut stmt = match self.conn.prepare(&sql) {
@@ -780,6 +817,7 @@ impl Db {
                 plan_fr: r.get(7)?,
                 plan_en: r.get(8)?,
                 photo_url: r.get(9)?,
+                branch_name: r.get(10)?,,
             })
         };
         let rows = if let Some(a) = arg {
@@ -1282,15 +1320,30 @@ impl Db {
         let receipt = format!("R{:06}", count + 1);
         let id = uid();
         let method = if ["cash", "card", "transfer", "other"].contains(&method) { method } else { "cash" };
+        let member_branch: String = self
+            .conn
+            .query_row(
+                "SELECT COALESCE(branch_id,'') FROM members WHERE id=?1",
+                params![member_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?
+            .unwrap_or_default();
+        let branch = if member_branch.is_empty() {
+            self.active_branch_id()
+        } else {
+            member_branch
+        };
         self.conn
             .execute(
-                "INSERT INTO payments(id,subscription_id,member_id,amount,method,paid_at,receipt_no,recorded_by_email,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?6,?6)",
-                params![id, sub_id, member_id, amount, method, now_iso(), receipt, actor],
+                "INSERT INTO payments(id,subscription_id,member_id,amount,method,branch_id,paid_at,receipt_no,recorded_by_email,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?7,?7)",
+                params![id, sub_id, member_id, amount, method, branch, now_iso(), receipt, actor],
             )
             .map_err(|e| e.to_string())?;
         let payload = json!({
             "id": id, "subscription_id": sub_id, "member_id": member_id, "amount": amount, "method": method,
-            "paid_at": now_iso(), "receipt_no": receipt, "recorded_by_email": actor, "note": "",
+            "paid_at": now_iso(), "receipt_no": receipt, "recorded_by_email": actor, "note": "", "branch_id": branch,
             "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
         });
         self.outbox("payments", &id, &payload)?;
@@ -1378,6 +1431,131 @@ impl Db {
                 method: r.get(2)?,
             })
         });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    // -- branches (multi-site chains) ---------------------------------------------------
+    pub fn list_branches(&self) -> Vec<BranchView> {
+        let active = self.meta_get("active_branch").unwrap_or_default();
+        let mut stmt = match self.conn.prepare(
+            "SELECT id,name,city,is_main FROM branches WHERE deleted_at IS NULL ORDER BY is_main DESC, name",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            Ok(BranchView {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                city: r.get(2)?,
+                is_main: r.get::<_, i64>(3).unwrap_or(0) != 0,
+                active: false,
+            })
+        });
+        match rows {
+            Ok(rows) => rows
+                .filter_map(|r| r.ok())
+                .map(|mut b| {
+                    b.active = b.id == active;
+                    b
+                })
+                .collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    fn branch_payload(&self, id: &str) -> Res<Value> {
+        self.conn.query_row(
+            "SELECT id,name,city,address,phone,is_main,created_at,updated_at FROM branches WHERE id=?1",
+            params![id],
+            |r| {
+                Ok(json!({
+                    "id": r.get::<_, String>(0)?, "name": r.get::<_, String>(1)?, "city": r.get::<_, String>(2)?,
+                    "address": r.get::<_, String>(3)?, "phone": r.get::<_, String>(4)?,
+                    "is_main": r.get::<_, i64>(5).unwrap_or(0) != 0,
+                    "created_at": r.get::<_, String>(6)?, "updated_at": r.get::<_, String>(7)?, "deleted_at": null
+                }))
+            },
+        ).map_err(|e| e.to_string())
+    }
+
+    pub fn add_branch(&self, name: &str, city: &str, actor: &str) -> Res<String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err("name required".into());
+        }
+        let id = uid();
+        let count: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM branches WHERE deleted_at IS NULL", [], |r| r.get(0))
+            .unwrap_or(0);
+        let is_main: i64 = if count == 0 { 1 } else { 0 };
+        self.conn.execute(
+            "INSERT INTO branches(id,name,city,is_main,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?5)",
+            params![id, name, city.trim(), is_main, now_iso()],
+        ).map_err(|e| e.to_string())?;
+        if is_main == 1 {
+            let _ = self.meta_set("active_branch", &id);
+        }
+        self.outbox("branches", &id, &self.branch_payload(&id)?)?;
+        self.audit(actor, "branch.create", "branches", &id, &json!({"name": name}))?;
+        Ok(id)
+    }
+
+    pub fn set_main_branch(&self, id: &str, actor: &str) -> Res<()> {
+        let prev: Vec<String> = {
+            let mut stmt = self.conn.prepare("SELECT id FROM branches WHERE is_main=1 AND deleted_at IS NULL").map_err(|e| e.to_string())?;
+            let rows = stmt.query_map([], |r| r.get::<_, String>(0)).map_err(|e| e.to_string())?;
+            rows.filter_map(|r| r.ok()).collect()
+        };
+        self.conn.execute("UPDATE branches SET is_main=0, updated_at=?1 WHERE is_main=1", params![now_iso()]).map_err(|e| e.to_string())?;
+        self.conn.execute("UPDATE branches SET is_main=1, updated_at=?1 WHERE id=?2", params![now_iso(), id]).map_err(|e| e.to_string())?;
+        for pid in &prev {
+            if pid != id {
+                let _ = self.outbox("branches", pid, &self.branch_payload(pid)?);
+            }
+        }
+        self.outbox("branches", id, &self.branch_payload(id)?)?;
+        self.audit(actor, "branch.set_main", "branches", id, &json!({}))?;
+        Ok(())
+    }
+
+    pub fn set_active_branch(&self, id: &str) {
+        let _ = self.meta_set("active_branch", id);
+    }
+
+    /// The branch this PC works for: explicit meta choice, else the main branch.
+    pub fn active_branch_id(&self) -> String {
+        if let Some(a) = self.meta_get("active_branch") {
+            if !a.is_empty() {
+                let ok: i64 = self.conn.query_row(
+                    "SELECT COUNT(*) FROM branches WHERE id=?1 AND deleted_at IS NULL",
+                    params![a],
+                    |r| r.get(0),
+                ).unwrap_or(0);
+                if ok > 0 {
+                    return a;
+                }
+            }
+        }
+        self.conn.query_row(
+            "SELECT id FROM branches WHERE is_main=1 AND deleted_at IS NULL LIMIT 1",
+            [],
+            |r| r.get::<_, String>(0),
+        ).optional().ok().flatten().unwrap_or_default()
+    }
+
+    pub fn revenue_by_branch(&self) -> Vec<(String, f64)> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT COALESCE(b.name,''), COALESCE(SUM(p.amount),0) FROM payments p LEFT JOIN branches b ON b.id=p.branch_id WHERE p.deleted_at IS NULL GROUP BY COALESCE(p.branch_id,'') ORDER BY 2 DESC LIMIT 10",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?)));
         match rows {
             Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
             Err(_) => Vec::new(),
@@ -1866,6 +2044,7 @@ mod tests {
     fn test_db() -> Db {
         let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch(SCHEMA).unwrap();
+        migrate(&conn);
         Db { conn }
     }
 
@@ -1892,6 +2071,22 @@ mod tests {
         assert!(db.checkin("0551111111", "owner@test").is_ok());
         let err = db.checkin("0551111111", "owner@test").unwrap_err();
         assert!(err.contains("SESSIONS_EXHAUSTED"), "got: {err}");
+    }
+
+    #[test]
+    fn branches_main_and_member_tag() {
+        let db = test_db();
+        let b1 = db.add_branch("Centre", "Alger", "o@t").unwrap();
+        let b2 = db.add_branch("Ouest", "Oran", "o@t").unwrap();
+        assert_eq!(db.list_branches().len(), 2);
+        assert!(db.list_branches().iter().find(|b| b.id == b1).unwrap().is_main);
+        db.set_main_branch(&b2, "o@t").unwrap();
+        assert!(db.list_branches().iter().find(|b| b.id == b2).unwrap().is_main);
+        db.set_active_branch(&b2);
+        let m = db.add_member("Branch Member", "0552222222", "", "o@t").unwrap();
+        let br: String = db.conn.query_row("SELECT branch_id FROM members WHERE id=?1", params![m.id], |r| r.get(0)).unwrap();
+        assert_eq!(br, b2);
+        assert_eq!(db.active_branch_id(), b2);
     }
 
     #[test]
