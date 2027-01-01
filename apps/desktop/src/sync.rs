@@ -22,7 +22,7 @@ pub struct SupabaseCfg {
 const SYNC_TABLES: &[&str] = &[
     "gym_settings", "members", "plans", "subscriptions", "payments", "attendance",
     "trainers", "classes", "products", "sales", "sale_items", "expenses",
-    "announcements", "audit_log",
+    "announcements", "audit_log", "trial_bookings",
 ];
 
 fn client() -> Res<reqwest::blocking::Client> {
@@ -161,6 +161,7 @@ fn columns(table: &str) -> Option<Vec<&'static str>> {
         "expenses" => vec!["id","title","category","amount","spent_at","note","recorded_by_email","created_at","updated_at","deleted_at"],
         "announcements" => vec!["id","title_en","title_fr","body_en","body_fr","is_published","published_at","expires_at","created_at","updated_at","deleted_at"],
         "audit_log" => vec!["id","actor_email","action","entity","entity_id","details","created_at"],
+        "trial_bookings" => vec!["id","kind","name","phone","email","message","class_title","booking_date","status","created_at","updated_at","deleted_at"],
         _ => return None,
     })
 }

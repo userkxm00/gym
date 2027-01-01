@@ -67,6 +67,7 @@ export default function Header({ gymName, logoUrl }: Props) {
     { href: '/plans', label: t.navPlans, shortFr: 'Formules', shortEn: 'Plans', Icon: CalendarIcon },
     { href: '/trainers', label: t.navTrainers, shortFr: 'Coachs', shortEn: 'Coaches', Icon: UsersIcon },
     { href: '/schedule', label: t.navSchedule, shortFr: 'Planning', shortEn: 'Schedule', Icon: ClockIcon },
+    { href: '/book', label: t.navBook, shortFr: 'Réserver', shortEn: 'Book', Icon: DumbbellIcon },
     { href: '/announcements', label: t.navNews, shortFr: 'Actualités', shortEn: 'News', Icon: MegaphoneIcon },
   ];
 

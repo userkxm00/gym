@@ -16,7 +16,22 @@ import { fetchSettings, whatsappLink } from '@/lib/data';
 
 export const dynamic = 'force-dynamic';
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://gymflow.example.com';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  openGraph: {
+    title: 'GymFlow — Votre salle de sport',
+    description: 'Horaires, formules, coachs et vérification d\'abonnement de votre salle de sport.',
+    url: SITE_URL,
+    type: 'website',
+    images: [{ url: '/icon-512.png', width: 512, height: 512, alt: 'GymFlow' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'GymFlow',
+    description: 'Horaires, formules, coachs et abonnement.',
+  },
   title: 'GymFlow — Votre salle de sport',
   description: 'Horaires, formules, coachs et vérification d\'abonnement de votre salle de sport.',
   icons: {
@@ -47,6 +62,22 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <BackToTop />
             <WhatsAppFloat href={whatsappLink(settings)} />
             <PwaRegister />
+            <script
+              type="application/ld+json"
+              dangerouslySetInnerHTML={{
+                __html: JSON.stringify({
+                  '@context': 'https://schema.org',
+                  '@type': 'ExerciseGym',
+                  name: settings.name,
+                  url: SITE_URL,
+                  telephone: settings.phone || undefined,
+                  address: settings.address || undefined,
+                  openingHours: `${settings.opensAt}-${settings.closesAt}`,
+                  priceRange: settings.currency,
+                  sameAs: [settings.instagram, settings.facebook].filter(Boolean),
+                }),
+              }}
+            />
             <GlassLight />
           </ThemeProvider>
         </LanguageProvider>

@@ -14,7 +14,7 @@ mod i18n;
 mod print;
 mod sync;
 
-use db::{Db, MemberView, User};
+use db::{BookingView, Db, MemberView, User};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -63,6 +63,165 @@ fn actor(st: &AppState) -> String {
 fn currency(st: &AppState) -> String {
     st.db.get_settings().currency
 }
+fn photos_dir() -> std::path::PathBuf {
+    db::app_data_dir().join("photos")
+}
+
+fn photo_image(filename: &str) -> slint::Image {
+    if filename.is_empty() {
+        return Default::default();
+    }
+    let pp = photos_dir().join(filename);
+    if pp.exists() {
+        slint::Image::load_from_path(&pp).unwrap_or_default()
+    } else {
+        Default::default()
+    }
+}
+
+fn url_encode(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
+fn wa_digits(phone: &str) -> String {
+    let d: String = phone.chars().filter(|c| c.is_ascii_digit()).collect();
+    match d.strip_prefix('0') {
+        Some(rest) => format!("213{rest}"),
+        None => d,
+    }
+}
+
+fn wa_link(phone: &str, text: &str) -> String {
+    let d = wa_digits(phone);
+    if d.is_empty() {
+        return String::new();
+    }
+    if text.is_empty() {
+        format!("https://wa.me/{d}")
+    } else {
+        format!("https://wa.me/{d}?text={}", url_encode(text))
+    }
+}
+
+fn wa_expiring_text(lang: i32, name: &str, end: &str) -> String {
+    i18n::pick(
+        lang,
+        &format!("Bonjour {name}, votre abonnement expire le {end}. Merci de le renouveler. — GymFlow"),
+        &format!("Hello {name}, your subscription expires on {end}. Please renew it. — GymFlow"),
+    )
+}
+
+fn wa_booking_text(lang: i32, b: &BookingView) -> String {
+    if b.kind == "class" {
+        i18n::pick(
+            lang,
+            &format!("Bonjour {}, votre réservation ({}) du {} est confirmée. — GymFlow", b.name, b.class_title, b.booking_date),
+            &format!("Hello {}, your booking ({}) on {} is confirmed. — GymFlow", b.name, b.class_title, b.booking_date),
+        )
+    } else {
+        i18n::pick(
+            lang,
+            &format!("Bonjour {}, votre demande de séance d'essai est bien reçue. Nous vous contacterons bientôt. — GymFlow", b.name),
+            &format!("Hello {}, your trial session request was received. We will contact you soon. — GymFlow", b.name),
+        )
+    }
+}
+
+fn open_url(url: &str) {
+    let _ = std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn();
+}
+
+fn csv_cell(s: &str) -> String {
+    format!("\"{}\"", s.replace('"', "\"\""))
+}
+
+fn write_csv_file(name: &str, header: &[&str], rows: Vec<Vec<String>>) -> Result<String, String> {
+    let dir = db::app_data_dir().join("exports");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let path = dir.join(format!("{name}-{stamp}.csv"));
+    let mut out = String::from("\u{feff}");
+    out.push_str(&header.iter().map(|h| csv_cell(h)).collect::<Vec<_>>().join(";"));
+    out.push('\n');
+    for r in &rows {
+        out.push_str(&r.iter().map(|c| csv_cell(c)).collect::<Vec<_>>().join(";"));
+        out.push('\n');
+    }
+    std::fs::write(&path, out).map_err(|e| e.to_string())?;
+    Ok(path.display().to_string())
+}
+
+fn maybe_auto_backup() {
+    let db = match Db::open() {
+        Ok(d) => d,
+        Err(_) => return,
+    };
+    let today = db::today_str();
+    if db.meta_get("last_auto_backup").as_deref() == Some(today.as_str()) {
+        return;
+    }
+    let dir = db::app_data_dir().join("backups");
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let dest = dir.join(format!("auto-{stamp}.db"));
+    if std::fs::copy(Db::db_path(), &dest).is_ok() {
+        let _ = db.meta_set("last_auto_backup", &today);
+        if let Ok(rd) = std::fs::read_dir(&dir) {
+            let mut files: Vec<std::path::PathBuf> = rd
+                .filter_map(|e| e.ok())
+                .map(|e| e.path())
+                .filter(|pp| pp.file_name().map(|n| n.to_string_lossy().starts_with("auto-")).unwrap_or(false))
+                .collect();
+            files.sort();
+            while files.len() > 7 {
+                let old = files.remove(0);
+                let _ = std::fs::remove_file(old);
+            }
+        }
+    }
+}
+
+fn fetch_latest_version() -> Option<String> {
+    let client = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(8))
+        .build()
+        .ok()?;
+    let resp = client
+        .get("https://api.github.com/repos/userkxm00/gym/releases/latest")
+        .header("User-Agent", "GymFlow-Updater")
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let v: serde_json::Value = resp.json().ok()?;
+    let tag = v.get("tag_name")?.as_str()?;
+    Some(tag.trim_start_matches('v').to_string())
+}
+
+fn version_gt(a: &str, b: &str) -> bool {
+    let pa: Vec<i64> = a.split('.').map(|x| x.trim().parse().unwrap_or(0)).collect();
+    let pb: Vec<i64> = b.split('.').map(|x| x.trim().parse().unwrap_or(0)).collect();
+    for i in 0..pa.len().max(pb.len()) {
+        let x = pa.get(i).copied().unwrap_or(0);
+        let y = pb.get(i).copied().unwrap_or(0);
+        if x != y {
+            return x > y;
+        }
+    }
+    false
+}
+
 fn money(st: &AppState, v: f64) -> String {
     i18n::fmt_money(v, &currency(st))
 }
@@ -136,6 +295,11 @@ fn fill_selection(ui: &MainWindow, st: &AppState) {
         ui.set_sel_initial("".into());
         ui.set_sel_duration(0);
         ui.set_sel_days_left(-1);
+        ui.set_sel_has_photo(false);
+        ui.set_sel_photo(Default::default());
+        ui.set_sel_sessions_left(-1);
+        ui.set_sel_sessions_total(0);
+        ui.set_sel_wa("".into());
         return;
     }
     if let Ok(m) = st.db.member_view_by_id(&st.selected_member_id) {
@@ -162,6 +326,19 @@ fn fill_selection(ui: &MainWindow, st: &AppState) {
                 ui.set_sel_days_left(-1);
             }
         }
+        match st.db.sessions_remaining(&st.selected_member_id) {
+            Some((left, total)) => {
+                ui.set_sel_sessions_left(left as i32);
+                ui.set_sel_sessions_total(total as i32);
+            }
+            None => {
+                ui.set_sel_sessions_left(-1);
+                ui.set_sel_sessions_total(0);
+            }
+        }
+        ui.set_sel_has_photo(!m.photo_url.is_empty() && photos_dir().join(&m.photo_url).exists());
+        ui.set_sel_photo(photo_image(&m.photo_url));
+        ui.set_sel_wa(wa_link(&m.phone, &wa_expiring_text(st.lang, &m.full_name, &m.end_date)).into());
     }
 }
 
@@ -239,6 +416,9 @@ fn refresh_all(ui: &MainWindow, st: &AppState) {
                 plan: i18n::plan_name(lang, &m.plan_fr, &m.plan_en).into(),
                 end_date: m.end_date.clone().into(),
                 days: m.days_remaining as i32,
+                initial: m.full_name.chars().next().unwrap_or('-').to_uppercase().to_string().into(),
+                photo: photo_image(&m.photo_url),
+                has_photo: !m.photo_url.is_empty() && photos_dir().join(&m.photo_url).exists(),
             })
             .collect(),
     ));
@@ -372,6 +552,11 @@ fn refresh_all(ui: &MainWindow, st: &AppState) {
     ui.set_stat_active(stats.active_members.to_string().into());
     ui.set_stat_expiring(stats.expiring_today.to_string().into());
     ui.set_stat_checkins(stats.checkins_today.to_string().into());
+    ui.set_stat_revenue_num(stats.revenue_today as f32);
+    ui.set_stat_active_num(stats.active_members as i32);
+    ui.set_stat_expiring_num(stats.expiring_today as i32);
+    ui.set_stat_checkins_num(stats.checkins_today as i32);
+    ui.set_currency_code(currency(st).into());
     let chart32: Vec<f32> = stats.chart.iter().map(|v| *v as f32).collect();
     ui.set_chart_max(chart32.iter().cloned().fold(0.0f32, f32::max));
     ui.set_chart_values(models(chart32));
@@ -389,9 +574,94 @@ fn refresh_all(ui: &MainWindow, st: &AppState) {
             )
             .into(),
             days: m.days_remaining as i32,
+            wa: wa_link(&m.phone, &wa_expiring_text(lang, &m.full_name, &m.end_date)).into(),
         })
         .collect();
     ui.set_expiring(models(exp));
+
+    // v1.6: low stock, audit, bookings, reports
+    let low: Vec<MiniRow> = db
+        .low_stock_products(3)
+        .iter()
+        .map(|(_id, name, stock)| MiniRow {
+            name: name.clone().into(),
+            info: stock.to_string().into(),
+            days: *stock as i32,
+            wa: "".into(),
+        })
+        .collect();
+    ui.set_low_stock(models(low));
+
+    let audit: Vec<AuditRow> = db
+        .latest_audit(120)
+        .iter()
+        .map(|a| AuditRow {
+            actor: a.actor.clone().into(),
+            action: a.action.clone().into(),
+            entity: a.entity.clone().into(),
+            at: a.at.clone().into(),
+        })
+        .collect();
+    ui.set_audit_items(models(audit));
+
+    let bookings: Vec<BookingRow> = db
+        .list_bookings()
+        .iter()
+        .map(|b| BookingRow {
+            id: b.id.clone().into(),
+            kind: b.kind.clone().into(),
+            name: b.name.clone().into(),
+            phone: b.phone.clone().into(),
+            class_title: b.class_title.clone().into(),
+            date: b.booking_date.clone().into(),
+            message: b.message.clone().into(),
+            status: b.status.clone().into(),
+            created: b.created_at.clone().into(),
+            wa: wa_link(&b.phone, &wa_booking_text(lang, b)).into(),
+        })
+        .collect();
+    ui.set_bookings_items(models(bookings));
+    ui.set_bookings_new(db.new_bookings_count() as i32);
+
+    let rev = db.revenue_by_month(6);
+    ui.set_rep_max(rev.iter().map(|(_, v)| *v as f32).fold(0.0f32, f32::max));
+    ui.set_rep_values(models(rev.iter().map(|(_, v)| *v as f32).collect::<Vec<f32>>()));
+    ui.set_rep_labels(models(
+        rev.iter().map(|(k, _)| slint::SharedString::from(k.as_str())).collect::<Vec<slint::SharedString>>(),
+    ));
+
+    let tops: Vec<TopRow> = db
+        .top_products(5)
+        .iter()
+        .map(|(n, q, amt)| TopRow {
+            name: n.clone().into(),
+            val: q.to_string().into(),
+            sub: money(st, *amt).into(),
+        })
+        .collect();
+    ui.set_top_products(models(tops));
+
+    let tplans: Vec<TopRow> = db
+        .top_plans(5)
+        .iter()
+        .map(|(fr, en, c)| TopRow {
+            name: i18n::plan_name(lang, fr, en).into(),
+            val: c.to_string().into(),
+            sub: "".into(),
+        })
+        .collect();
+    ui.set_top_plans(models(tplans));
+
+    let tstaff: Vec<TopRow> = db
+        .staff_sales(5)
+        .iter()
+        .map(|(email, total)| TopRow {
+            name: email.clone().into(),
+            val: money(st, *total).into(),
+            sub: "".into(),
+        })
+        .collect();
+    ui.set_top_staff(models(tstaff));
 
     apply_open_status(ui, st);
     fill_selection(ui, st);
@@ -478,6 +748,7 @@ fn after_login(ui: &MainWindow, st: &AppState) {
     ui.set_user_name(name.into());
     ui.set_user_role(role_label.into());
     ui.set_user_role_code(st.user.as_ref().map(|u| u.role.clone()).unwrap_or_default().into());
+    ui.set_compact_mode(st.db.meta_get("compact_mode").as_deref() == Some("1"));
     ui.set_page(0);
     fill_settings(ui, st);
     refresh_all(ui, st);
@@ -515,6 +786,13 @@ fn build_palette(st: &AppState, query: &str) -> Vec<PaletteItem> {
     }
     pg("Nouveau membre", "New member", "", 1, "icons/plus.svg", &mut all);
     pg("Enregistrer une présence", "Check in a member", "", 4, "icons/qr.svg", &mut all);
+    if !staff {
+        pg("Rapports", "Reports", "", 10, "icons/chart.svg", &mut all);
+    }
+    if role == "owner" {
+        pg("Journal d'audit", "Audit log", "", 11, "icons/shield.svg", &mut all);
+    }
+    pg("Réservations", "Bookings", "", 12, "icons/inbox.svg", &mut all);
     all.push(PaletteItem { title: pick("Actualiser", "Refresh").into(), hint: "".into(), page: -1, act: 1, icon: "icons/download.svg".into() });
     all.push(PaletteItem { title: pick("Synchroniser Supabase", "Sync Supabase").into(), hint: "".into(), page: -1, act: 2, icon: "icons/cloud.svg".into() });
     if can_settings {
@@ -1091,12 +1369,185 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         false,
                     );
                 }
-                Err(e) => say_raw(
-                    &ui,
-                    i18n::pick(st.lang, "Code inconnu. Vérifiez le code ou le téléphone.", "Unknown code. Check the code or phone number."),
-                    true,
-                ),
+                Err(e) => {
+                    if e.contains("SESSIONS_EXHAUSTED") {
+                        say(&ui, st.lang, "Séances épuisées pour ce membre. Pensez au renouvellement.", "No sessions left for this member. Time to renew.");
+                    } else {
+                        say(&ui, st.lang, "Code inconnu. Vérifiez le code ou le téléphone.", "Unknown code. Check the code or phone number.");
+                    }
+                }
             }
+        });
+    }
+
+    // -- v1.6 : exports / diagnostics / lock / photos / bookings / density ------------------------------------
+    {
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_export_csv(move |kind| {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            if !require(&ui, &st, "settings") { return; }
+            let lang = st.lang;
+            let res: Result<String, String> = match kind {
+                0 => {
+                    let rows = st.db.list_members("").iter().map(|m| vec![
+                        m.full_name.clone(), m.phone.clone(), m.email.clone(), m.member_code.clone(),
+                        m.status.clone(), i18n::plan_name(lang, &m.plan_fr, &m.plan_en).to_string(), m.end_date.clone(),
+                    ]).collect();
+                    write_csv_file("membres", &["Nom", "Téléphone", "E-mail", "Code", "Statut", "Formule", "Fin"], rows)
+                }
+                1 => {
+                    let cur = currency(&st);
+                    let rows = st.db.list_payments().iter().map(|pp| vec![
+                        pp.date.clone(), pp.member_name.clone(), pp.amount.to_string(), cur.clone(), pp.method.clone(), pp.receipt_no.clone(),
+                    ]).collect();
+                    write_csv_file("paiements", &["Date", "Membre", "Montant", "Devise", "Méthode", "Reçu"], rows)
+                }
+                2 => {
+                    let cur = currency(&st);
+                    let rows = st.db.list_sales_export().iter().map(|(d, e, mth, tot)| vec![
+                        d.clone(), e.clone(), mth.clone(), tot.to_string(), cur.clone(),
+                    ]).collect();
+                    write_csv_file("ventes", &["Date", "Vendeur", "Méthode", "Total", "Devise"], rows)
+                }
+                _ => {
+                    let cur = currency(&st);
+                    let rows = st.db.list_expenses().iter().map(|e| vec![
+                        e.title.clone(), e.category.clone(), e.amount.to_string(), cur.clone(), e.spent_at.clone(),
+                    ]).collect();
+                    write_csv_file("depenses", &["Titre", "Catégorie", "Montant", "Devise", "Date"], rows)
+                }
+            };
+            match res {
+                Ok(path) => say_raw(&ui, i18n::pick(lang, &format!("Export créé : {path}"), &format!("Export created: {path}")), false),
+                Err(e) => say_raw(&ui, e, true),
+            }
+        });
+
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_diagnostics(move || {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            if !require(&ui, &st, "settings") { return; }
+            let dir = db::app_data_dir();
+            let db_path = db::Db::db_path();
+            let size = std::fs::metadata(&db_path).map(|mm| mm.len()).unwrap_or(0);
+            let stats = st.db.stats();
+            let last_backup = st.db.meta_get("last_auto_backup").unwrap_or_default();
+            let text = format!(
+                "GymFlow diagnostics\n===================\nversion: {}\ndate: {}\ndb: {}\ndb_size_bytes: {}\nactive_members: {}\ncheckins_today: {}\nsync_configured: {}\nlast_auto_backup: {}\nbackups_dir: {}\n",
+                env!("CARGO_PKG_VERSION"), db::now_iso(), db_path.display(), size,
+                stats.active_members, stats.checkins_today, sync::cfg_is_set(),
+                last_backup, dir.join("backups").display()
+            );
+            let dest = dir.join("diagnostics.txt");
+            match std::fs::write(&dest, text) {
+                Ok(()) => {
+                    let pp = dest.display().to_string();
+                    say_raw(&ui, i18n::pick(st.lang, &format!("Diagnostic créé : {pp}"), &format!("Diagnostics created: {pp}")), false);
+                }
+                Err(e) => say_raw(&ui, e.to_string(), true),
+            }
+        });
+
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_unlock(move |pass| {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            let ok = match &st.user {
+                Some(u) => auth::verify_secret(&pass, &u.password_hash),
+                None => false,
+            };
+            if ok {
+                ui.set_locked(false);
+                ui.set_lk_pass("".into());
+            } else {
+                say(&ui, st.lang, "Mot de passe incorrect.", "Incorrect password.", true);
+            }
+        });
+
+        let weak = ui.as_weak();
+        ui.on_open_url(move |url| {
+            let _ = weak.unwrap();
+            open_url(&url);
+        });
+
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_pick_photo(move || {
+            let ui = weak.unwrap();
+            let (member_id, lang) = {
+                let st = stc.borrow();
+                (st.selected_member_id.clone(), st.lang)
+            };
+            if member_id.is_empty() {
+                say(&ui, lang, "Sélectionnez d'abord un membre.", "Select a member first.", true);
+                return;
+            }
+            let picked = rfd::FileDialog::new()
+                .set_title("Photo du membre")
+                .add_filter("Images", &["jpg", "jpeg", "png", "webp", "bmp"])
+                .pick_file();
+            if let Some(src) = picked {
+                let dir = photos_dir();
+                let _ = std::fs::create_dir_all(&dir);
+                let fname = format!("{member_id}.jpg");
+                match std::fs::copy(&src, dir.join(&fname)) {
+                    Ok(_) => {
+                        let mut st = stc.borrow_mut();
+                        let actor = actor(&st);
+                        match st.db.set_member_photo(&member_id, &fname, &actor) {
+                            Ok(()) => {
+                                fill_selection(&ui, &st);
+                                refresh_all(&ui, &st);
+                                say(&ui, st.lang, "Photo mise à jour.", "Photo updated.", false);
+                            }
+                            Err(e) => say_raw(&ui, e, true),
+                        }
+                    }
+                    Err(e) => say_raw(&ui, e.to_string(), true),
+                }
+            }
+        });
+
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_remove_photo(move || {
+            let ui = weak.unwrap();
+            let mut st = stc.borrow_mut();
+            if st.selected_member_id.is_empty() { return; }
+            let id = st.selected_member_id.clone();
+            let actor = actor(&st);
+            if st.db.set_member_photo(&id, "", &actor).is_ok() {
+                let _ = std::fs::remove_file(photos_dir().join(format!("{id}.jpg")));
+                fill_selection(&ui, &st);
+                refresh_all(&ui, &st);
+            }
+        });
+
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_set_booking_status(move |id, status| {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            if !require(&ui, &st, "pos") { return; }
+            match st.db.set_booking_status(&id, &status, &actor(&st)) {
+                Ok(()) => refresh_all(&ui, &st),
+                Err(e) => say_raw(&ui, e, true),
+            }
+        });
+
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_toggle_density(move || {
+            let ui = weak.unwrap();
+            let next = !ui.get_compact_mode();
+            ui.set_compact_mode(next);
+            let st = stc.borrow();
+            let _ = st.db.meta_set("compact_mode", if next { "1" } else { "0" });
         });
     }
 
@@ -1748,6 +2199,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let _ = weak.upgrade_in_event_loop(move |ui| {
                 ui.set_clock_text(txt.into());
             });
+        });
+    }
+    {
+        std::thread::spawn(move || {
+            maybe_auto_backup();
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(3600));
+                maybe_auto_backup();
+            }
+        });
+        let lang0 = state.borrow().lang;
+        let weak = ui.as_weak();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(8));
+            if let Some(v) = fetch_latest_version() {
+                let cur = env!("CARGO_PKG_VERSION").to_string();
+                if version_gt(&v, &cur) {
+                    let msg = i18n::pick(
+                        lang0,
+                        &format!("Nouvelle version GymFlow {v} disponible — voir GitHub Releases."),
+                        &format!("New GymFlow version {v} available — see GitHub Releases."),
+                    );
+                    let _ = weak.upgrade_in_event_loop(move |ui| {
+                        ui.set_status_msg(msg.into());
+                        ui.set_msg_error(false);
+                    });
+                }
+            }
         });
     }
     ui.show()?;
