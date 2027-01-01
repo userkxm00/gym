@@ -2092,7 +2092,7 @@ mod tests {
     fn sessions_gate_blocks_checkin() {
         let db = test_db();
         let m = db.add_member("Session Member", "0551111111", "", "owner@test").unwrap();
-        let plan = db.add_plan("Pack 1 Seance", "Pack 1 Session", 5000.0, 30, "owner@test").unwrap();
+        let plan = db.add_plan("Pack 1 Seance", "Pack 1 Session", 5000.0, 30, "", "owner@test").unwrap();
         db.conn
             .execute("UPDATE plans SET sessions_count=1 WHERE id=?1", params![plan])
             .unwrap();
