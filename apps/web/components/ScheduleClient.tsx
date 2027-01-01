@@ -95,7 +95,7 @@ export default function ScheduleClient({ classes, bookedCounts }: { classes: Gym
                   <span className="card-icon" style={{ width: 36, height: 36, borderRadius: 11, display: 'grid', placeItems: 'center', background: 'linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 55%, #22d3ee))' }}>
                     <CalendarIcon size={18} />
                   </span>
-                  {weekdayName(day, lang)}{day === todayIdx && (<span className="chip today-badge" style={{ marginInlineStart: 4 }}>{lang === 'fr' ? "Aujourd'hui" : lang === 'en' ? 'Today' : 'اليوم'}</span>)}
+                  {weekdayName(day, lang)}{day === todayIdx && (<span className="chip today-badge" style={{ marginInlineStart: 4 }}>{lang === 'fr' ? "Aujourd'hui" : lang === 'en' ? 'Today' : lang === 'es' ? 'Hoy' : 'اليوم'}</span>)}
                 </h3>
                 {dayClasses.map((c) => {
                   const isNext = showNext && c.id === nextId;
@@ -127,8 +127,8 @@ export default function ScheduleClient({ classes, bookedCounts }: { classes: Gym
                       {c.capacity != null && c.capacity > 0 && booked !== undefined && (
                         <span className="meta" style={{ color: c.capacity - booked <= 0 ? '#f87171' : '#4ade80' }}>
                           {c.capacity - booked <= 0
-                            ? (lang === 'fr' ? 'Complet à la prochaine séance' : lang === 'en' ? 'Full at next session' : 'ممتلئ عند الحصة القادمة')
-                            : `${c.capacity - booked} ${t.placesWord} ${lang === 'fr' ? 'restantes' : lang === 'en' ? 'left' : 'متبقية'}`}
+                            ? (lang === 'fr' ? 'Complet à la prochaine séance' : lang === 'en' ? 'Full at next session' : lang === 'es' ? 'Completo en la próxima sesión' : 'ممتلئ عند الحصة القادمة')
+                            : `${c.capacity - booked} ${t.placesWord} ${lang === 'fr' ? 'restantes' : lang === 'en' ? 'left' : lang === 'es' ? 'restantes' : 'متبقية'}`}
                         </span>
                       )}
                     </div>

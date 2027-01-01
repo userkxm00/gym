@@ -31,6 +31,7 @@ export default function LanguageProvider({ children }: { children: ReactNode }) 
     setLangState(l);
     try {
       window.localStorage.setItem('gymflow-lang', l);
+      document.cookie = `gymflow-lang=${l}; path=/; max-age=31536000; samesite=lax`;
     } catch {
       // storage unavailable (private mode) — language still switches in-memory
     }

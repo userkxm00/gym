@@ -57,9 +57,9 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
     settings.name,
     `${fmtTime(settings.opensAt)} — ${fmtTime(settings.closesAt)}`,
     initialOpen ? t.open : t.closed,
-    lang === 'fr' ? 'Coachs certifiés' : lang === 'en' ? 'Certified coaches' : 'مدربون معتمدون',
-    lang === 'fr' ? 'Vérification en ligne' : lang === 'en' ? 'Online check' : 'تحقق عبر الإنترنت',
-    lang === 'fr' ? 'Formules pour tous' : lang === 'en' ? 'Plans for everyone' : 'خطط للجميع',
+    lang === 'fr' ? 'Coachs certifiés' : lang === 'en' ? 'Certified coaches' : lang === 'es' ? 'Entrenadores certificados' : 'مدربون معتمدون',
+    lang === 'fr' ? 'Vérification en ligne' : lang === 'en' ? 'Online check' : lang === 'es' ? 'Verificación en línea' : 'تحقق عبر الإنترنت',
+    lang === 'fr' ? 'Formules pour tous' : lang === 'en' ? 'Plans for everyone' : lang === 'es' ? 'Planes para todos' : 'خطط للجميع',
   ];
 
   const stats = [
@@ -102,8 +102,8 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
           </div>
           <div className="feature-chips hero-anim-d3">
             <span className="fchip"><ClockIcon size={15} /> {fmtTime(settings.opensAt)} — {fmtTime(settings.closesAt)}</span>
-            <span className="fchip"><ShieldIcon size={15} /> {lang === 'fr' ? 'Vérification privée par téléphone' : lang === 'en' ? 'Private phone check' : 'تحقق خاص عبر الهاتف'}</span>
-            <span className="fchip"><SparkleIcon size={15} /> {lang === 'fr' ? 'Coachs, cours et offres en un lieu' : lang === 'en' ? 'Coaches, classes and offers in one place' : 'مدربون وحصص وعروض في مكان واحد'}</span>
+            <span className="fchip"><ShieldIcon size={15} /> {lang === 'fr' ? 'Vérification privée par téléphone' : lang === 'en' ? 'Private phone check' : lang === 'es' ? 'Verificación privada por teléfono' : 'تحقق خاص عبر الهاتف'}</span>
+            <span className="fchip"><SparkleIcon size={15} /> {lang === 'fr' ? 'Coachs, cours et offres en un lieu' : lang === 'en' ? 'Coaches, classes and offers in one place' : lang === 'es' ? 'Entrenadores, clases y ofertas en un solo lugar' : 'مدربون وحصص وعروض في مكان واحد'}</span>
           </div>
           <div className="hero-status hero-anim-d3">
             <StatusBadge settings={settings} initialOpen={initialOpen} />
@@ -199,7 +199,7 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
                 <span className="card-icon" style={{ width: 36, height: 36, borderRadius: 11 }}>
                   <CalendarIcon size={18} />
                 </span>
-                {lang === 'fr' ? "Cours aujourd'hui" : lang === 'en' ? "Today's classes" : 'حصص اليوم'} · {weekdayName(todayIndex, lang)}
+                {lang === 'fr' ? "Cours aujourd'hui" : lang === 'en' ? "Today's classes" : lang === 'es' ? 'Clases de hoy' : 'حصص اليوم'} · {weekdayName(todayIndex, lang)}
                 <Link href="/schedule" className="chip" style={{ marginInlineStart: 'auto' }}>
                   {t.navSchedule} <ArrowRightIcon size={14} />
                 </Link>
@@ -243,7 +243,7 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
 
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="container">
-          <div className="eyebrow">{lang === 'fr' ? 'Rejoignez le club' : lang === 'en' ? 'Join the club' : 'انضم إلى النادي'}</div>
+          <div className="eyebrow">{lang === 'fr' ? 'Rejoignez le club' : lang === 'en' ? 'Join the club' : lang === 'es' ? 'Únete al club' : 'انضم إلى النادي'}</div>
           <h2 style={{ fontSize: 30, letterSpacing: '-0.02em', margin: '0 0 20px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             {t.navPlans}
             <Link href="/plans" className="chip" style={{ marginInlineStart: 'auto' }}>
@@ -284,7 +284,7 @@ export default function HomeClient({ settings, plans, announcement, initialOpen,
 
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="container">
-          <div className="eyebrow">{lang === 'fr' ? 'Galerie' : lang === 'en' ? 'Gallery' : 'المعرض'}</div>
+          <div className="eyebrow">{lang === 'fr' ? 'Galerie' : lang === 'en' ? 'Gallery' : lang === 'es' ? 'Galería' : 'المعرض'}</div>
           <h2 style={{ fontSize: 30, letterSpacing: '-0.02em', margin: '0 0 20px' }}>{t.galleryTitle}</h2>
           <div className="gallery-grid">
             {galleryImages.map((src, i) => (

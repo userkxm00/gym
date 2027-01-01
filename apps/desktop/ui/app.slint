@@ -20,6 +20,7 @@ export struct MiniRow    { name: string, info: string, days: int, wa: string }
 export struct UserRow    { id: string, name: string, email: string, role: string, active: bool }
 export struct AuditRow   { actor: string, action: string, entity: string, at: string }
 export struct BookingRow { id: string, kind: string, name: string, phone: string, class-title: string, date: string, message: string, status: string, created: string, wa: string }
+export struct BranchRow  { id: string, name: string, city: string, main: bool, active: bool }
 export struct TopRow     { name: string, val: string, sub: string }
 export struct PaletteItem { title: string, hint: string, page: int, act: int, icon: string }
 
@@ -505,6 +506,13 @@ export component MainWindow inherits Window {
     in-out property <string> s-opens: "";
     in-out property <string> s-closes: "";
     in-out property <string> s-currency: "";
+    in-out property <string> s-payment-link: "";
+    in-out property <string> s-branch-name: "";
+    in-out property <string> s-branch-city: "";
+    in-out property <bool> crash-optin: false;
+    in-out property <[BranchRow]> branches-list;
+    in-out property <[TopRow]> branch-revs;
+    in-out property <string> sel-branch: "";
     in-out property <string> s-color: "";
     in-out property <string> s-instagram: "";
     in-out property <string> s-facebook: "";
@@ -622,6 +630,12 @@ export component MainWindow inherits Window {
     callback palette-move(bool);
     callback recover(string, string, string, string);
     callback set-lang(int);
+    callback tr(int, string) -> string;
+    callback add-branch();
+    callback use-branch(string);
+    callback main-branch(string);
+    callback toggle-crash();
+    callback install-update();
     callback refresh-all();
     callback search-members(string);
     callback add-member(string, string, string);
@@ -790,26 +804,26 @@ export component MainWindow inherits Window {
                     }
                     Text { text: "GymFlow"; color: white; font-size: 32px; font-weight: 800; horizontal-alignment: center; }
                     Text {
-                        text: root.lang == 0 ? "Bienvenue ! Configurez votre salle (une seule fois)." : root.lang == 1 ? "Welcome! Set up your gym (only once)." : "مرحبًا! أعدّ قاعتك (مرة واحدة فقط).";
+                        text: root.tr(root.lang, "Welcome! Set up your gym (only once).");
                         color: #bae6fd; font-size: 14px; horizontal-alignment: center;
                     }
                     HorizontalLayout {
                         alignment: center;
                         spacing: 8px;
-                        Rectangle { width: 112px; height: 26px; border-radius: 13px; background: #ffffff14; border-width: 1px; border-color: #ffffff2b; Text { text: root.lang == 0 ? "100% hors ligne" : root.lang == 1 ? "100% offline" : "100% دون إنترنت"; color: #bae6fd; font-size: 11px; font-weight: 600; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; } }
-                        Rectangle { width: 92px; height: 26px; border-radius: 13px; background: #ffffff14; border-width: 1px; border-color: #ffffff2b; Text { text: root.lang == 0 ? "SQLite local" : root.lang == 1 ? "Local SQLite" : "SQLite محلي"; color: #bae6fd; font-size: 11px; font-weight: 600; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; } }
+                        Rectangle { width: 112px; height: 26px; border-radius: 13px; background: #ffffff14; border-width: 1px; border-color: #ffffff2b; Text { text: root.tr(root.lang, "100% offline"); color: #bae6fd; font-size: 11px; font-weight: 600; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; } }
+                        Rectangle { width: 92px; height: 26px; border-radius: 13px; background: #ffffff14; border-width: 1px; border-color: #ffffff2b; Text { text: root.tr(root.lang, "Local SQLite"); color: #bae6fd; font-size: 11px; font-weight: 600; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; } }
                         Rectangle { width: 64px; height: 26px; border-radius: 13px; background: #ffffff14; border-width: 1px; border-color: #ffffff2b; Text { text: "FR / EN"; color: #bae6fd; font-size: 11px; font-weight: 600; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; } }
                     }
-                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Nom de la salle" : root.lang == 1 ? "Gym name" : "اسم القاعة"; placeholder: "Power House"; value <=> root.su-gym; }
-                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "E-mail du propriétaire" : root.lang == 1 ? "Owner email" : "بريد المالك"; placeholder: "owner@gymflow.app"; value <=> root.su-email; }
-                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Mot de passe (propriétaire)" : root.lang == 1 ? "Owner password" : "كلمة مرور المالك"; placeholder: "••••••••"; password: true; value <=> root.su-pass; }
+                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Gym name"); placeholder: "Power House"; value <=> root.su-gym; }
+                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Owner email"); placeholder: "owner@gymflow.app"; value <=> root.su-email; }
+                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Owner password"); placeholder: "••••••••"; password: true; value <=> root.su-pass; }
                     GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                         height: 48px; primary: true;
-                        text: root.lang == 0 ? "Créer le compte et commencer" : root.lang == 1 ? "Create account and start" : "إنشاء الحساب والبدء";
+                        text: root.tr(root.lang, "Create account and start");
                         clicked => { root.setup(root.su-gym, root.su-email, root.su-pass); }
                     }
                     Text {
-                        text: root.lang == 0 ? "Ensuite, seul l'écran de connexion s'affichera." : root.lang == 1 ? "After this, only the sign-in screen will appear." : "بعد ذلك، ستظهر شاشة تسجيل الدخول فقط.";
+                        text: root.tr(root.lang, "After this, only the sign-in screen will appear.");
                         color: #7dd3fc; font-size: 12px; horizontal-alignment: center;
                     }
                 }
@@ -839,20 +853,20 @@ export component MainWindow inherits Window {
                     }
                     Text { text: root.gym-name; color: white; font-size: 30px; font-weight: 800; horizontal-alignment: center; }
                     Text {
-                        text: root.lang == 0 ? "Bon retour !" : root.lang == 1 ? "Welcome back!" : "عودة موفقة!";
+                        text: root.tr(root.lang, "Welcome back!");
                         color: #bae6fd; font-size: 15px; horizontal-alignment: center;
                     }
-                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "E-mail" : root.lang == 1 ? "Email" : "البريد الإلكتروني"; placeholder: "owner@gymflow.app"; auto-focus: true; value <=> root.li-email; accepted => { li-pass-f.focus-input(); } }
-                    li-pass-f := Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Mot de passe" : root.lang == 1 ? "Password" : "كلمة المرور"; placeholder: "••••••••"; password: true; value <=> root.li-pass; accepted => { root.login(root.li-email, root.li-pass); } }
+                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Email"); placeholder: "owner@gymflow.app"; auto-focus: true; value <=> root.li-email; accepted => { li-pass-f.focus-input(); } }
+                    li-pass-f := Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Password"); placeholder: "••••••••"; password: true; value <=> root.li-pass; accepted => { root.login(root.li-email, root.li-pass); } }
                     GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                         height: 48px; primary: true;
-                        text: root.lang == 0 ? "Se connecter" : root.lang == 1 ? "Sign in" : "تسجيل الدخول";
+                        text: root.tr(root.lang, "Sign in");
                         clicked => { root.login(root.li-email, root.li-pass); }
                     }
                     HorizontalLayout {
                         spacing: 8px;
                         Rectangle { horizontal-stretch: 1; height: 1px; background: #ffffff42; }
-                        Text { text: root.lang == 0 ? "ou PIN employé" : root.lang == 1 ? "or staff PIN" : "أو رمز PIN للموظف"; color: #7dd3fc; font-size: 12px; }
+                        Text { text: root.tr(root.lang, "or staff PIN"); color: #7dd3fc; font-size: 12px; }
                         Rectangle { horizontal-stretch: 1; height: 1px; background: #ffffff42; }
                     }
                     HorizontalLayout {
@@ -863,19 +877,19 @@ export component MainWindow inherits Window {
                         }
                         GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                             width: 120px; height: 40px;
-                            text: root.lang == 0 ? "Entrer" : root.lang == 1 ? "Unlock" : "فتح القفل";
+                            text: root.tr(root.lang, "Unlock");
                             clicked => { root.login-pin(root.li-pin); }
                         }
                     }
                     GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                         height: 40px;
-                        text: root.lang == 0 ? "J'ai déjà un compte (récupérer mes données)" : root.lang == 1 ? "I already have an account (recover my data)" : "لدي حساب بالفعل (استعادة بياناتي)";
+                        text: root.tr(root.lang, "I already have an account (recover my data)");
                         clicked => { root.recovery-mode = true; }
                     }
                     if !root.reset-confirm: GButton {
                         accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                         height: 34px;
-                        text: root.lang == 0 ? "Mot de passe oublié ?" : root.lang == 1 ? "Forgot password?" : "نسيت كلمة المرور؟";
+                        text: root.tr(root.lang, "Forgot password?");
                         clicked => { root.reset-confirm = true; }
                     }
                     if root.reset-confirm: VerticalLayout {
@@ -887,7 +901,7 @@ export component MainWindow inherits Window {
                             border-color: #f8717180;
                             VerticalLayout {
                                 padding: 12px;
-                                Text { text: root.lang == 0 ? "Vous pouvez réinitialiser l'application : toutes les données locales seront effacées et vous repartirez de zéro (nouveau compte propriétaire)." : root.lang == 1 ? "You can reset the app: all local data will be erased and you'll start over (new owner account)." : "يمكنك إعادة تعيين التطبيق: ستُمحى كل البيانات المحلية وتبدأ من جديد (حساب مالك جديد)."; color: #fecaca; font-size: 12px; wrap: word-wrap; }
+                                Text { text: root.tr(root.lang, "You can reset the app: all local data will be erased and you'll start over (new owner account)."); color: #fecaca; font-size: 12px; wrap: word-wrap; }
                             }
                         }
                         HorizontalLayout {
@@ -897,14 +911,14 @@ export component MainWindow inherits Window {
                                 danger: true;
                                 height: 36px;
                                 horizontal-stretch: 1;
-                                text: root.lang == 0 ? "Oui, tout effacer" : root.lang == 1 ? "Yes, erase everything" : "نعم، امسح كل شيء";
+                                text: root.tr(root.lang, "Yes, erase everything");
                                 clicked => { root.reset-app(); }
                             }
                             GButton {
                                 accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 36px;
                                 horizontal-stretch: 1;
-                                text: root.lang == 0 ? "Annuler" : root.lang == 1 ? "Cancel" : "إلغاء";
+                                text: root.tr(root.lang, "Cancel");
                                 clicked => { root.reset-confirm = false; }
                             }
                         }
@@ -929,23 +943,23 @@ export component MainWindow inherits Window {
                 width: 480px;
                 VerticalLayout {
                     padding: 32px; spacing: 12px;
-                    Text { text: root.lang == 0 ? "Récupérer mes données" : root.lang == 1 ? "Recover my data" : "استعادة بياناتي"; color: white; font-size: 24px; font-weight: 700; }
+                    Text { text: root.tr(root.lang, "Recover my data"); color: white; font-size: 24px; font-weight: 700; }
                     Text {
-                        text: root.lang == 0 ? "Entrez les informations Supabase de votre salle (URL + clé service_role), puis vos identifiants." : root.lang == 1 ? "Enter your gym's Supabase info (URL + service_role key), then your credentials." : "أدخل معلومات Supabase لقاعتك (الرابط + مفتاح service_role)، ثم بيانات الدخول.";
+                        text: root.tr(root.lang, "Enter your gym's Supabase info (URL + service_role key), then your credentials.");
                         color: #bae6fd; font-size: 13px; wrap: word-wrap;
                     }
                     Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Supabase URL"; placeholder: "https://xxxx.supabase.co"; value <=> root.rc-url; }
-                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Clé service_role" : root.lang == 1 ? "service_role key" : "مفتاح service_role"; placeholder: "eyJ..."; password: true; value <=> root.rc-key; }
-                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "E-mail du compte Supabase" : root.lang == 1 ? "Supabase account email" : "بريد حساب Supabase"; placeholder: "owner@gymflow.app"; value <=> root.rc-email; }
-                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Mot de passe" : root.lang == 1 ? "Password" : "كلمة المرور"; placeholder: "••••••••"; password: true; value <=> root.rc-pass; }
+                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "service_role key"); placeholder: "eyJ..."; password: true; value <=> root.rc-key; }
+                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Supabase account email"); placeholder: "owner@gymflow.app"; value <=> root.rc-email; }
+                    Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Password"); placeholder: "••••••••"; password: true; value <=> root.rc-pass; }
                     GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                         height: 48px; primary: true;
-                        text: root.lang == 0 ? "Se connecter et restaurer" : root.lang == 1 ? "Sign in and restore" : "تسجيل الدخول والاستعادة";
+                        text: root.tr(root.lang, "Sign in and restore");
                         clicked => { root.recover(root.rc-url, root.rc-key, root.rc-email, root.rc-pass); }
                     }
                     GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                         height: 38px;
-                        text: root.lang == 0 ? "Retour" : root.lang == 1 ? "Back" : "رجوع";
+                        text: root.tr(root.lang, "Back");
                         clicked => { root.recovery-mode = false; }
                     }
                     if root.status-msg != "": Text {
@@ -1029,19 +1043,19 @@ export component MainWindow inherits Window {
                 Rectangle { height: 1px; background: #ffffff26; }
                 Rectangle { height: 4px; background: #00000000; }
                 if !root.sidebar-collapsed: Text { text: "NAVIGATION"; color: #5b829e; font-size: 10px; font-weight: 700; }
-                NavItem { icon: @image-url("icons/home.svg"); label: root.lang == 0 ? "Tableau de bord" : root.lang == 1 ? "Dashboard" : "لوحة التحكم"; active: root.page == 0; shortcut: "Ctrl+1"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 0; } }
-                NavItem { icon: @image-url("icons/users.svg"); label: root.lang == 0 ? "Membres" : root.lang == 1 ? "Members" : "الأعضاء"; active: root.page == 1; shortcut: "Ctrl+2"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 1; } }
-                NavItem { icon: @image-url("icons/calendar-check.svg"); label: root.lang == 0 ? "Abonnements" : root.lang == 1 ? "Subscriptions" : "الاشتراكات"; active: root.page == 2; shortcut: "Ctrl+3"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 2; } }
-                NavItem { icon: @image-url("icons/credit-card.svg"); label: root.lang == 0 ? "Paiements" : root.lang == 1 ? "Payments" : "المدفوعات"; active: root.page == 3; shortcut: "Ctrl+4"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 3; } }
-                NavItem { icon: @image-url("icons/qr.svg"); label: root.lang == 0 ? "Présences" : root.lang == 1 ? "Attendance" : "الحضور"; active: root.page == 4; shortcut: "Ctrl+5"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 4; } }
-                if root.user-role-code != "staff": NavItem { icon: @image-url("icons/dumbbell.svg"); label: root.lang == 0 ? "Coachs & cours" : root.lang == 1 ? "Coaches & classes" : "المدربون والحصص"; active: root.page == 5; shortcut: "Ctrl+6"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 5; } }
-                NavItem { icon: @image-url("icons/cart.svg"); label: root.lang == 0 ? "Boutique" : root.lang == 1 ? "Shop" : "المتجر"; active: root.page == 6; shortcut: "Ctrl+7"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 6; } }
-                if root.user-role-code != "staff": NavItem { icon: @image-url("icons/wallet.svg"); label: root.lang == 0 ? "Dépenses" : root.lang == 1 ? "Expenses" : "المصاريف"; active: root.page == 7; shortcut: "Ctrl+8"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 7; } }
-                if root.user-role-code != "staff": NavItem { icon: @image-url("icons/megaphone.svg"); label: root.lang == 0 ? "Annonces" : root.lang == 1 ? "Announcements" : "الإعلانات"; active: root.page == 8; shortcut: "Ctrl+9"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 8; } }
-                if root.user-role-code == "owner" || root.user-role-code == "manager": NavItem { icon: @image-url("icons/settings.svg"); label: root.lang == 0 ? "Paramètres" : root.lang == 1 ? "Settings" : "الإعدادات"; active: root.page == 9; shortcut: "Ctrl+0"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 9; } }
-                if root.user-role-code == "owner" || root.user-role-code == "manager": NavItem { icon: @image-url("icons/chart.svg"); label: root.lang == 0 ? "Rapports" : root.lang == 1 ? "Reports" : "التقارير"; active: root.page == 10; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 10; } }
-                if root.user-role-code == "owner": NavItem { icon: @image-url("icons/shield.svg"); label: root.lang == 0 ? "Journal d'audit" : root.lang == 1 ? "Audit log" : "سجل التدقيق"; active: root.page == 11; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 11; } }
-                NavItem { icon: @image-url("icons/inbox.svg"); label: root.lang == 0 ? "Réservations" : root.lang == 1 ? "Bookings" : "الحجوزات"; active: root.page == 12; badge: root.bookings-new > 0 ? "" + root.bookings-new : ""; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 12; } }
+                NavItem { icon: @image-url("icons/home.svg"); label: root.tr(root.lang, "Dashboard"); active: root.page == 0; shortcut: "Ctrl+1"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 0; } }
+                NavItem { icon: @image-url("icons/users.svg"); label: root.tr(root.lang, "Members"); active: root.page == 1; shortcut: "Ctrl+2"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 1; } }
+                NavItem { icon: @image-url("icons/calendar-check.svg"); label: root.tr(root.lang, "Subscriptions"); active: root.page == 2; shortcut: "Ctrl+3"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 2; } }
+                NavItem { icon: @image-url("icons/credit-card.svg"); label: root.tr(root.lang, "Payments"); active: root.page == 3; shortcut: "Ctrl+4"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 3; } }
+                NavItem { icon: @image-url("icons/qr.svg"); label: root.tr(root.lang, "Attendance"); active: root.page == 4; shortcut: "Ctrl+5"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 4; } }
+                if root.user-role-code != "staff": NavItem { icon: @image-url("icons/dumbbell.svg"); label: root.tr(root.lang, "Coaches & classes"); active: root.page == 5; shortcut: "Ctrl+6"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 5; } }
+                NavItem { icon: @image-url("icons/cart.svg"); label: root.tr(root.lang, "Shop"); active: root.page == 6; shortcut: "Ctrl+7"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 6; } }
+                if root.user-role-code != "staff": NavItem { icon: @image-url("icons/wallet.svg"); label: root.tr(root.lang, "Expenses"); active: root.page == 7; shortcut: "Ctrl+8"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 7; } }
+                if root.user-role-code != "staff": NavItem { icon: @image-url("icons/megaphone.svg"); label: root.tr(root.lang, "Announcements"); active: root.page == 8; shortcut: "Ctrl+9"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 8; } }
+                if root.user-role-code == "owner" || root.user-role-code == "manager": NavItem { icon: @image-url("icons/settings.svg"); label: root.tr(root.lang, "Settings"); active: root.page == 9; shortcut: "Ctrl+0"; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 9; } }
+                if root.user-role-code == "owner" || root.user-role-code == "manager": NavItem { icon: @image-url("icons/chart.svg"); label: root.tr(root.lang, "Reports"); active: root.page == 10; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 10; } }
+                if root.user-role-code == "owner": NavItem { icon: @image-url("icons/shield.svg"); label: root.tr(root.lang, "Audit log"); active: root.page == 11; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 11; } }
+                NavItem { icon: @image-url("icons/inbox.svg"); label: root.tr(root.lang, "Bookings"); active: root.page == 12; badge: root.bookings-new > 0 ? "" + root.bookings-new : ""; collapsed: root.sidebar-collapsed; compact: root.compact-mode; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; activated => { root.page = 12; } }
                 Rectangle { vertical-stretch: 1; background: #00000000; }
                 Rectangle { height: 1px; background: #ffffff26; }
                 if !root.sidebar-collapsed: HorizontalLayout {
@@ -1129,16 +1143,16 @@ export component MainWindow inherits Window {
                 height: 44px;
                 Rectangle { width: 5px; height: 28px; border-radius: 3px; background: @linear-gradient(0deg, root.accent-deep, root.accent-light); }
                 Text {
-                    text: root.page == 0 ? (root.lang == 0 ? "Tableau de bord" : root.lang == 1 ? "Dashboard" : "لوحة التحكم")
-                        : root.page == 1 ? (root.lang == 0 ? "Membres" : root.lang == 1 ? "Members" : "الأعضاء")
-                        : root.page == 2 ? (root.lang == 0 ? "Abonnements" : root.lang == 1 ? "Subscriptions" : "الاشتراكات")
-                        : root.page == 3 ? (root.lang == 0 ? "Paiements" : root.lang == 1 ? "Payments" : "المدفوعات")
-                        : root.page == 4 ? (root.lang == 0 ? "Présences" : root.lang == 1 ? "Attendance" : "الحضور")
-                        : root.page == 5 ? (root.lang == 0 ? "Coachs & cours" : root.lang == 1 ? "Coaches & classes" : "المدربون والحصص")
-                        : root.page == 6 ? (root.lang == 0 ? "Boutique" : root.lang == 1 ? "Shop" : "المتجر")
-                        : root.page == 7 ? (root.lang == 0 ? "Dépenses" : root.lang == 1 ? "Expenses" : "المصاريف")
-                        : root.page == 8 ? (root.lang == 0 ? "Annonces" : root.lang == 1 ? "Announcements" : "الإعلانات")
-                        : (root.lang == 0 ? "Paramètres" : root.lang == 1 ? "Settings" : "الإعدادات");
+                    text: root.page == 0 ? (root.tr(root.lang, "Dashboard"))
+                        : root.page == 1 ? (root.tr(root.lang, "Members"))
+                        : root.page == 2 ? (root.tr(root.lang, "Subscriptions"))
+                        : root.page == 3 ? (root.tr(root.lang, "Payments"))
+                        : root.page == 4 ? (root.tr(root.lang, "Attendance"))
+                        : root.page == 5 ? (root.tr(root.lang, "Coaches & classes"))
+                        : root.page == 6 ? (root.tr(root.lang, "Shop"))
+                        : root.page == 7 ? (root.tr(root.lang, "Expenses"))
+                        : root.page == 8 ? (root.tr(root.lang, "Announcements"))
+                        : (root.tr(root.lang, "Settings"));
                     color: white; font-size: 26px; font-weight: 800; vertical-alignment: center; horizontal-stretch: 1; overflow: elide;
                 }
                 Rectangle { horizontal-stretch: 1; background: #00000000; }
@@ -1150,7 +1164,7 @@ export component MainWindow inherits Window {
                         accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                         width: parent.width;
                         height: 38px;
-                        placeholder-text: root.lang == 0 ? "Rechercher un membre…" : root.lang == 1 ? "Search a member…" : "ابحث عن عضو…";
+                        placeholder-text: root.tr(root.lang, "Search a member…");
                         text <=> root.global-search;
                         edited => { root.page = 1; root.search-members(self.text); }
                     }
@@ -1171,7 +1185,7 @@ export component MainWindow inherits Window {
                             background: root.is-open-effective ? #4ade80 : #f87171;
                         }
                         Text {
-                            text: root.is-open-effective ? (root.lang == 0 ? "Ouvert" : root.lang == 1 ? "Open" : "مفتوح") : (root.lang == 0 ? "Fermé" : root.lang == 1 ? "Closed" : "مغلق");
+                            text: root.is-open-effective ? (root.tr(root.lang, "Open")) : (root.tr(root.lang, "Closed"));
                             color: white; font-size: 13px; font-weight: 700; vertical-alignment: center;
                         }
                     }
@@ -1179,6 +1193,7 @@ export component MainWindow inherits Window {
                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 64px; height: 38px; primary: root.lang == 0; text: "FR"; clicked => { root.set-lang(0); } }
                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 64px; height: 38px; primary: root.lang == 1; text: "EN"; clicked => { root.set-lang(1); } }
                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 64px; height: 38px; primary: root.lang == 2; text: "AR"; clicked => { root.set-lang(2); } }
+                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 64px; height: 38px; primary: root.lang == 3; text: "ES"; clicked => { root.set-lang(3); } }
                 Rectangle {
                     width: 42px; height: 38px; border-radius: 11px;
                     background: #ffffff14; border-width: 1px; border-color: #ffffff2b;
@@ -1199,15 +1214,15 @@ export component MainWindow inherits Window {
                     spacing: 16px;
                     HorizontalLayout {
                         spacing: 14px; height: 98px;
-                        StatTile { accent-light: root.accent-light; horizontal-stretch: 1; accent: root.accent; icon: @image-url("icons/wallet.svg"); value: root.stats-grow >= 0.999 ? root.stat-revenue : round(root.stat-revenue-num * root.stats-grow) + " " + root.currency-code; label: root.lang == 0 ? "Revenu du jour" : root.lang == 1 ? "Today's revenue" : "مداخيل اليوم"; loading: root.stats-grow < 0.999; }
-                        StatTile { accent-light: root.accent-light; horizontal-stretch: 1; accent: root.accent; icon: @image-url("icons/users.svg"); value: root.stats-grow >= 0.999 ? root.stat-active : "" + round(root.stat-active-num * root.stats-grow); label: root.lang == 0 ? "Membres actifs" : root.lang == 1 ? "Active members" : "الأعضاء النشطون"; loading: root.stats-grow < 0.999; }
-                        StatTile { accent-light: root.accent-light; horizontal-stretch: 1; accent: root.accent; icon: @image-url("icons/calendar-check.svg"); value: root.stats-grow >= 0.999 ? root.stat-expiring : "" + round(root.stat-expiring-num * root.stats-grow); label: root.lang == 0 ? "Expirent aujourd'hui" : root.lang == 1 ? "Expire today" : "ينتهي اليوم"; loading: root.stats-grow < 0.999; }
-                        StatTile { accent-light: root.accent-light; horizontal-stretch: 1; accent: root.accent; icon: @image-url("icons/qr.svg"); value: root.stats-grow >= 0.999 ? root.stat-checkins : "" + round(root.stat-checkins-num * root.stats-grow); label: root.lang == 0 ? "Présences aujourd'hui" : root.lang == 1 ? "Check-ins today" : "حضور اليوم"; loading: root.stats-grow < 0.999; }
+                        StatTile { accent-light: root.accent-light; horizontal-stretch: 1; accent: root.accent; icon: @image-url("icons/wallet.svg"); value: root.stats-grow >= 0.999 ? root.stat-revenue : round(root.stat-revenue-num * root.stats-grow) + " " + root.currency-code; label: root.tr(root.lang, "Today's revenue"); loading: root.stats-grow < 0.999; }
+                        StatTile { accent-light: root.accent-light; horizontal-stretch: 1; accent: root.accent; icon: @image-url("icons/users.svg"); value: root.stats-grow >= 0.999 ? root.stat-active : "" + round(root.stat-active-num * root.stats-grow); label: root.tr(root.lang, "Active members"); loading: root.stats-grow < 0.999; }
+                        StatTile { accent-light: root.accent-light; horizontal-stretch: 1; accent: root.accent; icon: @image-url("icons/calendar-check.svg"); value: root.stats-grow >= 0.999 ? root.stat-expiring : "" + round(root.stat-expiring-num * root.stats-grow); label: root.tr(root.lang, "Expire today"); loading: root.stats-grow < 0.999; }
+                        StatTile { accent-light: root.accent-light; horizontal-stretch: 1; accent: root.accent; icon: @image-url("icons/qr.svg"); value: root.stats-grow >= 0.999 ? root.stat-checkins : "" + round(root.stat-checkins-num * root.stats-grow); label: root.tr(root.lang, "Check-ins today"); loading: root.stats-grow < 0.999; }
                     }
                     GlassCard {
                         VerticalLayout {
                             padding: 22px; spacing: 12px;
-                            CardTitle { text: root.lang == 0 ? "Présences — 7 derniers jours" : root.lang == 1 ? "Attendance — last 7 days" : "الحضور — آخر 7 أيام"; }
+                            CardTitle { text: root.tr(root.lang, "Attendance — last 7 days"); }
                             Rectangle {
                                 height: 180px;
                                 Rectangle { x: 0px; y: 32px; width: parent.width; height: 1px; background: #ffffff12; }
@@ -1227,10 +1242,10 @@ export component MainWindow inherits Window {
                                             background: v == 0 ? #ffffff24 : i == 6 ? @linear-gradient(0deg, root.accent, root.accent-light) : @linear-gradient(0deg, root.accent-deep, root.accent);
                                         }
                                         Text {
-                                            text: i == 0 ? (root.lang == 0 ? "Lun" : root.lang == 1 ? "Mon" : "الاثنين") : i == 1 ? (root.lang == 0 ? "Mar" : root.lang == 1 ? "Tue" : "الثلاثاء")
-                                                : i == 2 ? (root.lang == 0 ? "Mer" : root.lang == 1 ? "Wed" : "الأربعاء") : i == 3 ? (root.lang == 0 ? "Jeu" : root.lang == 1 ? "Thu" : "الخميس")
-                                                : i == 4 ? (root.lang == 0 ? "Ven" : root.lang == 1 ? "Fri" : "الجمعة") : i == 5 ? (root.lang == 0 ? "Sam" : root.lang == 1 ? "Sat" : "السبت")
-                                                : (root.lang == 0 ? "Auj." : root.lang == 1 ? "Today" : "اليوم");
+                                            text: i == 0 ? (root.tr(root.lang, "Mon")) : i == 1 ? (root.tr(root.lang, "Tue"))
+                                                : i == 2 ? (root.tr(root.lang, "Wed")) : i == 3 ? (root.tr(root.lang, "Thu"))
+                                                : i == 4 ? (root.tr(root.lang, "Fri")) : i == 5 ? (root.tr(root.lang, "Sat"))
+                                                : (root.tr(root.lang, "Today"));
                                             color: #7dd3fc; font-size: 12px; horizontal-alignment: center;
                                         }
                                     }
@@ -1244,12 +1259,12 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1;
                             VerticalLayout {
                                 padding: 24px; spacing: 14px;
-                                CardTitle { text: root.lang == 0 ? "Expirent bientôt (7 jours)" : root.lang == 1 ? "Expiring soon (7 days)" : "ينتهي قريبًا (7 أيام)"; }
+                                CardTitle { text: root.tr(root.lang, "Expiring soon (7 days)"); }
                                 for r in root.expiring: HorizontalLayout {
                                     spacing: 8px;
                                     Text { text: r.name; color: white; font-size: 14px; horizontal-stretch: 1; overflow: elide; }
                                     Text { text: r.info; color: #bae6fd; font-size: 12px; }
-                                    HorizontalLayout { spacing: 2px; Text { text: r.days; color: #fbbf24; font-size: 13px; font-weight: 700; } Text { text: root.lang == 0 ? "jours" : root.lang == 1 ? "days" : "يوم"; color: #fbbf24; font-size: 12px; } }
+                                    HorizontalLayout { spacing: 2px; Text { text: r.days; color: #fbbf24; font-size: 13px; font-weight: 700; } Text { text: root.tr(root.lang, "days"); color: #fbbf24; font-size: 12px; } }
                                     if r.wa != "": Rectangle {
                                         width: 32px; height: 28px; border-radius: 8px;
                                         background: #22c55e26; border-width: 1px; border-color: #22c55e66;
@@ -1259,7 +1274,7 @@ export component MainWindow inherits Window {
                                     }
                                 }
                                 if root.expiring.length == 0: Text {
-                                    text: root.lang == 0 ? "Aucun abonnement n'expire bientôt." : root.lang == 1 ? "No subscriptions expiring soon." : "لا اشتراكات تنتهي قريبًا.";
+                                    text: root.tr(root.lang, "No subscriptions expiring soon.");
                                     color: #7dd3fc; font-size: 13px;
                                 }
                             }
@@ -1268,36 +1283,36 @@ export component MainWindow inherits Window {
                             preferred-width: 300px; min-width: 232px;
                             VerticalLayout {
                                 padding: 24px; spacing: 14px;
-                                CardTitle { text: root.lang == 0 ? "Actions rapides" : root.lang == 1 ? "Quick actions" : "إجراءات سريعة"; }
+                                CardTitle { text: root.tr(root.lang, "Quick actions"); }
                                 HorizontalLayout {
                                     spacing: 9px;
                                     VerticalLayout {
                                         alignment: center;
                                         Rectangle { width: 12px; height: 12px; border-radius: 6px; background: root.is-open-effective ? #4ade80 : #f87171; }
                                     }
-                                    Text { text: root.is-open-effective ? (root.lang == 0 ? "Salle ouverte" : root.lang == 1 ? "Gym open" : "القاعة مفتوحة") : (root.lang == 0 ? "Salle fermée" : root.lang == 1 ? "Gym closed" : "القاعة مغلقة"); color: white; font-size: 17px; font-weight: 700; }
+                                    Text { text: root.is-open-effective ? (root.tr(root.lang, "Gym open")) : (root.tr(root.lang, "Gym closed")); color: white; font-size: 17px; font-weight: 700; }
                                 }
                                 Text { text: root.open-hours; color: #7dd3fc; font-size: 12px; }
                                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 42px; primary: true;
-                                    text: root.is-open-effective ? (root.lang == 0 ? "Marquer fermé" : root.lang == 1 ? "Mark closed" : "إغلاق") : (root.lang == 0 ? "Marquer ouvert" : root.lang == 1 ? "Mark open" : "فتح");
+                                    text: root.is-open-effective ? (root.tr(root.lang, "Mark closed")) : (root.tr(root.lang, "Mark open"));
                                     clicked => { root.set-open-bool(!root.is-open-effective); }
                                 }
-                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; text: root.lang == 0 ? "+ Nouveau membre" : root.lang == 1 ? "+ New member" : "+ عضو جديد"; clicked => { root.page = 1; } }
-                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; text: root.lang == 0 ? "Enregistrer une présence" : root.lang == 1 ? "Check in a member" : "تسجيل حضور عضو"; clicked => { root.page = 4; } }
-                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; text: root.lang == 0 ? "Actualiser" : root.lang == 1 ? "Refresh" : "تحديث"; clicked => { root.refresh-all(); } }
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; text: root.tr(root.lang, "+ New member"); clicked => { root.page = 1; } }
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; text: root.tr(root.lang, "Check in a member"); clicked => { root.page = 4; } }
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; text: root.tr(root.lang, "Refresh"); clicked => { root.refresh-all(); } }
                             }
                         }
                     }
                     if root.low-stock.length > 0: GlassCard {
                         VerticalLayout {
                             padding: 24px; spacing: 10px;
-                            CardTitle { text: root.lang == 0 ? "Stock faible" : root.lang == 1 ? "Low stock" : "مخزون منخفض"; }
+                            CardTitle { text: root.tr(root.lang, "Low stock"); }
                             for r in root.low-stock: HorizontalLayout {
                                 spacing: 8px;
                                 Text { text: r.name; color: white; font-size: 13px; horizontal-stretch: 1; overflow: elide; }
                                 Text { text: r.info; color: #f87171; font-size: 13px; font-weight: 700; }
-                                Text { text: root.lang == 0 ? "restants" : root.lang == 1 ? "left" : "متبقٍ"; color: #f87171; font-size: 12px; }
+                                Text { text: root.tr(root.lang, "left"); color: #f87171; font-size: 12px; }
                             }
                         }
                     }
@@ -1318,7 +1333,7 @@ export component MainWindow inherits Window {
                                 horizontal-stretch: 1;
                                 GTextField { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 40px;
-                                    placeholder-text: root.lang == 0 ? "Rechercher (nom, téléphone, code)..." : root.lang == 1 ? "Search (name, phone, code)..." : "بحث (اسم، هاتف، رمز)...";
+                                    placeholder-text: root.tr(root.lang, "Search (name, phone, code)...");
                                     text <=> root.mem-search;
                                     edited => { root.search-members(self.text); }
                                 }
@@ -1331,10 +1346,10 @@ export component MainWindow inherits Window {
                                 if root.members.length == 0: VerticalLayout {
                                     HorizontalLayout { alignment: center; Image { source: @image-url("icons/users.svg"); width: 34px; height: 34px; colorize: #3f6d94; } }
                                     spacing: 4px; padding-top: 20px;
-                                    Text { text: root.lang == 0 ? "Aucun membre pour le moment." : root.lang == 1 ? "No members yet." : "لا أعضاء بعد."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
-                                    Text { text: root.lang == 0 ? "Ajoutez votre premier membre avec le formulaire à droite." : root.lang == 1 ? "Add your first member with the form on the right." : "أضف أول عضو بواسطة النموذج على اليمين."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "No members yet."); color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "Add your first member with the form on the right."); color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
                                     HorizontalLayout { alignment: center;
-                                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 180px; height: 38px; text: root.lang == 0 ? "Nouveau membre" : root.lang == 1 ? "New member" : "عضو جديد"; clicked => { mf-name-f.focus-input(); } }
+                                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 180px; height: 38px; text: root.tr(root.lang, "New member"); clicked => { mf-name-f.focus-input(); } }
                                     }
                                 }
                                 for m in root.members: Rectangle {
@@ -1368,9 +1383,9 @@ export component MainWindow inherits Window {
                                         VerticalLayout {
                                             alignment: center; spacing: 2px;
                                             Text {
-                                                text: m.status == "active" ? (root.lang == 0 ? "Actif" : root.lang == 1 ? "Active" : "نشط")
-                                                    : m.status == "frozen" ? (root.lang == 0 ? "Gelé" : root.lang == 1 ? "Frozen" : "مجمّد")
-                                                    : m.status == "expired" ? (root.lang == 0 ? "Expiré" : root.lang == 1 ? "Expired" : "منتهٍ") : (root.lang == 0 ? "Aucun" : root.lang == 1 ? "None" : "لا شيء");
+                                                text: m.status == "active" ? (root.tr(root.lang, "Active"))
+                                                    : m.status == "frozen" ? (root.tr(root.lang, "Frozen"))
+                                                    : m.status == "expired" ? (root.tr(root.lang, "Expired")) : (root.tr(root.lang, "None"));
                                                 color: m.status == "active" ? #4ade80 : m.status == "frozen" ? #38bdf8 : #f87171;
                                                 font-size: 13px; font-weight: 700;
                                             }
@@ -1388,17 +1403,17 @@ export component MainWindow inherits Window {
                     ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                         VerticalLayout {
                             padding: 24px; spacing: 12px;
-                            CardTitle { text: root.lang == 0 ? "Nouveau membre" : root.lang == 1 ? "New member" : "عضو جديد"; }
-                            mf-name-f := Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Nom complet" : root.lang == 1 ? "Full name" : "الاسم الكامل"; placeholder: "Karim B."; value <=> root.mf-name; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Téléphone" : root.lang == 1 ? "Phone" : "الهاتف"; placeholder: "0550 00 00 00"; value <=> root.mf-phone; }
+                            CardTitle { text: root.tr(root.lang, "New member"); }
+                            mf-name-f := Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Full name"); placeholder: "Karim B."; value <=> root.mf-name; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Phone"); placeholder: "0550 00 00 00"; value <=> root.mf-phone; }
                             Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "E-mail"; placeholder: "membre@mail.com"; value <=> root.mf-email; }
                             GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 42px; primary: true;
-                                text: root.lang == 0 ? "Ajouter le membre" : root.lang == 1 ? "Add member" : "إضافة عضو";
+                                text: root.tr(root.lang, "Add member");
                                 clicked => { root.add-member(root.mf-name, root.mf-phone, root.mf-email); }
                             }
                             Rectangle { height: 1px; background: #ffffff42; }
-                            CardTitle { text: root.lang == 0 ? "Membre sélectionné" : root.lang == 1 ? "Selected member" : "العضو المختار"; }
+                            CardTitle { text: root.tr(root.lang, "Selected member"); }
                             if root.sel-name != "": VerticalLayout {
                                 spacing: 7px;
                                 HorizontalLayout {
@@ -1424,16 +1439,17 @@ export component MainWindow inherits Window {
                                         width: pstt.x + pstt.width + 11px;
                                     }
                                 }
-                                HorizontalLayout { spacing: 8px; Text { text: root.lang == 0 ? "Téléphone" : root.lang == 1 ? "Phone" : "الهاتف"; color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-phone; color: #e0f2fe; font-size: 13px; } }
+                                HorizontalLayout { spacing: 8px; Text { text: root.tr(root.lang, "Phone"); color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-phone; color: #e0f2fe; font-size: 13px; } }
                                 HorizontalLayout { spacing: 8px; Text { text: "Code"; color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-code; color: #e0f2fe; font-size: 13px; font-weight: 700; } }
-                                HorizontalLayout { spacing: 8px; Text { text: root.lang == 0 ? "Statut" : root.lang == 1 ? "Status" : "الحالة"; color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-status; color: #e0f2fe; font-size: 13px; } }
-                                HorizontalLayout { spacing: 8px; Text { text: root.lang == 0 ? "Formule" : root.lang == 1 ? "Plan" : "الخطة"; color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-plan; color: #e0f2fe; font-size: 13px; } }
-                                HorizontalLayout { spacing: 8px; Text { text: root.lang == 0 ? "Fin" : root.lang == 1 ? "Ends" : "ينتهي"; color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-end; color: #e0f2fe; font-size: 13px; } }
-                                if root.sel-sessions-left >= 0: Text { text: (root.lang == 0 ? "Séances restantes : " : root.lang == 1 ? "Sessions left: " : "الحصص المتبقية: ") + root.sel-sessions-left + " / " + root.sel-sessions-total; color: #7dd3fc; font-size: 12px; font-weight: 600; }
+                                HorizontalLayout { spacing: 8px; Text { text: root.tr(root.lang, "Status"); color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-status; color: #e0f2fe; font-size: 13px; } }
+                                HorizontalLayout { spacing: 8px; Text { text: root.tr(root.lang, "Plan"); color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-plan; color: #e0f2fe; font-size: 13px; } }
+                                HorizontalLayout { spacing: 8px; Text { text: root.tr(root.lang, "Ends"); color: #7dd3fc; font-size: 12px; width: 86px; } Text { text: root.sel-end; color: #e0f2fe; font-size: 13px; } }
+                                if root.sel-sessions-left >= 0: Text { text: (root.tr(root.lang, "Sessions left: ")) + root.sel-sessions-left + " / " + root.sel-sessions-total; color: #7dd3fc; font-size: 12px; font-weight: 600; }
+                                if root.sel-branch != "": Text { text: root.tr(root.lang, "Current branch") + ": " + root.sel-branch; color: #7dd3fc; font-size: 12px; font-weight: 600; }
                                 if root.sel-duration > 0: VerticalLayout {
                                     spacing: 4px;
                                     HorizontalLayout {
-                                        Text { text: (root.lang == 0 ? "Reste " : root.lang == 1 ? "" : "") + root.sel-days-left + (root.lang == 0 ? " jours" : root.lang == 1 ? " days left" : " يومًا متبقيًا"); color: #7dd3fc; font-size: 12px; font-weight: 600; horizontal-stretch: 1; }
+                                        Text { text: (root.tr(root.lang, "")) + root.sel-days-left + (root.tr(root.lang, " days left")); color: #7dd3fc; font-size: 12px; font-weight: 600; horizontal-stretch: 1; }
                                         Text { text: root.sel-days-left + " / " + root.sel-duration; color: #7dd3fc; font-size: 12px; font-weight: 600; }
                                     }
                                     Rectangle {
@@ -1447,32 +1463,32 @@ export component MainWindow inherits Window {
                                     }
                                 }
                             }
-                            if root.sel-name == "": Text { text: root.lang == 0 ? "Cliquez sur un membre dans la liste." : root.lang == 1 ? "Click a member in the list." : "انقر على عضو في القائمة."; color: #7dd3fc; font-size: 13px; }
-                            Text { text: root.lang == 0 ? "Formule (pour un nouvel abonnement)" : root.lang == 1 ? "Plan (for a new subscription)" : "الخطة (لاشتراك جديد)"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                            if root.sel-name == "": Text { text: root.tr(root.lang, "Click a member in the list."); color: #7dd3fc; font-size: 13px; }
+                            Text { text: root.tr(root.lang, "Plan (for a new subscription)"); color: #e0f2fe; font-size: 12px; font-weight: 600; }
                             ComboBox { height: 42px; model: root.plans-model; current-index <=> root.selected-plan; }
                             GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 42px; primary: true;
-                                text: root.lang == 0 ? "Créer l'abonnement" : root.lang == 1 ? "Create subscription" : "إنشاء اشتراك";
+                                text: root.tr(root.lang, "Create subscription");
                                 clicked => { root.create-subscription(root.selected-plan); }
                             }
-                            Text { text: root.lang == 0 ? "Montant reçu (DA)" : root.lang == 1 ? "Amount received (DZD)" : "المبلغ المستلم (دج)"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                            Text { text: root.tr(root.lang, "Amount received (DZD)"); color: #e0f2fe; font-size: 12px; font-weight: 600; }
                             HorizontalLayout {
                                 spacing: 8px;
                                 Rectangle { horizontal-stretch: 1; GTextField { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; placeholder-text: "3000"; text <=> root.pay-amount; } }
                                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     width: 110px; height: 40px;
-                                    text: root.lang == 0 ? "Encaisser" : root.lang == 1 ? "Charge" : "فوترة";
+                                    text: root.tr(root.lang, "Charge");
                                     clicked => { root.record-payment(root.pay-amount, root.pay-method); }
                                 }
                             }
                             if root.user-role-code != "staff": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 38px;
-                                danger: true; text: root.lang == 0 ? "Supprimer le membre" : root.lang == 1 ? "Delete member" : "حذف العضو";
+                                danger: true; text: root.tr(root.lang, "Delete member");
                                 clicked => { root.delete-member(); }
                             }
                             GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 38px; primary: true;
-                                text: root.lang == 0 ? "Imprimer la carte membre" : root.lang == 1 ? "Print member card" : "طباعة بطاقة العضو";
+                                text: root.tr(root.lang, "Print member card");
                                 clicked => { root.print-card(); }
                             }
                             if root.sel-wa != "": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
@@ -1484,13 +1500,13 @@ export component MainWindow inherits Window {
                                 spacing: 8px;
                                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 38px; horizontal-stretch: 1;
-                                    text: root.lang == 0 ? "Photo du membre" : root.lang == 1 ? "Member photo" : "صورة العضو";
+                                    text: root.tr(root.lang, "Member photo");
                                     clicked => { root.pick-photo(); }
                                 }
                                 if root.sel-has-photo: GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 38px; width: 110px;
                                     danger: true;
-                                    text: root.lang == 0 ? "Retirer" : root.lang == 1 ? "Remove" : "إزالة";
+                                    text: root.tr(root.lang, "Remove");
                                     clicked => { root.remove-photo(); }
                                 }
                             }
@@ -1507,11 +1523,11 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.lang == 0 ? "Tous les abonnements" : root.lang == 1 ? "All subscriptions" : "كل الاشتراكات"; }
+                        CardTitle { text: root.tr(root.lang, "All subscriptions"); }
                         HorizontalLayout {
                             padding-left: 14px; padding-right: 14px; spacing: 8px;
-                            Text { text: root.lang == 0 ? "MEMBRE" : root.lang == 1 ? "MEMBER" : "عضو"; color: #64748b; font-size: 11px; font-weight: 700; horizontal-stretch: 1; }
-                            Text { text: root.lang == 0 ? "JOURS" : root.lang == 1 ? "DAYS" : "يوم"; color: #64748b; font-size: 11px; font-weight: 700; min-width: 64px; }
+                            Text { text: root.tr(root.lang, "MEMBER"); color: #64748b; font-size: 11px; font-weight: 700; horizontal-stretch: 1; }
+                            Text { text: root.tr(root.lang, "DAYS"); color: #64748b; font-size: 11px; font-weight: 700; min-width: 64px; }
                             Text { text: "ACTIONS"; color: #64748b; font-size: 11px; font-weight: 700; min-width: 118px; }
                         }
                         ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
@@ -1521,8 +1537,8 @@ export component MainWindow inherits Window {
                                 if root.subs.length == 0: VerticalLayout {
                                     HorizontalLayout { alignment: center; Image { source: @image-url("icons/calendar-check.svg"); width: 34px; height: 34px; colorize: #3f6d94; } }
                                     spacing: 4px; padding-top: 20px;
-                                    Text { text: root.lang == 0 ? "Aucun abonnement actif." : root.lang == 1 ? "No active subscriptions." : "لا اشتراكات نشطة."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
-                                    Text { text: root.lang == 0 ? "Sélectionnez un membre, puis créez un abonnement." : root.lang == 1 ? "Select a member, then create a subscription." : "اختر عضوًا، ثم أنشئ اشتراكًا."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "No active subscriptions."); color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "Select a member, then create a subscription."); color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
                                 }
                                 for s in root.subs: Rectangle {
                                     height: 52px; border-radius: 14px;
@@ -1533,17 +1549,17 @@ export component MainWindow inherits Window {
                                         VerticalLayout {
                                             alignment: center; spacing: 2px;
                                             Text { text: s.member; color: white; font-size: 14px; font-weight: 600; overflow: elide; }
-                                            Text { text: s.plan + " · " + (root.lang == 0 ? "fin" : root.lang == 1 ? "end" : "النهاية") + " " + s.end-date; color: #7dd3fc; font-size: 12px; }
+                                            Text { text: s.plan + " · " + (root.tr(root.lang, "end")) + " " + s.end-date; color: #7dd3fc; font-size: 12px; }
                                         }
                                         Rectangle { horizontal-stretch: 1; background: #00000000; }
                                         HorizontalLayout {
                                             spacing: 3px;
                                             Text { text: s.days; color: s.days < 0 ? #f87171 : #4ade80; font-size: 13px; font-weight: 700; vertical-alignment: center; }
-                                            Text { text: root.lang == 0 ? "jours restants" : root.lang == 1 ? "days left" : "يوم متبقٍ"; color: s.days < 0 ? #f87171 : #4ade80; font-size: 12px; vertical-alignment: center; }
+                                            Text { text: root.tr(root.lang, "days left"); color: s.days < 0 ? #f87171 : #4ade80; font-size: 12px; vertical-alignment: center; }
                                         }
-                                        if s.status == "active" && root.user-role-code != "staff": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 92px; height: 34px; text: root.lang == 0 ? "Geler" : root.lang == 1 ? "Freeze" : "تجميد"; clicked => { root.freeze-sub(s.id); } }
-                                        if s.status == "frozen" && root.user-role-code != "staff": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 104px; height: 34px; primary: true; text: root.lang == 0 ? "Réactiver" : root.lang == 1 ? "Reactivate" : "إعادة تفعيل"; clicked => { root.unfreeze-sub(s.id); } }
-                                        if root.user-role-code != "staff": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 104px; height: 34px; text: root.lang == 0 ? "Renouveler" : root.lang == 1 ? "Renew" : "تجديد"; clicked => { root.renew-sub(s.id); } }
+                                        if s.status == "active" && root.user-role-code != "staff": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 92px; height: 34px; text: root.tr(root.lang, "Freeze"); clicked => { root.freeze-sub(s.id); } }
+                                        if s.status == "frozen" && root.user-role-code != "staff": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 104px; height: 34px; primary: true; text: root.tr(root.lang, "Reactivate"); clicked => { root.unfreeze-sub(s.id); } }
+                                        if root.user-role-code != "staff": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 104px; height: 34px; text: root.tr(root.lang, "Renew"); clicked => { root.renew-sub(s.id); } }
                                     }
                                 }
                             }
@@ -1555,19 +1571,19 @@ export component MainWindow inherits Window {
                     ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                         VerticalLayout {
                             padding: 24px; spacing: 12px;
-                            CardTitle { text: root.lang == 0 ? "Nouvelle formule" : root.lang == 1 ? "New plan" : "خطة جديدة"; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Nom (français)" : root.lang == 1 ? "Name (French)" : "الاسم (FR)"; placeholder: "Mensuel"; value <=> root.np-name-fr; }
+                            CardTitle { text: root.tr(root.lang, "New plan"); }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Name (French)"); placeholder: "Mensuel"; value <=> root.np-name-fr; }
                             Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Name (English)"; placeholder: "Monthly"; value <=> root.np-name-en; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Prix" : root.lang == 1 ? "Price" : "السعر"; placeholder: "3000"; value <=> root.np-price; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Durée (jours)" : root.lang == 1 ? "Duration (days)" : "المدة (أيام)"; placeholder: "30"; value <=> root.np-days; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Price"); placeholder: "3000"; value <=> root.np-price; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Duration (days)"); placeholder: "30"; value <=> root.np-days; }
                             GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 42px; primary: true;
-                                text: root.lang == 0 ? "Ajouter la formule" : root.lang == 1 ? "Add plan" : "إضافة خطة";
+                                text: root.tr(root.lang, "Add plan");
                                 clicked => { root.add-plan(root.np-name-fr, root.np-name-en, root.np-price, root.np-days); }
                             }
                             Rectangle { height: 1px; background: #ffffff42; }
                             Text {
-                                text: root.lang == 0 ? "Astuce : sélectionnez un membre (page Membres), choisissez la formule, puis « Créer l'abonnement »." : root.lang == 1 ? "Tip: select a member (Members page), pick the plan, then « Create subscription »." : "نصيحة: اختر عضوًا (صفحة الأعضاء)، اختر الخطة، ثم «إنشاء اشتراك».";
+                                text: root.tr(root.lang, "Tip: select a member (Members page), pick the plan, then « Create subscription ».");
                                 color: #7dd3fc; font-size: 12px; wrap: word-wrap;
                             }
                         }
@@ -1583,27 +1599,27 @@ export component MainWindow inherits Window {
                     preferred-width: 340px; min-width: 256px;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.lang == 0 ? "Enregistrer un paiement" : root.lang == 1 ? "Record a payment" : "تسجيل دفعة"; }
+                        CardTitle { text: root.tr(root.lang, "Record a payment"); }
                         Text {
-                            text: root.lang == 0 ? "Membre : " : root.lang == 1 ? "Member: " : "العضو: ";
+                            text: root.tr(root.lang, "Member: ");
                             color: #7dd3fc; font-size: 12px; font-weight: 600;
                         }
-                        Text { text: root.selected-member-name == "" ? (root.lang == 0 ? "(aucun — sélectionnez dans Membres)" : root.lang == 1 ? "(none — select in Members)" : "(لا شيء — اختر من صفحة الأعضاء)") : root.selected-member-name; color: white; font-size: 15px; font-weight: 600; }
-                        Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Montant" : root.lang == 1 ? "Amount" : "المبلغ"; placeholder: "3000"; value <=> root.pay-amount; }
-                        Text { text: root.lang == 0 ? "Moyen de paiement" : root.lang == 1 ? "Payment method" : "طريقة الدفع"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                        Text { text: root.selected-member-name == "" ? (root.tr(root.lang, "(none — select in Members)")) : root.selected-member-name; color: white; font-size: 15px; font-weight: 600; }
+                        Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Amount"); placeholder: "3000"; value <=> root.pay-amount; }
+                        Text { text: root.tr(root.lang, "Payment method"); color: #e0f2fe; font-size: 12px; font-weight: 600; }
                         ComboBox { height: 42px; model: root.methods-model; current-index <=> root.pay-method; }
                         GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                             height: 44px; primary: true;
-                            text: root.lang == 0 ? "Encaisser et générer le reçu" : root.lang == 1 ? "Charge and issue receipt" : "فوتر واطبع الإيصال";
+                            text: root.tr(root.lang, "Charge and issue receipt");
                             clicked => { root.record-payment(root.pay-amount, root.pay-method); }
                         }
                         Text {
-                            text: root.lang == 0 ? "Un numéro de reçu unique est généré automatiquement. Imprimez-le ensuite depuis l'historique." : root.lang == 1 ? "A unique receipt number is generated automatically. Print it later from the history." : "يتم إنشاء رقم إيصال فريد تلقائيًا. يمكنك طباعته لاحقًا من السجل.";
+                            text: root.tr(root.lang, "A unique receipt number is generated automatically. Print it later from the history.");
                             color: #7dd3fc; font-size: 12px; wrap: word-wrap;
                         }
                         Rectangle { vertical-stretch: 1; background: #00000000; }
                         Text {
-                            text: root.lang == 0 ? "Astuce : sélectionnez le membre dans la page Membres avant d'encaisser." : root.lang == 1 ? "Tip: select the member on the Members page before charging." : "نصيحة: اختر العضو من صفحة الأعضاء قبل الفوترة.";
+                            text: root.tr(root.lang, "Tip: select the member on the Members page before charging.");
                             color: #64748b; font-size: 12px; wrap: word-wrap;
                         }
                     }
@@ -1612,7 +1628,7 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.lang == 0 ? "Historique des paiements" : root.lang == 1 ? "Payment history" : "سجل المدفوعات"; }
+                        CardTitle { text: root.tr(root.lang, "Payment history"); }
                         ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
@@ -1620,8 +1636,8 @@ export component MainWindow inherits Window {
                                 if root.payments.length == 0: VerticalLayout {
                                     HorizontalLayout { alignment: center; Image { source: @image-url("icons/credit-card.svg"); width: 34px; height: 34px; colorize: #3f6d94; } }
                                     spacing: 4px; padding-top: 20px;
-                                    Text { text: root.lang == 0 ? "Aucun paiement enregistré." : root.lang == 1 ? "No payments yet." : "لا مدفوعات بعد."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
-                                    Text { text: root.lang == 0 ? "Les encaissements apparaîtront ici." : root.lang == 1 ? "Charges will appear here." : "ستظهر الفواتير هنا."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "No payments yet."); color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "Charges will appear here."); color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
                                 }
                                 for p in root.payments: Rectangle {
                                     height: 46px; border-radius: 12px;
@@ -1633,7 +1649,7 @@ export component MainWindow inherits Window {
                                         Text { text: p.receipt; color: #94a3b8; font-size: 12px; vertical-alignment: center; }
                                         Text { text: p.method; color: #bae6fd; font-size: 12px; vertical-alignment: center; width: 70px; }
                                         Text { text: p.amount; color: #4ade80; font-size: 15px; font-weight: 700; vertical-alignment: center; }
-                                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 86px; height: 34px; text: root.lang == 0 ? "Imprimer" : root.lang == 1 ? "Print" : "طباعة"; clicked => { root.print-receipt(p.receipt); } }
+                                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 86px; height: 34px; text: root.tr(root.lang, "Print"); clicked => { root.print-receipt(p.receipt); } }
                                     }
                                 }
                             }
@@ -1659,24 +1675,24 @@ export component MainWindow inherits Window {
                                 Image { source: @image-url("icons/qr.svg"); width: 40px; height: 40px; x: 16px; y: 16px; colorize: white; }
                             }
                         }
-                        CardTitle { text: root.lang == 0 ? "Enregistrement rapide" : root.lang == 1 ? "Quick check-in" : "حضور سريع"; }
+                        CardTitle { text: root.tr(root.lang, "Quick check-in"); }
                         Text {
-                            text: root.lang == 0 ? "Scannez la carte (douchette) ou tapez le code membre / le téléphone, puis Entrée." : root.lang == 1 ? "Scan the card (barcode reader) or type the member code / phone, then Enter." : "امسح البطاقة (قارئ رموز شريطية) أو اكتب رمز العضو/الهاتف، ثم Enter.";
+                            text: root.tr(root.lang, "Scan the card (barcode reader) or type the member code / phone, then Enter.");
                             color: #bae6fd; font-size: 13px; wrap: word-wrap;
                         }
                         GTextField { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                             height: 54px;
-                            placeholder-text: root.lang == 0 ? "Code ou téléphone..." : root.lang == 1 ? "Code or phone..." : "الرمز أو الهاتف...";
+                            placeholder-text: root.tr(root.lang, "Code or phone...");
                             text <=> root.att-code;
                             accepted => { root.checkin(root.att-code); }
                         }
                         GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                             height: 48px; primary: true;
-                            text: root.lang == 0 ? "Valider la présence" : root.lang == 1 ? "Check in" : "تسجيل الحضور";
+                            text: root.tr(root.lang, "Check in");
                             clicked => { root.checkin(root.att-code); }
                         }
                         Rectangle { vertical-stretch: 1; background: #00000000; }
-                        Text { text: root.lang == 0 ? "Aujourd'hui : " : root.lang == 1 ? "Today: " : "اليوم: "; color: #7dd3fc; font-size: 13px; }
+                        Text { text: root.tr(root.lang, "Today: "); color: #7dd3fc; font-size: 13px; }
                         Text { text: root.stat-checkins; color: white; font-size: 42px; font-weight: 800; }
                     }
                 }
@@ -1684,7 +1700,7 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.lang == 0 ? "Présences du jour" : root.lang == 1 ? "Today's check-ins" : "حضور اليوم"; }
+                        CardTitle { text: root.tr(root.lang, "Today's check-ins"); }
                         ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
@@ -1692,8 +1708,8 @@ export component MainWindow inherits Window {
                                 if root.attendance.length == 0: VerticalLayout {
                                     HorizontalLayout { alignment: center; Image { source: @image-url("icons/qr.svg"); width: 34px; height: 34px; colorize: #3f6d94; } }
                                     spacing: 4px; padding-top: 20px;
-                                    Text { text: root.lang == 0 ? "Aucune présence aujourd'hui." : root.lang == 1 ? "No check-ins today." : "لا حضور اليوم."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
-                                    Text { text: root.lang == 0 ? "Scannez une carte ou saisissez un code pour enregistrer une présence." : root.lang == 1 ? "Scan a card or type a code to check in a member." : "امسح بطاقة أو اكتب رمزًا لتسجيل حضور عضو."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "No check-ins today."); color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "Scan a card or type a code to check in a member."); color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
                                 }
                                 for a in root.attendance: Rectangle {
                                     height: 44px; border-radius: 12px;
@@ -1719,7 +1735,7 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.lang == 0 ? "Coachs" : root.lang == 1 ? "Coaches" : "المدربون"; }
+                        CardTitle { text: root.tr(root.lang, "Coaches"); }
                         ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
@@ -1727,8 +1743,8 @@ export component MainWindow inherits Window {
                                 if root.trainers.length == 0: VerticalLayout {
                                     HorizontalLayout { alignment: center; Image { source: @image-url("icons/dumbbell.svg"); width: 34px; height: 34px; colorize: #3f6d94; } }
                                     spacing: 4px; padding-top: 20px;
-                                    Text { text: root.lang == 0 ? "Aucun coach pour le moment." : root.lang == 1 ? "No coaches yet." : "لا مدربون بعد."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
-                                    Text { text: root.lang == 0 ? "Ajoutez un coach avec le formulaire." : root.lang == 1 ? "Add a coach with the form." : "أضف مدربًا بواسطة النموذج."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "No coaches yet."); color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "Add a coach with the form."); color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
                                 }
                                 for t in root.trainers: Rectangle {
                                     height: 52px; border-radius: 14px;
@@ -1744,7 +1760,7 @@ export component MainWindow inherits Window {
                             }
                         }
                         Rectangle { height: 1px; background: #ffffff42; }
-                        CardTitle { text: root.lang == 0 ? "Planning des cours" : root.lang == 1 ? "Class schedule" : "جدول الحصص"; }
+                        CardTitle { text: root.tr(root.lang, "Class schedule"); }
                         ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             height: 220px;
                             VerticalLayout {
@@ -1752,8 +1768,8 @@ export component MainWindow inherits Window {
                                 if root.classes.length == 0: VerticalLayout {
                                     HorizontalLayout { alignment: center; Image { source: @image-url("icons/calendar-check.svg"); width: 34px; height: 34px; colorize: #3f6d94; } }
                                     spacing: 4px; padding-top: 20px;
-                                    Text { text: root.lang == 0 ? "Aucun cours planifié." : root.lang == 1 ? "No classes scheduled." : "لا حصص مجدولة."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
-                                    Text { text: root.lang == 0 ? "Ajoutez un cours avec le formulaire." : root.lang == 1 ? "Add a class with the form." : "أضف حصة بواسطة النموذج."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "No classes scheduled."); color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "Add a class with the form."); color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
                                 }
                                 for c in root.classes: Rectangle {
                                     height: 44px; border-radius: 12px;
@@ -1761,10 +1777,10 @@ export component MainWindow inherits Window {
                                     HorizontalLayout {
                                         padding-left: 14px; padding-right: 14px; spacing: 10px;
                                         Text {
-                                            text: c.day == 0 ? (root.lang == 0 ? "Lun" : root.lang == 1 ? "Mon" : "الاثنين") : c.day == 1 ? (root.lang == 0 ? "Mar" : root.lang == 1 ? "Tue" : "الثلاثاء")
-                                                : c.day == 2 ? (root.lang == 0 ? "Mer" : root.lang == 1 ? "Wed" : "الأربعاء") : c.day == 3 ? (root.lang == 0 ? "Jeu" : root.lang == 1 ? "Thu" : "الخميس")
-                                                : c.day == 4 ? (root.lang == 0 ? "Ven" : root.lang == 1 ? "Fri" : "الجمعة") : c.day == 5 ? (root.lang == 0 ? "Sam" : root.lang == 1 ? "Sat" : "السبت")
-                                                : (root.lang == 0 ? "Dim" : root.lang == 1 ? "Sun" : "الأحد");
+                                            text: c.day == 0 ? (root.tr(root.lang, "Mon")) : c.day == 1 ? (root.tr(root.lang, "Tue"))
+                                                : c.day == 2 ? (root.tr(root.lang, "Wed")) : c.day == 3 ? (root.tr(root.lang, "Thu"))
+                                                : c.day == 4 ? (root.tr(root.lang, "Fri")) : c.day == 5 ? (root.tr(root.lang, "Sat"))
+                                                : (root.tr(root.lang, "Sun"));
                                             color: #38bdf8; font-size: 13px; font-weight: 700; vertical-alignment: center; width: 44px;
                                         }
                                         Text { text: c.hours; color: #bae6fd; font-size: 13px; vertical-alignment: center; width: 110px; }
@@ -1781,31 +1797,31 @@ export component MainWindow inherits Window {
                     ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                         VerticalLayout {
                             padding: 24px; spacing: 12px;
-                            CardTitle { text: root.lang == 0 ? "Nouveau coach" : root.lang == 1 ? "New coach" : "مدرب جديد"; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Nom" : root.lang == 1 ? "Name" : "الاسم"; placeholder: "Sara M."; value <=> root.tr-name; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Spécialité (fr)" : root.lang == 1 ? "Specialty (FR)" : "التخصص (FR)"; placeholder: "Musculation"; value <=> root.tr-spec-fr; }
+                            CardTitle { text: root.tr(root.lang, "New coach"); }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Name"); placeholder: "Sara M."; value <=> root.tr-name; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Specialty (FR)"); placeholder: "Musculation"; value <=> root.tr-spec-fr; }
                             Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Specialty (EN)"; placeholder: "Strength"; value <=> root.tr-spec-en; }
                             GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 42px; primary: true;
-                                text: root.lang == 0 ? "Ajouter le coach" : root.lang == 1 ? "Add coach" : "إضافة مدرب";
+                                text: root.tr(root.lang, "Add coach");
                                 clicked => { root.add-trainer(root.tr-name, root.tr-spec-fr, root.tr-spec-en); }
                             }
                             Rectangle { height: 1px; background: #ffffff42; }
-                            CardTitle { text: root.lang == 0 ? "Nouveau cours" : root.lang == 1 ? "New class" : "حصة جديدة"; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Titre (fr)" : root.lang == 1 ? "Title (FR)" : "العنوان (FR)"; placeholder: "Cardio du matin"; value <=> root.cl-title-fr; }
+                            CardTitle { text: root.tr(root.lang, "New class"); }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Title (FR)"); placeholder: "Cardio du matin"; value <=> root.cl-title-fr; }
                             Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Title (EN)"; placeholder: "Morning cardio"; value <=> root.cl-title-en; }
-                            Text { text: root.lang == 0 ? "Jour" : root.lang == 1 ? "Day" : "اليوم"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                            Text { text: root.tr(root.lang, "Day"); color: #e0f2fe; font-size: 12px; font-weight: 600; }
                             ComboBox { height: 42px; model: root.days-model; current-index <=> root.class-day; }
-                            Text { text: root.lang == 0 ? "Coach" : root.lang == 1 ? "Coach" : "مدرب"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                            Text { text: root.tr(root.lang, "Coach"); color: #e0f2fe; font-size: 12px; font-weight: 600; }
                             ComboBox { height: 42px; model: root.trainers-names; current-index <=> root.class-trainer; }
                             HorizontalLayout {
                                 spacing: 8px;
-                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Début" : root.lang == 1 ? "Start" : "البداية"; placeholder: "10:00"; value <=> root.cl-start; } }
-                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Fin" : root.lang == 1 ? "End" : "النهاية"; placeholder: "11:00"; value <=> root.cl-end; } }
+                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Start"); placeholder: "10:00"; value <=> root.cl-start; } }
+                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "End"); placeholder: "11:00"; value <=> root.cl-end; } }
                             }
                             GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 42px; primary: true;
-                                text: root.lang == 0 ? "Ajouter le cours" : root.lang == 1 ? "Add class" : "إضافة حصة";
+                                text: root.tr(root.lang, "Add class");
                                 clicked => { root.add-class(root.cl-title-fr, root.cl-title-en, root.class-day, root.cl-start, root.cl-end, root.class-trainer); }
                             }
                         }
@@ -1821,7 +1837,7 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.lang == 0 ? "Produits" : root.lang == 1 ? "Products" : "المنتجات"; }
+                        CardTitle { text: root.tr(root.lang, "Products"); }
                         ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
@@ -1829,10 +1845,10 @@ export component MainWindow inherits Window {
                                 if root.products.length == 0: VerticalLayout {
                                     HorizontalLayout { alignment: center; Image { source: @image-url("icons/cart.svg"); width: 34px; height: 34px; colorize: #3f6d94; } }
                                     spacing: 4px; padding-top: 20px;
-                                    Text { text: root.lang == 0 ? "Aucun produit en boutique." : root.lang == 1 ? "No products yet." : "لا منتجات بعد."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
-                                    Text { text: root.lang == 0 ? "Ajoutez un produit avec le formulaire ci-dessous." : root.lang == 1 ? "Add a product with the form below." : "أضف منتجًا بواسطة النموذج أدناه."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "No products yet."); color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "Add a product with the form below."); color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
                                     if root.user-role-code != "staff": HorizontalLayout { alignment: center;
-                                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 190px; height: 38px; text: root.lang == 0 ? "Ajouter un produit" : root.lang == 1 ? "Add a product" : "إضافة منتج"; clicked => { pr-name-f.focus-input(); } }
+                                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 190px; height: 38px; text: root.tr(root.lang, "Add a product"); clicked => { pr-name-f.focus-input(); } }
                                     }
                                 }
                                 for p in root.products: Rectangle {
@@ -1848,26 +1864,26 @@ export component MainWindow inherits Window {
                                         VerticalLayout {
                                             alignment: center; spacing: 3px; horizontal-stretch: 1;
                                             Text { text: p.name; color: white; font-size: 16px; font-weight: 700; overflow: elide; }
-                                            HorizontalLayout { spacing: 3px; Text { text: p.stock; color: p.stock == 0 ? #f87171 : #7dd3fc; font-size: 12px; font-weight: 700; } Text { text: root.lang == 0 ? "en stock" : root.lang == 1 ? "in stock" : "في المخزون"; color: p.stock == 0 ? #f87171 : #7dd3fc; font-size: 12px; } }
+                                            HorizontalLayout { spacing: 3px; Text { text: p.stock; color: p.stock == 0 ? #f87171 : #7dd3fc; font-size: 12px; font-weight: 700; } Text { text: root.tr(root.lang, "in stock"); color: p.stock == 0 ? #f87171 : #7dd3fc; font-size: 12px; } }
                                         }
                                         Text { text: p.price; color: #4ade80; font-size: 16px; font-weight: 800; vertical-alignment: center; }
                                         GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 44px; height: 44px; text: "−"; clicked => { root.cart-remove(p.id); } }
                                         GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 44px; height: 44px; primary: true; text: "+"; clicked => { root.flash-id = p.id; root.flash-on = true; root.cart-add(p.id); } }
-                                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 98px; height: 44px; primary: true; text: root.lang == 0 ? "VENDRE" : root.lang == 1 ? "SELL" : "بيع"; clicked => { root.flash-id = p.id; root.flash-on = true; root.quick-sell(p.id, root.shop-method); } }
+                                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 98px; height: 44px; primary: true; text: root.tr(root.lang, "SELL"); clicked => { root.flash-id = p.id; root.flash-on = true; root.quick-sell(p.id, root.shop-method); } }
                                     }
                                 }
                             }
                         }
                         Rectangle { height: 1px; background: #ffffff42; }
-                        if root.user-role-code != "staff": CardTitle { text: root.lang == 0 ? "Ajouter un produit" : root.lang == 1 ? "Add a product" : "إضافة منتج"; }
+                        if root.user-role-code != "staff": CardTitle { text: root.tr(root.lang, "Add a product"); }
                         HorizontalLayout { visible: root.user-role-code != "staff";
                             spacing: 8px;
-                            Rectangle { horizontal-stretch: 2; pr-name-f := Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Nom" : root.lang == 1 ? "Name" : "الاسم"; placeholder: "Protéine whey"; value <=> root.pr-name; } }
-                            Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Prix" : root.lang == 1 ? "Price" : "السعر"; placeholder: "4500"; value <=> root.pr-price; } }
+                            Rectangle { horizontal-stretch: 2; pr-name-f := Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Name"); placeholder: "Protéine whey"; value <=> root.pr-name; } }
+                            Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Price"); placeholder: "4500"; value <=> root.pr-price; } }
                             Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Stock"; placeholder: "20"; value <=> root.pr-stock; } }
                             GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 width: 130px; height: 42px;
-                                text: root.lang == 0 ? "Ajouter" : root.lang == 1 ? "Add" : "إضافة";
+                                text: root.tr(root.lang, "Add");
                                 clicked => { root.add-product(root.pr-name, root.pr-price, root.pr-stock); }
                             }
                         }
@@ -1880,9 +1896,9 @@ export component MainWindow inherits Window {
                         HorizontalLayout {
                             spacing: 10px;
                             Image { source: @image-url("icons/cart.svg"); width: 24px; height: 24px; colorize: root.accent-light; }
-                            CardTitle { text: root.lang == 0 ? "Panier" : root.lang == 1 ? "Cart" : "السلة"; }
+                            CardTitle { text: root.tr(root.lang, "Cart"); }
                         }
-                        Text { text: (root.lang == 0 ? "Ventes du jour : " : root.lang == 1 ? "Sales today: " : "مبيعات اليوم: ") + root.stat-sales; color: #7dd3fc; font-size: 12px; }
+                        Text { text: (root.tr(root.lang, "Sales today: ")) + root.stat-sales; color: #7dd3fc; font-size: 12px; }
                         ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
@@ -1899,21 +1915,21 @@ export component MainWindow inherits Window {
                                     }
                                 }
                                 if root.cart.length == 0: Text {
-                                    text: root.lang == 0 ? "Le panier est vide. Cliquez sur + sur un produit." : root.lang == 1 ? "Cart is empty. Click + on a product." : "السلة فارغة. انقر على + بجانب منتج.";
+                                    text: root.tr(root.lang, "Cart is empty. Click + on a product.");
                                     color: #7dd3fc; font-size: 13px;
                                 }
                             }
                         }
                         HorizontalLayout {
                             spacing: 8px;
-                            Text { text: root.lang == 0 ? "Total" : root.lang == 1 ? "Total" : "المجموع"; color: white; font-size: 16px; font-weight: 700; vertical-alignment: center; }
+                            Text { text: root.tr(root.lang, "Total"); color: white; font-size: 16px; font-weight: 700; vertical-alignment: center; }
                             Rectangle { horizontal-stretch: 1; background: #00000000; }
                             Text { text: root.cart-total; color: root.flash-on ? root.accent-light : #4ade80; font-size: root.flash-on ? 21px : 18px; font-weight: 800; animate color { duration: 300ms; } animate font-size { duration: 300ms; } }
                         }
                         ComboBox { height: 42px; model: root.methods-model; current-index <=> root.shop-method; }
                         GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                             height: 46px; primary: true;
-                            text: root.lang == 0 ? "Encaisser la vente" : root.lang == 1 ? "Complete sale" : "إتمام البيع";
+                            text: root.tr(root.lang, "Complete sale");
                             clicked => { root.checkout(root.shop-method); }
                         }
                     }
@@ -1928,17 +1944,17 @@ export component MainWindow inherits Window {
                     preferred-width: 340px; min-width: 256px;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.lang == 0 ? "Nouvelle dépense" : root.lang == 1 ? "New expense" : "مصروف جديد"; }
-                        Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Titre" : root.lang == 1 ? "Title" : "العنوان"; placeholder: "Électricité"; value <=> root.ex-title; }
-                        Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Catégorie" : root.lang == 1 ? "Category" : "الفئة"; placeholder: "Utilities / Énergie"; value <=> root.ex-category; }
-                        Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Montant" : root.lang == 1 ? "Amount" : "المبلغ"; placeholder: "8500"; value <=> root.ex-amount; }
+                        CardTitle { text: root.tr(root.lang, "New expense"); }
+                        Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Title"); placeholder: "Électricité"; value <=> root.ex-title; }
+                        Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Category"); placeholder: "Utilities / Énergie"; value <=> root.ex-category; }
+                        Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Amount"); placeholder: "8500"; value <=> root.ex-amount; }
                         GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                             height: 44px; primary: true;
-                            text: root.lang == 0 ? "Enregistrer" : root.lang == 1 ? "Save" : "حفظ";
+                            text: root.tr(root.lang, "Save");
                             clicked => { root.add-expense(root.ex-title, root.ex-category, root.ex-amount); }
                         }
                         Text {
-                            text: root.lang == 0 ? "Les dépenses apparaissent dans l'historique et sont journalisées." : root.lang == 1 ? "Expenses appear in the history and are audit-logged." : "تظهر المصاريف في السجل وتُدوَّن في سجل التدقيق.";
+                            text: root.tr(root.lang, "Expenses appear in the history and are audit-logged.");
                             color: #7dd3fc; font-size: 12px; wrap: word-wrap;
                         }
                         Rectangle { vertical-stretch: 1; background: #00000000; }
@@ -1948,7 +1964,7 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.lang == 0 ? "Dépenses récentes" : root.lang == 1 ? "Recent expenses" : "المصاريف الأخيرة"; }
+                        CardTitle { text: root.tr(root.lang, "Recent expenses"); }
                         ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
@@ -1956,8 +1972,8 @@ export component MainWindow inherits Window {
                                 if root.expenses.length == 0: VerticalLayout {
                                     HorizontalLayout { alignment: center; Image { source: @image-url("icons/wallet.svg"); width: 34px; height: 34px; colorize: #3f6d94; } }
                                     spacing: 4px; padding-top: 20px;
-                                    Text { text: root.lang == 0 ? "Aucune dépense récente." : root.lang == 1 ? "No recent expenses." : "لا مصاريف حديثة."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
-                                    Text { text: root.lang == 0 ? "Enregistrez une dépense avec le formulaire." : root.lang == 1 ? "Record an expense with the form." : "سجّل مصروفًا بواسطة النموذج."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "No recent expenses."); color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "Record an expense with the form."); color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
                                 }
                                 for e in root.expenses: Rectangle {
                                     height: 46px; border-radius: 12px;
@@ -1984,7 +2000,7 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                     VerticalLayout {
                         padding: 24px; spacing: 12px;
-                        CardTitle { text: root.lang == 0 ? "Annonces (visibles sur le site)" : root.lang == 1 ? "Announcements (shown on the website)" : "الإعلانات (تظهر على الموقع)"; }
+                        CardTitle { text: root.tr(root.lang, "Announcements (shown on the website)"); }
                         ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                             vertical-stretch: 1;
                             VerticalLayout {
@@ -1992,8 +2008,8 @@ export component MainWindow inherits Window {
                                 if root.announcements.length == 0: VerticalLayout {
                                     HorizontalLayout { alignment: center; Image { source: @image-url("icons/megaphone.svg"); width: 34px; height: 34px; colorize: #3f6d94; } }
                                     spacing: 4px; padding-top: 20px;
-                                    Text { text: root.lang == 0 ? "Aucune annonce." : root.lang == 1 ? "No announcements." : "لا إعلانات."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
-                                    Text { text: root.lang == 0 ? "Créez une annonce avec le formulaire." : root.lang == 1 ? "Create an announcement with the form." : "أنشئ إعلانًا بواسطة النموذج."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "No announcements."); color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                    Text { text: root.tr(root.lang, "Create an announcement with the form."); color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
                                 }
                                 for a in root.announcements: Rectangle {
                                     height: 58px; border-radius: 14px;
@@ -2008,12 +2024,12 @@ export component MainWindow inherits Window {
                                         }
                                         Rectangle { horizontal-stretch: 1; background: #00000000; }
                                         Text {
-                                            text: a.published ? (root.lang == 0 ? "Publiée" : root.lang == 1 ? "Published" : "منشور") : (root.lang == 0 ? "Brouillon" : root.lang == 1 ? "Draft" : "مسودة");
+                                            text: a.published ? (root.tr(root.lang, "Published")) : (root.tr(root.lang, "Draft"));
                                             color: a.published ? #4ade80 : #94a3b8; font-size: 12px; font-weight: 700; vertical-alignment: center;
                                         }
                                         GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                             width: 120px; height: 36px;
-                                            text: a.published ? (root.lang == 0 ? "Dépublier" : root.lang == 1 ? "Unpublish" : "إلغاء النشر") : (root.lang == 0 ? "Publier" : root.lang == 1 ? "Publish" : "نشر");
+                                            text: a.published ? (root.tr(root.lang, "Unpublish")) : (root.tr(root.lang, "Publish"));
                                             clicked => { root.toggle-announcement(a.id); }
                                         }
                                     }
@@ -2027,19 +2043,19 @@ export component MainWindow inherits Window {
                     ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                         VerticalLayout {
                             padding: 24px; spacing: 12px;
-                            CardTitle { text: root.lang == 0 ? "Nouvelle annonce" : root.lang == 1 ? "New announcement" : "إعلان جديد"; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Titre (fr)" : root.lang == 1 ? "Title (FR)" : "العنوان (FR)"; placeholder: "Promo été -20%"; value <=> root.an-title-fr; }
+                            CardTitle { text: root.tr(root.lang, "New announcement"); }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Title (FR)"); placeholder: "Promo été -20%"; value <=> root.an-title-fr; }
                             Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Title (EN)"; placeholder: "Summer sale -20%"; value <=> root.an-title-en; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Texte (fr)" : root.lang == 1 ? "Body (FR)" : "النص (FR)"; placeholder: "..."; value <=> root.an-body-fr; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Body (FR)"); placeholder: "..."; value <=> root.an-body-fr; }
                             Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Body (EN)"; placeholder: "..."; value <=> root.an-body-en; }
-                            CheckBox { text: root.lang == 0 ? "Publier tout de suite" : root.lang == 1 ? "Publish now" : "انشر الآن"; checked <=> root.an-publish; }
+                            CheckBox { text: root.tr(root.lang, "Publish now"); checked <=> root.an-publish; }
                             GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                 height: 44px; primary: true;
-                                text: root.lang == 0 ? "Créer l'annonce" : root.lang == 1 ? "Create announcement" : "إنشاء إعلان";
+                                text: root.tr(root.lang, "Create announcement");
                                 clicked => { root.add-announcement(root.an-title-fr, root.an-title-en, root.an-body-fr, root.an-body-en, root.an-publish); }
                             }
                             Text {
-                                text: root.lang == 0 ? "Publiez maintenant pour la voir immédiatement sur le site (nécessite la liaison Supabase)." : root.lang == 1 ? "Publish now to see it on the website immediately (requires the Supabase link)." : "انشر الآن ليظهر على الموقع فورًا (يتطلب ربط Supabase).";
+                                text: root.tr(root.lang, "Publish now to see it on the website immediately (requires the Supabase link).");
                                 color: #7dd3fc; font-size: 12px; wrap: word-wrap;
                             }
                         }
@@ -2058,7 +2074,7 @@ export component MainWindow inherits Window {
                         background: root.settings-tab == 0 ? @linear-gradient(90deg, root.accent-light, root.accent) : #ffffff14;
                         border-width: 1px; border-color: #ffffff2b;
                         animate background { duration: 180ms; }
-                        Text { text: root.lang == 0 ? "Profil & horaires" : root.lang == 1 ? "Profile & hours" : "الملف وساعات العمل"; color: root.settings-tab == 0 ? white : #bae6fd; font-size: 13px; font-weight: 700; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; }
+                        Text { text: root.tr(root.lang, "Profile & hours"); color: root.settings-tab == 0 ? white : #bae6fd; font-size: 13px; font-weight: 700; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; }
                         TouchArea { clicked => { root.settings-tab = 0; } }
                     }
                     if root.user-role-code == "owner": Rectangle {
@@ -2074,7 +2090,7 @@ export component MainWindow inherits Window {
                         background: root.settings-tab == 2 ? @linear-gradient(90deg, root.accent-light, root.accent) : #ffffff14;
                         border-width: 1px; border-color: #ffffff2b;
                         animate background { duration: 180ms; }
-                        Text { text: root.lang == 0 ? "Équipe" : root.lang == 1 ? "Team" : "الفريق"; color: root.settings-tab == 2 ? white : #bae6fd; font-size: 13px; font-weight: 700; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; }
+                        Text { text: root.tr(root.lang, "Team"); color: root.settings-tab == 2 ? white : #bae6fd; font-size: 13px; font-weight: 700; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; }
                         TouchArea { clicked => { root.settings-tab = 2; } }
                     }
                     Rectangle {
@@ -2082,7 +2098,7 @@ export component MainWindow inherits Window {
                         background: root.settings-tab == 3 ? @linear-gradient(90deg, root.accent-light, root.accent) : #ffffff14;
                         border-width: 1px; border-color: #ffffff2b;
                         animate background { duration: 180ms; }
-                        Text { text: root.lang == 0 ? "Sauvegarde" : root.lang == 1 ? "Backup" : "نسخة احتياطية"; color: root.settings-tab == 3 ? white : #bae6fd; font-size: 13px; font-weight: 700; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; }
+                        Text { text: root.tr(root.lang, "Backup"); color: root.settings-tab == 3 ? white : #bae6fd; font-size: 13px; font-weight: 700; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; }
                         TouchArea { clicked => { root.settings-tab = 3; } }
                     }
                 }
@@ -2092,48 +2108,68 @@ export component MainWindow inherits Window {
                     if root.settings-tab == 0: GlassCard {
                         VerticalLayout {
                             padding: 24px; spacing: 14px;
-                            CardTitle { text: root.lang == 0 ? "Profil de la salle & horaires" : root.lang == 1 ? "Gym profile & hours" : "ملف القاعة وساعات العمل"; }
+                            CardTitle { text: root.tr(root.lang, "Gym profile & hours"); }
                             HorizontalLayout {
                                 spacing: 10px;
-                                Rectangle { horizontal-stretch: 2; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Nom de la salle" : root.lang == 1 ? "Gym name" : "اسم القاعة"; value <=> root.s-name; } }
-                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Téléphone" : root.lang == 1 ? "Phone" : "الهاتف"; value <=> root.s-phone; } }
+                                Rectangle { horizontal-stretch: 2; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Gym name"); value <=> root.s-name; } }
+                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Phone"); value <=> root.s-phone; } }
                                 Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "WhatsApp"; value <=> root.s-whatsapp; } }
                             }
                             HorizontalLayout {
                                 spacing: 10px;
-                                Rectangle { horizontal-stretch: 2; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Adresse" : root.lang == 1 ? "Address" : "العنوان"; value <=> root.s-address; } }
-                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Ouverture" : root.lang == 1 ? "Opens at" : "يُفتح على"; placeholder: "06:00"; value <=> root.s-opens; } }
-                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Fermeture" : root.lang == 1 ? "Closes at" : "يُغلق على"; placeholder: "22:00"; value <=> root.s-closes; } }
+                                Rectangle { horizontal-stretch: 2; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Address"); value <=> root.s-address; } }
+                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Opens at"); placeholder: "06:00"; value <=> root.s-opens; } }
+                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Closes at"); placeholder: "22:00"; value <=> root.s-closes; } }
                             }
                             HorizontalLayout {
                                 spacing: 10px;
-                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Devise" : root.lang == 1 ? "Currency" : "العملة"; placeholder: "DZD"; value <=> root.s-currency; } }
-                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Couleur principale" : root.lang == 1 ? "Primary color" : "اللون الأساسي"; placeholder: "#0EA5E9"; value <=> root.s-color; } }
+                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Currency"); placeholder: "DZD"; value <=> root.s-currency; } }
+                                Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Primary color"); placeholder: "#0EA5E9"; value <=> root.s-color; } }
                                 Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Instagram"; value <=> root.s-instagram; } }
                                 Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Facebook"; value <=> root.s-facebook; } }
                             }
                             HorizontalLayout {
                                 spacing: 10px;
-                                Text { text: root.lang == 0 ? "Thèmes rapides" : root.lang == 1 ? "Quick themes" : "سمات سريعة"; color: #e0f2fe; font-size: 12px; font-weight: 600; vertical-alignment: center; }
+                                Rectangle { horizontal-stretch: 3; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Online payment link"); placeholder: "https://buy.stripe.com/…"; value <=> root.s-payment-link; } }
+                            }
+                            VerticalLayout {
+                                spacing: 8px;
+                                Text { text: root.tr(root.lang, "Branches"); color: #e0f2fe; font-size: 13px; font-weight: 700; }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    Rectangle { horizontal-stretch: 2; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Branch name"); value <=> root.s-branch-name; } }
+                                    Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "City"); value <=> root.s-branch-city; } }
+                                    GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 150px; height: 38px; text: root.tr(root.lang, "Add branch"); clicked => { root.add-branch(); } }
+                                }
+                                for b in root.branches-list: HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { text: b.name + (b.city == "" ? "" : " — " + b.city) + (b.active ? "  [actuel]" : "") + (b.main ? "  [principal]" : ""); color: white; font-size: 13px; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
+                                    GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 110px; height: 34px; text: root.tr(root.lang, "Use"); clicked => { root.use-branch(b.id); } }
+                                    GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 110px; height: 34px; text: root.tr(root.lang, "Main"); clicked => { root.main-branch(b.id); } }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Text { text: root.tr(root.lang, "Quick themes"); color: #e0f2fe; font-size: 12px; font-weight: 600; vertical-alignment: center; }
                                 Rectangle { width: 34px; height: 34px; border-radius: 17px; background: #0a84ff; border-width: root.s-color == "#0a84ff" ? 2.5px : 0px; border-color: #ffffff; drop-shadow-blur: 10px; drop-shadow-color: #00000040; TouchArea { clicked => { root.s-color = "#0a84ff"; } } }
                                 Rectangle { width: 34px; height: 34px; border-radius: 17px; background: #06b6d4; border-width: root.s-color == "#06b6d4" ? 2.5px : 0px; border-color: #ffffff; drop-shadow-blur: 10px; drop-shadow-color: #00000040; TouchArea { clicked => { root.s-color = "#06b6d4"; } } }
                                 Rectangle { width: 34px; height: 34px; border-radius: 17px; background: #7c3aed; border-width: root.s-color == "#7c3aed" ? 2.5px : 0px; border-color: #ffffff; drop-shadow-blur: 10px; drop-shadow-color: #00000040; TouchArea { clicked => { root.s-color = "#7c3aed"; } } }
                                 Rectangle { width: 34px; height: 34px; border-radius: 17px; background: #16a34a; border-width: root.s-color == "#16a34a" ? 2.5px : 0px; border-color: #ffffff; drop-shadow-blur: 10px; drop-shadow-color: #00000040; TouchArea { clicked => { root.s-color = "#16a34a"; } } }
                                 Rectangle { width: 34px; height: 34px; border-radius: 17px; background: #ea580c; border-width: root.s-color == "#ea580c" ? 2.5px : 0px; border-color: #ffffff; drop-shadow-blur: 10px; drop-shadow-color: #00000040; TouchArea { clicked => { root.s-color = "#ea580c"; } } }
                                 Rectangle { width: 34px; height: 34px; border-radius: 17px; background: #e11d48; border-width: root.s-color == "#e11d48" ? 2.5px : 0px; border-color: #ffffff; drop-shadow-blur: 10px; drop-shadow-color: #00000040; TouchArea { clicked => { root.s-color = "#e11d48"; } } }
-                                Text { text: root.lang == 0 ? "(puis Enregistrer)" : root.lang == 1 ? "(then Save)" : "(ثم احفظ)"; color: #7dd3fc; font-size: 12px; vertical-alignment: center; }
+                                Text { text: root.tr(root.lang, "(then Save)"); color: #7dd3fc; font-size: 12px; vertical-alignment: center; }
                             }
                             HorizontalLayout {
                                 spacing: 10px;
-                                Rectangle { horizontal-stretch: 2; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Lien Google Maps" : root.lang == 1 ? "Google Maps link" : "رابط خرائط Google"; value <=> root.s-maps; } }
+                                Rectangle { horizontal-stretch: 2; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Google Maps link"); value <=> root.s-maps; } }
                                 VerticalLayout {
                                     spacing: 4px;
-                                    Text { text: root.lang == 0 ? "Langue de l'interface" : root.lang == 1 ? "Interface language" : "لغة الواجهة"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                                    Text { text: root.tr(root.lang, "Interface language"); color: #e0f2fe; font-size: 12px; font-weight: 600; }
                                     ComboBox { height: 42px; model: ["Français", "English"]; current-index <=> root.s-language; }
                                     HorizontalLayout {
                                         spacing: 8px;
-                                        Text { text: root.lang == 0 ? "Affichage compact" : root.lang == 1 ? "Compact display" : "العرض المضغوط"; color: #e0f2fe; font-size: 12px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
-                                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 90px; height: 34px; text: root.compact-mode ? (root.lang == 0 ? "Oui" : root.lang == 1 ? "Yes" : "نعم") : (root.lang == 0 ? "Non" : root.lang == 1 ? "No" : "لا"); clicked => { root.toggle-density(); } }
+                                        Text { text: root.tr(root.lang, "Compact display"); color: #e0f2fe; font-size: 12px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
+                                        GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 90px; height: 34px; text: root.compact-mode ? (root.tr(root.lang, "Yes")) : (root.tr(root.lang, "No")); clicked => { root.toggle-density(); } }
                                     }
                                 }
                             }
@@ -2141,22 +2177,22 @@ export component MainWindow inherits Window {
                                 spacing: 10px;
                                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 44px; primary: true; horizontal-stretch: 1;
-                                    text: root.lang == 0 ? "Enregistrer les paramètres" : root.lang == 1 ? "Save settings" : "حفظ الإعدادات";
+                                    text: root.tr(root.lang, "Save settings");
                                     clicked => { root.save-settings(); }
                                 }
                                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 44px; horizontal-stretch: 1;
-                                    text: root.lang == 0 ? "Marquer OUVERT (site)" : root.lang == 1 ? "Mark OPEN (website)" : "تعليم كمفتوح (الموقع)";
+                                    text: root.tr(root.lang, "Mark OPEN (website)");
                                     clicked => { root.set-open-bool(true); }
                                 }
                                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 44px; horizontal-stretch: 1;
-                                    text: root.lang == 0 ? "Marquer FERMÉ (site)" : root.lang == 1 ? "Mark CLOSED (website)" : "تعليم كمغلق (الموقع)";
+                                    text: root.tr(root.lang, "Mark CLOSED (website)");
                                     clicked => { root.set-open-bool(false); }
                                 }
                             }
-                            Text { text: root.lang == 0 ? "État actuel sur le site : " : root.lang == 1 ? "Current status on the website: " : "الحالة الحالية على الموقع: "; color: #7dd3fc; font-size: 13px; }
-                            Text { text: root.is-open-effective ? (root.lang == 0 ? "Ouvert" : root.lang == 1 ? "Open" : "مفتوح") : (root.lang == 0 ? "Fermé" : root.lang == 1 ? "Closed" : "مغلق"); color: root.is-open-effective ? #4ade80 : #f87171; font-size: 16px; font-weight: 800; }
+                            Text { text: root.tr(root.lang, "Current status on the website: "); color: #7dd3fc; font-size: 13px; }
+                            Text { text: root.is-open-effective ? (root.tr(root.lang, "Open")) : (root.tr(root.lang, "Closed")); color: root.is-open-effective ? #4ade80 : #f87171; font-size: 16px; font-weight: 800; }
                         }
                     }
                     if root.settings-tab == 1 && root.user-role-code == "owner": GlassCard {
@@ -2164,22 +2200,22 @@ export component MainWindow inherits Window {
                             padding: 24px; spacing: 14px;
                             CardTitle { text: "Supabase (synchronisation & récupération)"; }
                             Text {
-                                text: root.lang == 0 ? "1) Créez un projet sur supabase.com  2) SQL Editor : collez supabase/schema.sql puis Run  3) Copiez URL + clés (Settings → API) ici." : root.lang == 1 ? "1) Create a project on supabase.com  2) SQL Editor: paste supabase/schema.sql then Run  3) Copy URL + keys (Settings → API) here." : "1) أنشئ مشروعًا على supabase.com  2) في محرر SQL: الصق supabase/schema.sql ثم Run  3) انسخ الرابط والمفاتيح (Settings → API) هنا.";
+                                text: root.tr(root.lang, "1) Create a project on supabase.com  2) SQL Editor: paste supabase/schema.sql then Run  3) Copy URL + keys (Settings → API) here.");
                                 color: #bae6fd; font-size: 13px; wrap: word-wrap;
                             }
                             Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Project URL"; placeholder: "https://xxxx.supabase.co"; value <=> root.sb-url; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Clé service_role (PC uniquement)" : root.lang == 1 ? "service_role key (PC only)" : "مفتاح service_role (للPC فقط)"; placeholder: "eyJ..."; password: true; value <=> root.sb-service; }
-                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Clé anon (pour le site)" : root.lang == 1 ? "anon key (for the website)" : "مفتاح anon (للموقع)"; placeholder: "eyJ..."; password: true; value <=> root.sb-anon; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "service_role key (PC only)"); placeholder: "eyJ..."; password: true; value <=> root.sb-service; }
+                            Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "anon key (for the website)"); placeholder: "eyJ..."; password: true; value <=> root.sb-anon; }
                             HorizontalLayout {
                                 spacing: 10px;
                                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 44px; horizontal-stretch: 1;
-                                    text: root.lang == 0 ? "Tester la connexion" : root.lang == 1 ? "Test connection" : "اختبار الاتصال";
+                                    text: root.tr(root.lang, "Test connection");
                                     clicked => { root.test-supabase(root.sb-url, root.sb-service, root.sb-anon); }
                                 }
                                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 44px; primary: true; horizontal-stretch: 1;
-                                    text: root.lang == 0 ? "Lier la base et synchroniser" : root.lang == 1 ? "Link database and sync" : "ربط القاعدة والمزامنة";
+                                    text: root.tr(root.lang, "Link database and sync");
                                     clicked => { root.link-supabase(root.sb-url, root.sb-service, root.sb-anon); }
                                 }
                             }
@@ -2192,7 +2228,7 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1; min-width: 252px;
                             VerticalLayout {
                                 padding: 24px; spacing: 12px;
-                                CardTitle { text: root.lang == 0 ? "Utilisateurs & rôles" : root.lang == 1 ? "Users & roles" : "المستخدمون والأدوار"; }
+                                CardTitle { text: root.tr(root.lang, "Users & roles"); }
                                 ScrollView { horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                                     height: 176px;
                                     VerticalLayout {
@@ -2200,8 +2236,8 @@ export component MainWindow inherits Window {
                                         if root.users.length == 0: VerticalLayout {
                                             HorizontalLayout { alignment: center; Image { source: @image-url("icons/shield.svg"); width: 34px; height: 34px; colorize: #3f6d94; } }
                                             spacing: 4px; padding-top: 20px;
-                                            Text { text: root.lang == 0 ? "Aucun utilisateur." : root.lang == 1 ? "No users." : "لا مستخدمين."; color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
-                                            Text { text: root.lang == 0 ? "Créez un nouvel utilisateur ci-dessous." : root.lang == 1 ? "Create a new user below." : "أنشئ مستخدمًا جديدًا أدناه."; color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                            Text { text: root.tr(root.lang, "No users."); color: #7dd3fc; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+                                            Text { text: root.tr(root.lang, "Create a new user below."); color: #64748b; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
                                         }
                                         for u in root.users: Rectangle {
                                             height: 48px; border-radius: 12px;
@@ -2218,32 +2254,32 @@ export component MainWindow inherits Window {
                                                     Text { text: u.email == "" ? "PIN" : u.email; color: #7dd3fc; font-size: 11px; }
                                                 }
                                                 Text {
-                                                    text: u.role == "owner" ? (root.lang == 0 ? "Propriétaire" : root.lang == 1 ? "Owner" : "مالك") : u.role == "manager" ? "Manager" : (root.lang == 0 ? "Employé" : root.lang == 1 ? "Staff" : "موظف");
+                                                    text: u.role == "owner" ? (root.tr(root.lang, "Owner")) : u.role == "manager" ? "Manager" : (root.tr(root.lang, "Staff"));
                                                     color: #bae6fd; font-size: 12px; font-weight: 700; vertical-alignment: center;
                                                 }
-                                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 104px; height: 34px; text: u.active ? (root.lang == 0 ? "Désactiver" : root.lang == 1 ? "Disable" : "تعطيل") : (root.lang == 0 ? "Activer" : root.lang == 1 ? "Enable" : "تفعيل"); clicked => { root.toggle-user(u.id, !u.active); } }
+                                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 104px; height: 34px; text: u.active ? (root.tr(root.lang, "Disable")) : (root.tr(root.lang, "Enable")); clicked => { root.toggle-user(u.id, !u.active); } }
                                             }
                                         }
                                     }
                                 }
                                 Rectangle { height: 1px; background: #ffffff42; }
-                                CardTitle { text: root.lang == 0 ? "Nouvel utilisateur" : root.lang == 1 ? "New user" : "مستخدم جديد"; }
-                                Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Nom complet" : root.lang == 1 ? "Full name" : "الاسم الكامل"; placeholder: "Sofiane M."; value <=> root.us-name; }
-                                Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "E-mail (connexion)" : root.lang == 1 ? "Email (sign-in)" : "البريد (تسجيل الدخول)"; placeholder: "manager@gymflow.app"; value <=> root.us-email; }
+                                CardTitle { text: root.tr(root.lang, "New user"); }
+                                Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Full name"); placeholder: "Sofiane M."; value <=> root.us-name; }
+                                Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Email (sign-in)"); placeholder: "manager@gymflow.app"; value <=> root.us-email; }
                                 HorizontalLayout {
                                     spacing: 8px;
-                                    Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Mot de passe" : root.lang == 1 ? "Password" : "كلمة المرور"; placeholder: "••••••••"; password: true; value <=> root.us-pass; } }
+                                    Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Password"); placeholder: "••••••••"; password: true; value <=> root.us-pass; } }
                                     Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "PIN (optionnel)"; placeholder: "1234"; password: true; value <=> root.us-pin; } }
                                 }
-                                Text { text: root.lang == 0 ? "Rôle" : root.lang == 1 ? "Role" : "الدور"; color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                                Text { text: root.tr(root.lang, "Role"); color: #e0f2fe; font-size: 12px; font-weight: 600; }
                                 ComboBox { height: 42px; model: root.roles-model; current-index <=> root.us-role; }
                                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 44px; primary: true;
-                                    text: root.lang == 0 ? "Créer l'utilisateur" : root.lang == 1 ? "Create user" : "إنشاء مستخدم";
+                                    text: root.tr(root.lang, "Create user");
                                     clicked => { root.add-user(root.us-name, root.us-email, root.us-pass, root.us-pin, root.us-role); }
                                 }
                                 Text {
-                                    text: root.lang == 0 ? "Manager : tout sauf les utilisateurs, le lien Supabase et la restauration. Employé : présences, paiements et boutique uniquement." : root.lang == 1 ? "Manager: everything except users, Supabase linking and restore. Staff: check-ins, payments and shop only." : "المدير: كل شيء عدا المستخدمين وربط Supabase والاستعادة. الموظف: الحضور والمدفوعات والمتجر فقط.";
+                                    text: root.tr(root.lang, "Manager: everything except users, Supabase linking and restore. Staff: check-ins, payments and shop only.");
                                     color: #7dd3fc; font-size: 12px; wrap: word-wrap;
                                 }
                             }
@@ -2252,38 +2288,43 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1; min-width: 252px;
                             VerticalLayout {
                                 padding: 24px; spacing: 14px;
-                                CardTitle { text: root.lang == 0 ? "Sauvegarde locale" : root.lang == 1 ? "Local backup" : "نسخة محلية"; }
+                                CardTitle { text: root.tr(root.lang, "Local backup"); }
                                 Text {
-                                    text: root.lang == 0 ? "Copie complète de la base locale (.db) dans le dossier GymFlow\\backups." : root.lang == 1 ? "Full copy of the local database (.db) into the GymFlow\\backups folder." : "نسخة كاملة من قاعدة البيانات المحلية في مجلد النسخ الاحتياطي GymFlow.";
+                                    text: root.tr(root.lang, "Full copy of the local database (.db) into the GymFlow\\backups folder.");
                                     color: #bae6fd; font-size: 13px; wrap: word-wrap;
                                 }
                                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 42px; primary: true;
-                                    text: root.lang == 0 ? "Créer une sauvegarde" : root.lang == 1 ? "Create backup" : "إنشاء نسخة احتياطية";
+                                    text: root.tr(root.lang, "Create backup");
                                     clicked => { root.export-backup(); }
                                 }
                                 Text { text: root.backup-path; color: #86efac; font-size: 12px; }
                                 Rectangle { height: 1px; background: #ffffff42; }
-                                Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Restaurer depuis un fichier (.db)" : root.lang == 1 ? "Restore from a (.db) file" : "الاستعادة من ملف (.db)"; placeholder: "C:\\Users\\...\\gymflow-backup-....db"; value <=> root.bk-path; }
+                                Field { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Restore from a (.db) file"); placeholder: "C:\\Users\\...\\gymflow-backup-....db"; value <=> root.bk-path; }
                                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 42px;
-                                    text: root.lang == 0 ? "Restaurer cette sauvegarde" : root.lang == 1 ? "Restore this backup" : "استعادة هذه النسخة";
+                                    text: root.tr(root.lang, "Restore this backup");
                                     clicked => { root.restore-backup(root.bk-path); }
                                 }
                                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 42px;
-                                    text: root.lang == 0 ? "Charger les donnees de demonstration" : root.lang == 1 ? "Load demo data" : "تحميل البيانات التجريبية";
+                                    text: root.tr(root.lang, "Load demo data");
                                     clicked => { root.seed-demo(); }
                                 }
                                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 42px;
-                                    text: root.lang == 0 ? "Rapport de diagnostic" : root.lang == 1 ? "Diagnostics report" : "تقرير التشخيص";
+                                    text: root.tr(root.lang, "Diagnostics report");
                                     clicked => { root.diagnostics(); }
                                 }
                                 GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                                     height: 42px;
-                                    text: root.lang == 0 ? "Vérifier les mises à jour" : root.lang == 1 ? "Check for updates" : "التحقق من التحديثات";
-                                    clicked => { root.open-url("https://github.com/userkxm00/gym/releases/latest"); }
+                                    text: root.tr(root.lang, "Download & install update");
+                                    clicked => { root.install-update(); }
+                                }
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
+                                    height: 42px;
+                                    text: root.tr(root.lang, "Anonymous crash reports") + (root.crash-optin ? " : ON" : " : OFF");
+                                    clicked => { root.toggle-crash(); }
                                 }
                             }
                         }
@@ -2304,20 +2345,20 @@ export component MainWindow inherits Window {
                     GlassCard {
                         VerticalLayout {
                             padding: 24px; spacing: 12px;
-                            CardTitle { text: root.lang == 0 ? "Exports CSV" : root.lang == 1 ? "CSV exports" : "تصدير CSV"; }
+                            CardTitle { text: root.tr(root.lang, "CSV exports"); }
                             HorizontalLayout {
                                 spacing: 8px;
-                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; horizontal-stretch: 1; text: root.lang == 0 ? "Membres" : root.lang == 1 ? "Members" : "الأعضاء"; clicked => { root.export-csv(0); } }
-                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; horizontal-stretch: 1; text: root.lang == 0 ? "Paiements" : root.lang == 1 ? "Payments" : "المدفوعات"; clicked => { root.export-csv(1); } }
-                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; horizontal-stretch: 1; text: root.lang == 0 ? "Ventes" : root.lang == 1 ? "Sales" : "المبيعات"; clicked => { root.export-csv(2); } }
-                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; horizontal-stretch: 1; text: root.lang == 0 ? "Dépenses" : root.lang == 1 ? "Expenses" : "المصاريف"; clicked => { root.export-csv(3); } }
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; horizontal-stretch: 1; text: root.tr(root.lang, "Members"); clicked => { root.export-csv(0); } }
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; horizontal-stretch: 1; text: root.tr(root.lang, "Payments"); clicked => { root.export-csv(1); } }
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; horizontal-stretch: 1; text: root.tr(root.lang, "Sales"); clicked => { root.export-csv(2); } }
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; height: 40px; horizontal-stretch: 1; text: root.tr(root.lang, "Expenses"); clicked => { root.export-csv(3); } }
                             }
                         }
                     }
                     GlassCard {
                         VerticalLayout {
                             padding: 24px; spacing: 12px;
-                            CardTitle { text: root.lang == 0 ? "Revenus — 6 derniers mois" : root.lang == 1 ? "Revenue — last 6 months" : "المداخيل — آخر 6 أشهر"; }
+                            CardTitle { text: root.tr(root.lang, "Revenue — last 6 months"); }
                             Rectangle {
                                 height: 170px;
                                 HorizontalLayout {
@@ -2342,40 +2383,53 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1;
                             VerticalLayout {
                                 padding: 24px; spacing: 10px;
-                                CardTitle { text: root.lang == 0 ? "Meilleurs produits" : root.lang == 1 ? "Top products" : "أفضل المنتجات"; }
+                                CardTitle { text: root.tr(root.lang, "Top products"); }
                                 for tp in root.top-products: HorizontalLayout {
                                     spacing: 8px;
                                     Text { text: tp.name; color: white; font-size: 13px; horizontal-stretch: 1; overflow: elide; }
                                     Text { text: "×" + tp.val; color: #7dd3fc; font-size: 13px; font-weight: 600; }
                                     Text { text: tp.sub; color: #4ade80; font-size: 13px; font-weight: 700; }
                                 }
-                                if root.top-products.length == 0: Text { text: root.lang == 0 ? "Aucune vente pour le moment." : root.lang == 1 ? "No sales yet." : "لا مبيعات بعد."; color: #7dd3fc; font-size: 13px; }
+                                if root.top-products.length == 0: Text { text: root.tr(root.lang, "No sales yet."); color: #7dd3fc; font-size: 13px; }
                             }
                         }
                         GlassCard {
                             horizontal-stretch: 1;
                             VerticalLayout {
                                 padding: 24px; spacing: 10px;
-                                CardTitle { text: root.lang == 0 ? "Formules populaires" : root.lang == 1 ? "Top plans" : "أفضل الخطط"; }
+                                CardTitle { text: root.tr(root.lang, "Top plans"); }
                                 for tp in root.top-plans: HorizontalLayout {
                                     spacing: 8px;
                                     Text { text: tp.name; color: white; font-size: 13px; horizontal-stretch: 1; overflow: elide; }
                                     Text { text: tp.val; color: #7dd3fc; font-size: 13px; font-weight: 600; }
                                 }
-                                if root.top-plans.length == 0: Text { text: root.lang == 0 ? "Aucun abonnement pour le moment." : root.lang == 1 ? "No subscriptions yet." : "لا اشتراكات بعد."; color: #7dd3fc; font-size: 13px; }
+                                if root.top-plans.length == 0: Text { text: root.tr(root.lang, "No subscriptions yet."); color: #7dd3fc; font-size: 13px; }
+                            }
+                        }
+                        GlassCard {
+                            horizontal-stretch: 1;
+                            VerticalLayout {
+                                padding: 24px; spacing: 10px;
+                                CardTitle { text: root.tr(root.lang, "Revenue by branch"); }
+                                for br in root.branch-revs: HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { text: br.name; color: white; font-size: 13px; horizontal-stretch: 1; overflow: elide; }
+                                    Text { text: br.val; color: #4ade80; font-size: 13px; font-weight: 700; }
+                                }
+                                if root.branch-revs.length == 0: Text { text: root.tr(root.lang, "No payments yet."); color: #7dd3fc; font-size: 13px; }
                             }
                         }
                     }
                     GlassCard {
                         VerticalLayout {
                             padding: 24px; spacing: 10px;
-                            CardTitle { text: root.lang == 0 ? "Ventes par employé" : root.lang == 1 ? "Sales by staff" : "مبيعات الموظفين"; }
+                            CardTitle { text: root.tr(root.lang, "Sales by staff"); }
                             for tp in root.top-staff: HorizontalLayout {
                                 spacing: 8px;
                                 Text { text: tp.name; color: white; font-size: 13px; horizontal-stretch: 1; overflow: elide; }
                                 Text { text: tp.val; color: #4ade80; font-size: 13px; font-weight: 700; }
                             }
-                            if root.top-staff.length == 0: Text { text: root.lang == 0 ? "Aucune vente enregistrée." : root.lang == 1 ? "No sales recorded." : "لا مبيعات مسجلة."; color: #7dd3fc; font-size: 13px; }
+                            if root.top-staff.length == 0: Text { text: root.tr(root.lang, "No sales recorded."); color: #7dd3fc; font-size: 13px; }
                         }
                     }
                 }
@@ -2389,7 +2443,7 @@ export component MainWindow inherits Window {
                     GlassCard {
                         VerticalLayout {
                             padding: 24px; spacing: 8px;
-                            CardTitle { text: root.lang == 0 ? "Journal d'audit (récents)" : root.lang == 1 ? "Audit log (recent)" : "سجل التدقيق (الأحدث)"; }
+                            CardTitle { text: root.tr(root.lang, "Audit log (recent)"); }
                             for a in root.audit-items: HorizontalLayout {
                                 spacing: 8px;
                                 Text { text: a.at; color: #7dd3fc; font-size: 12px; width: 155px; overflow: elide; }
@@ -2397,7 +2451,7 @@ export component MainWindow inherits Window {
                                 Text { text: a.action; color: root.accent-light; font-size: 13px; font-weight: 600; horizontal-stretch: 1; overflow: elide; }
                                 Text { text: a.entity; color: #64748b; font-size: 12px; }
                             }
-                            if root.audit-items.length == 0: Text { text: root.lang == 0 ? "Aucune entrée pour le moment." : root.lang == 1 ? "No entries yet." : "لا إدخالات بعد."; color: #7dd3fc; font-size: 13px; }
+                            if root.audit-items.length == 0: Text { text: root.tr(root.lang, "No entries yet."); color: #7dd3fc; font-size: 13px; }
                         }
                     }
                 }
@@ -2411,7 +2465,7 @@ export component MainWindow inherits Window {
                     GlassCard {
                         VerticalLayout {
                             padding: 24px; spacing: 10px;
-                            CardTitle { text: root.lang == 0 ? "Réservations du site" : root.lang == 1 ? "Website bookings" : "حجوزات الموقع"; }
+                            CardTitle { text: root.tr(root.lang, "Website bookings"); }
                             for b in root.bookings-items: Rectangle {
                                 border-radius: 12px;
                                 background: b.status == "new" ? #0ea5e933 : #ffffff14;
@@ -2423,7 +2477,7 @@ export component MainWindow inherits Window {
                                         Text { text: b.name + (b.class-title != "" ? " · " + b.class-title : ""); color: white; font-size: 14px; font-weight: 700; overflow: elide; }
                                         Text { text: b.phone + (b.date != "" ? " · " + b.date : "") + (b.message != "" ? " · " + b.message : ""); color: #bae6fd; font-size: 12px; overflow: elide; }
                                     }
-                                    Text { text: b.kind == "class" ? (root.lang == 0 ? "Séance" : root.lang == 1 ? "Class" : "حصة") : (root.lang == 0 ? "Essai" : root.lang == 1 ? "Trial" : "تجريبية"); color: #7dd3fc; font-size: 12px; vertical-alignment: center; }
+                                    Text { text: b.kind == "class" ? (root.tr(root.lang, "Class")) : (root.tr(root.lang, "Trial")); color: #7dd3fc; font-size: 12px; vertical-alignment: center; }
                                     if b.wa != "": Rectangle {
                                         width: 34px; height: 34px; border-radius: 9px;
                                         background: #22c55e26; border-width: 1px; border-color: #22c55e66;
@@ -2431,12 +2485,12 @@ export component MainWindow inherits Window {
                                         Image { source: @image-url("icons/whatsapp.svg"); width: 18px; height: 18px; x: 8px; y: 8px; colorize: #4ade80; }
                                         TouchArea { clicked => { root.open-url(b.wa); } }
                                     }
-                                    if b.status == "new": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 96px; height: 34px; primary: true; text: root.lang == 0 ? "Traité" : root.lang == 1 ? "Done" : "تم"; clicked => { root.set-booking-status(b.id, "done"); } }
-                                    if b.status == "new": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 86px; height: 34px; text: root.lang == 0 ? "Annuler" : root.lang == 1 ? "Cancel" : "إلغاء"; clicked => { root.set-booking-status(b.id, "cancelled"); } }
-                                    if b.status != "new": Text { text: b.status == "done" ? (root.lang == 0 ? "Traité" : root.lang == 1 ? "Done" : "تم") : (root.lang == 0 ? "Annulé" : root.lang == 1 ? "Cancelled" : "ملغي"); color: #64748b; font-size: 12px; vertical-alignment: center; }
+                                    if b.status == "new": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 96px; height: 34px; primary: true; text: root.tr(root.lang, "Done"); clicked => { root.set-booking-status(b.id, "done"); } }
+                                    if b.status == "new": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 86px; height: 34px; text: root.tr(root.lang, "Cancel"); clicked => { root.set-booking-status(b.id, "cancelled"); } }
+                                    if b.status != "new": Text { text: b.status == "done" ? (root.tr(root.lang, "Done")) : (root.tr(root.lang, "Cancelled")); color: #64748b; font-size: 12px; vertical-alignment: center; }
                                 }
                             }
-                            if root.bookings-items.length == 0: Text { text: root.lang == 0 ? "Aucune réservation pour le moment. Les demandes du site apparaîtront ici après synchronisation." : root.lang == 1 ? "No bookings yet. Website requests will appear here after sync." : "لا حجوزات بعد. ستظهر طلبات الموقع هنا بعد المزامنة."; color: #7dd3fc; font-size: 13px; wrap: word-wrap; }
+                            if root.bookings-items.length == 0: Text { text: root.tr(root.lang, "No bookings yet. Website requests will appear here after sync."); color: #7dd3fc; font-size: 13px; wrap: word-wrap; }
                         }
                     }
                 }
@@ -2494,19 +2548,19 @@ export component MainWindow inherits Window {
             VerticalLayout {
                 padding: 16px;
                 spacing: 10px;
-                Text { text: root.lang == 0 ? "Aller à…" : root.lang == 1 ? "Go to…" : "الانتقال إلى…"; color: white; font-size: 15px; font-weight: 700; }
+                Text { text: root.tr(root.lang, "Go to…"); color: white; font-size: 15px; font-weight: 700; }
                 GTextField {
                     accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                     auto-focus: true;
                     capture-arrows: true;
                     height: 42px;
                     arrow-key(down) => { root.palette-move(down); }
-                    placeholder-text: root.lang == 0 ? "Rechercher une page ou une action…" : root.lang == 1 ? "Search a page or an action…" : "ابحث عن صفحة أو إجراء…";
+                    placeholder-text: root.tr(root.lang, "Search a page or an action…");
                     text <=> root.palette-query;
                     edited => { root.palette-sel = 0; root.palette-search(self.text); }
                     accepted => { root.palette-accept(); }
                 }
-                if root.palette-items.length == 0: Text { text: root.lang == 0 ? "Aucun résultat." : root.lang == 1 ? "No results." : "لا نتائج."; color: #7dd3fc; font-size: 13px; }
+                if root.palette-items.length == 0: Text { text: root.tr(root.lang, "No results."); color: #7dd3fc; font-size: 13px; }
                 for it[i] in root.palette-items: Rectangle {
                     height: 44px;
                     border-radius: 11px;
@@ -2524,7 +2578,7 @@ export component MainWindow inherits Window {
                     }
                     pta := TouchArea { clicked => { root.palette-sel = i; root.palette-go(it.page, it.act); } }
                 }
-                Text { text: root.lang == 0 ? "↑↓ naviguer · Entrée : ouvrir · Échap : fermer" : root.lang == 1 ? "↑↓ navigate · Enter: open · Esc: close" : "الأسهم للتنقل · Enter للفتح · Esc للإغلاق"; color: #5b829e; font-size: 11px; }
+                Text { text: root.tr(root.lang, "↑↓ navigate · Enter: open · Esc: close"); color: #5b829e; font-size: 11px; }
             }
         }
     }
@@ -2545,11 +2599,11 @@ export component MainWindow inherits Window {
                     VerticalLayout {
                         padding: 28px; spacing: 14px;
                         HorizontalLayout { alignment: center; Image { source: @image-url("icons/lock.svg"); width: 34px; height: 34px; colorize: root.accent-light; } }
-                        Text { text: root.lang == 0 ? "Session verrouillée" : root.lang == 1 ? "Session locked" : "الجلسة مقفلة"; color: white; font-size: 19px; font-weight: 800; horizontal-alignment: center; }
+                        Text { text: root.tr(root.lang, "Session locked"); color: white; font-size: 19px; font-weight: 800; horizontal-alignment: center; }
                         lk-f := Field {
                             accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                             auto-focus: true;
-                            label: root.lang == 0 ? "Mot de passe" : root.lang == 1 ? "Password" : "كلمة المرور";
+                            label: root.tr(root.lang, "Password");
                             placeholder: "••••••••";
                             password: true;
                             value <=> root.lk-pass;
@@ -2557,7 +2611,7 @@ export component MainWindow inherits Window {
                         }
                         GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
                             height: 44px; primary: true;
-                            text: root.lang == 0 ? "Déverrouiller" : root.lang == 1 ? "Unlock" : "فتح القفل";
+                            text: root.tr(root.lang, "Unlock");
                             clicked => { root.unlock(root.lk-pass); }
                         }
                     }
@@ -2577,14 +2631,14 @@ export component MainWindow inherits Window {
             drop-shadow-blur: 40px; drop-shadow-color: #000000a6;
             VerticalLayout {
                 padding: 22px; spacing: 10px;
-                Text { text: root.lang == 0 ? "Raccourcis clavier" : root.lang == 1 ? "Keyboard shortcuts" : "اختصارات لوحة المفاتيح"; color: white; font-size: 16px; font-weight: 800; }
-                HorizontalLayout { spacing: 8px; Text { text: "Ctrl+K"; color: root.accent-light; font-size: 13px; font-weight: 700; width: 130px; } Text { text: root.lang == 0 ? "Palette de commandes" : root.lang == 1 ? "Command palette" : "لوحة الأوامر"; color: #e0f2fe; font-size: 13px; horizontal-stretch: 1; } }
-                HorizontalLayout { spacing: 8px; Text { text: "Ctrl+1 … 0"; color: root.accent-light; font-size: 13px; font-weight: 700; width: 130px; } Text { text: root.lang == 0 ? "Aller aux pages" : root.lang == 1 ? "Go to pages" : "الانتقال إلى الصفحات"; color: #e0f2fe; font-size: 13px; horizontal-stretch: 1; } }
-                HorizontalLayout { spacing: 8px; Text { text: "↑ ↓"; color: root.accent-light; font-size: 13px; font-weight: 700; width: 130px; } Text { text: root.lang == 0 ? "Naviguer dans la palette" : root.lang == 1 ? "Navigate in the palette" : "التنقل في لوحة الأوامر"; color: #e0f2fe; font-size: 13px; horizontal-stretch: 1; } }
-                HorizontalLayout { spacing: 8px; Text { text: "Entrée"; color: root.accent-light; font-size: 13px; font-weight: 700; width: 130px; } Text { text: root.lang == 0 ? "Ouvrir / valider" : root.lang == 1 ? "Open / confirm" : "فتح / تأكيد"; color: #e0f2fe; font-size: 13px; horizontal-stretch: 1; } }
-                HorizontalLayout { spacing: 8px; Text { text: "Ctrl+L"; color: root.accent-light; font-size: 13px; font-weight: 700; width: 130px; } Text { text: root.lang == 0 ? "Verrouiller la session" : root.lang == 1 ? "Lock the session" : "قفل الجلسة"; color: #e0f2fe; font-size: 13px; horizontal-stretch: 1; } }
-                HorizontalLayout { spacing: 8px; Text { text: "F1"; color: root.accent-light; font-size: 13px; font-weight: 700; width: 130px; } Text { text: root.lang == 0 ? "Afficher/masquer cette aide" : root.lang == 1 ? "Show/hide this help" : "إظهار/إخفاء هذه المساعدة"; color: #e0f2fe; font-size: 13px; horizontal-stretch: 1; } }
-                HorizontalLayout { spacing: 8px; Text { text: "Échap"; color: root.accent-light; font-size: 13px; font-weight: 700; width: 130px; } Text { text: root.lang == 0 ? "Fermer la palette" : root.lang == 1 ? "Close the palette" : "إغلاق لوحة الأوامر"; color: #e0f2fe; font-size: 13px; horizontal-stretch: 1; } }
+                Text { text: root.tr(root.lang, "Keyboard shortcuts"); color: white; font-size: 16px; font-weight: 800; }
+                HorizontalLayout { spacing: 8px; Text { text: "Ctrl+K"; color: root.accent-light; font-size: 13px; font-weight: 700; width: 130px; } Text { text: root.tr(root.lang, "Command palette"); color: #e0f2fe; font-size: 13px; horizontal-stretch: 1; } }
+                HorizontalLayout { spacing: 8px; Text { text: "Ctrl+1 … 0"; color: root.accent-light; font-size: 13px; font-weight: 700; width: 130px; } Text { text: root.tr(root.lang, "Go to pages"); color: #e0f2fe; font-size: 13px; horizontal-stretch: 1; } }
+                HorizontalLayout { spacing: 8px; Text { text: "↑ ↓"; color: root.accent-light; font-size: 13px; font-weight: 700; width: 130px; } Text { text: root.tr(root.lang, "Navigate in the palette"); color: #e0f2fe; font-size: 13px; horizontal-stretch: 1; } }
+                HorizontalLayout { spacing: 8px; Text { text: "Entrée"; color: root.accent-light; font-size: 13px; font-weight: 700; width: 130px; } Text { text: root.tr(root.lang, "Open / confirm"); color: #e0f2fe; font-size: 13px; horizontal-stretch: 1; } }
+                HorizontalLayout { spacing: 8px; Text { text: "Ctrl+L"; color: root.accent-light; font-size: 13px; font-weight: 700; width: 130px; } Text { text: root.tr(root.lang, "Lock the session"); color: #e0f2fe; font-size: 13px; horizontal-stretch: 1; } }
+                HorizontalLayout { spacing: 8px; Text { text: "F1"; color: root.accent-light; font-size: 13px; font-weight: 700; width: 130px; } Text { text: root.tr(root.lang, "Show/hide this help"); color: #e0f2fe; font-size: 13px; horizontal-stretch: 1; } }
+                HorizontalLayout { spacing: 8px; Text { text: "Échap"; color: root.accent-light; font-size: 13px; font-weight: 700; width: 130px; } Text { text: root.tr(root.lang, "Close the palette"); color: #e0f2fe; font-size: 13px; horizontal-stretch: 1; } }
             }
         }
     }

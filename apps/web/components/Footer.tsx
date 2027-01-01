@@ -75,7 +75,7 @@ export default function Footer({ settings }: { settings: GymSettings }) {
           <span>
             © {year} {settings.name} — {t.rights}
           </span>
-          <span>GymFlow</span>
+          <span><Link href="/privacy">{t.privacyTitle}</Link>{' · '}<Link href="/terms">{t.termsTitle}</Link>{' · '}<Link href="/support">{t.supportTitle}</Link>{' · '}GymFlow</span>
         </div>
       </div>
     </footer>

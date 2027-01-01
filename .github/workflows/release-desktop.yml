@@ -75,6 +75,21 @@ jobs:
           Write-Host "Exe collected:"
           Get-ChildItem ../../dist | Format-Table Name, Length
 
+      - name: Sign portable executable (if certificate configured)
+        if: ${{ secrets.WIN_CERT_PFX_B64 != '' }}
+        shell: pwsh
+        env:
+          WIN_CERT_PFX_B64: ${{ secrets.WIN_CERT_PFX_B64 }}
+          WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WIN_CERT_PFX_B64))
+          $signtool = Get-Command signtool -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
+          if (-not $signtool) { $signtool = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -First 1).FullName }
+          & $signtool sign /fd SHA256 /f $pfx /p $env:WIN_CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 dist/GymFlow.exe
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::signtool failed ($LASTEXITCODE)"; exit 1 }
+          Write-Host "::notice::GymFlow.exe signed"
+
       - name: Build NSIS installer (optional)
         continue-on-error: true
         working-directory: ${{ github.workspace }}
@@ -116,6 +131,22 @@ jobs:
             Copy-Item packaging/GymFlow-Setup.exe dist/GymFlow-Setup.exe
             Write-Host "Installer collected"
           }
+
+      - name: Sign installer (if certificate configured)
+        if: ${{ secrets.WIN_CERT_PFX_B64 != '' }}
+        shell: pwsh
+        env:
+          WIN_CERT_PFX_B64: ${{ secrets.WIN_CERT_PFX_B64 }}
+          WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
+        run: |
+          if (-not (Test-Path dist/GymFlow-Setup.exe)) { Write-Host "::warning::no installer to sign (NSIS step failed?)"; exit 0 }
+          $pfx = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          if (-not (Test-Path $pfx)) { [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WIN_CERT_PFX_B64)) }
+          $signtool = Get-Command signtool -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
+          if (-not $signtool) { $signtool = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -First 1).FullName }
+          & $signtool sign /fd SHA256 /f $pfx /p $env:WIN_CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 dist/GymFlow-Setup.exe
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::signtool failed ($LASTEXITCODE)"; exit 1 }
+          Write-Host "::notice::GymFlow-Setup.exe signed"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
