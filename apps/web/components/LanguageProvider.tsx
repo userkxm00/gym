@@ -24,6 +24,7 @@ export default function LanguageProvider({ children }: { children: ReactNode }) 
 
   useEffect(() => {
     document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }, [lang]);
 
   const setLang = useCallback((l: Lang) => {

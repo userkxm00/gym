@@ -1,13 +1,20 @@
-//! Tiny FR/EN localization helpers.
-//! UI labels live in Slint (ternaries on `lang`: 0 = FR, 1 = EN).
+//! Tiny FR/EN/AR localization helpers.
+//! UI labels live in Slint (ternaries on `lang`: 0 = FR, 1 = EN, 2 = AR).
 //! This module localizes Rust-side messages and formats money/dates.
 
-/// Pick the French or English string (lang: 0 = FR, 1 = EN).
-pub fn pick(lang: i32, fr: &str, en: &str) -> String {
-    if lang == 1 {
-        en.to_string()
-    } else {
-        fr.to_string()
+/// Pick the French, English or Arabic string (lang: 0 = FR, 1 = EN, 2 = AR).
+/// An empty Arabic string falls back to French.
+pub fn pick(lang: i32, fr: &str, en: &str, ar: &str) -> String {
+    match lang {
+        1 => en.to_string(),
+        2 => {
+            if ar.is_empty() {
+                fr.to_string()
+            } else {
+                ar.to_string()
+            }
+        }
+        _ => fr.to_string(),
     }
 }
 
@@ -50,5 +57,26 @@ fn group_digits(mut n: i64) -> String {
 
 /// Localize a plan name by UI language.
 pub fn plan_name(lang: i32, name_fr: &str, name_en: &str) -> String {
-    pick(lang, name_fr, name_en)
+    pick(lang, name_fr, name_en, "")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pick_three_languages() {
+        assert_eq!(pick(0, "FR", "EN", "AR"), "FR");
+        assert_eq!(pick(1, "FR", "EN", "AR"), "EN");
+        assert_eq!(pick(2, "FR", "EN", "AR"), "AR");
+        assert_eq!(pick(2, "FR", "EN", ""), "FR");
+    }
+
+    #[test]
+    fn money_grouping() {
+        assert_eq!(fmt_money(48200.0, "DA"), "48 200 DA");
+        assert_eq!(fmt_money(999.5, "DA"), "999.50 DA");
+        assert_eq!(fmt_money(-1500.0, "DA"), "-1 500 DA");
+        assert_eq!(fmt_money(0.0, "DA"), "0 DA");
+    }
 }

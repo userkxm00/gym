@@ -62,13 +62,13 @@ export default function Header({ gymName, logoUrl }: Props) {
   }, [pathname, lang]);
 
   const links = [
-    { href: '/', label: t.navHome, shortFr: 'Accueil', shortEn: 'Home', Icon: HomeIcon },
-    { href: '/check', label: t.navCheck, shortFr: 'Abonnement', shortEn: 'My sub', Icon: SearchIcon },
-    { href: '/plans', label: t.navPlans, shortFr: 'Formules', shortEn: 'Plans', Icon: CalendarIcon },
-    { href: '/trainers', label: t.navTrainers, shortFr: 'Coachs', shortEn: 'Coaches', Icon: UsersIcon },
-    { href: '/schedule', label: t.navSchedule, shortFr: 'Planning', shortEn: 'Schedule', Icon: ClockIcon },
-    { href: '/book', label: t.navBook, shortFr: 'Réserver', shortEn: 'Book', Icon: DumbbellIcon },
-    { href: '/announcements', label: t.navNews, shortFr: 'Actualités', shortEn: 'News', Icon: MegaphoneIcon },
+    { href: '/', label: t.navHome, shortFr: 'Accueil', shortEn: 'Home', shortAr: 'الرئيسية', Icon: HomeIcon },
+    { href: '/check', label: t.navCheck, shortFr: 'Abonnement', shortEn: 'My sub', shortAr: 'اشتراكي', Icon: SearchIcon },
+    { href: '/plans', label: t.navPlans, shortFr: 'Formules', shortEn: 'Plans', shortAr: 'الخطط', Icon: CalendarIcon },
+    { href: '/trainers', label: t.navTrainers, shortFr: 'Coachs', shortEn: 'Coaches', shortAr: 'المدربون', Icon: UsersIcon },
+    { href: '/schedule', label: t.navSchedule, shortFr: 'Planning', shortEn: 'Schedule', shortAr: 'الجدول', Icon: ClockIcon },
+    { href: '/book', label: t.navBook, shortFr: 'Réserver', shortEn: 'Book', shortAr: 'احجز', Icon: DumbbellIcon },
+    { href: '/announcements', label: t.navNews, shortFr: 'Actualités', shortEn: 'News', shortAr: 'الأخبار', Icon: MegaphoneIcon },
   ];
 
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname?.startsWith(href));
@@ -113,6 +113,9 @@ export default function Header({ gymName, logoUrl }: Props) {
               <button type="button" className={lang === 'en' ? 'active' : ''} onClick={() => setLang('en')}>
                 EN
               </button>
+              <button type="button" className={lang === 'ar' ? 'active' : ''} onClick={() => setLang('ar')}>
+                AR
+              </button>
             </div>
 
             <ThemeControls />
@@ -131,7 +134,7 @@ export default function Header({ gymName, logoUrl }: Props) {
         {links.map((l) => (
           <Link key={l.href} href={l.href} className={isActive(l.href) ? 'active' : undefined}>
             <l.Icon size={20} />
-            <span>{lang === 'fr' ? l.shortFr : l.shortEn}</span>
+            <span>{lang === 'fr' ? l.shortFr : lang === 'en' ? l.shortEn : l.shortAr}</span>
           </Link>
         ))}
       </nav>

@@ -382,12 +382,51 @@ impl Db {
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let path = dir.join("gymflow.db");
         let conn = Connection::open(&path).map_err(|e| e.to_string())?;
+        conn.execute_batch(
+            "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA synchronous=NORMAL;",
+        )
+        .map_err(|e| e.to_string())?;
         conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
         Ok(Db { conn })
     }
 
     pub fn db_path() -> PathBuf {
         app_data_dir().join("gymflow.db")
+    }
+
+    /// Fast integrity check on a live connection (true when SQLite says "ok").
+    pub fn integrity_ok(&self) -> bool {
+        let check: Result<String, _> = self
+            .conn
+            .query_row("PRAGMA integrity_check", [], |r| r.get(0));
+        matches!(check, Ok(v) if v == "ok")
+    }
+
+    /// Validate a backup file before restoring it: must be a readable SQLite
+    /// database passing integrity_check and containing the gym tables.
+    pub fn validate_backup(path: &std::path::Path) -> Result<(), String> {
+        let conn = Connection::open_with_flags(
+            path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )
+        .map_err(|e| format!("not a database: {e}"))?;
+        let check: String = conn
+            .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+            .map_err(|e| e.to_string())?;
+        if check != "ok" {
+            return Err(format!("integrity_check failed: {check}"));
+        }
+        let n: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='members'",
+                [],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        if n == 0 {
+            return Err("missing gym tables".to_string());
+        }
+        Ok(())
     }
 
     // -- meta ---------------------------------------------------------------
@@ -715,7 +754,7 @@ impl Db {
                     COALESCE((SELECT s.end_date FROM subscriptions s WHERE s.member_id=m.id AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1),''),
                     COALESCE((SELECT p.name_fr FROM subscriptions s LEFT JOIN plans p ON p.id=s.plan_id WHERE s.member_id=m.id AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1),''),
                     COALESCE((SELECT p.name_en FROM subscriptions s LEFT JOIN plans p ON p.id=s.plan_id WHERE s.member_id=m.id AND s.deleted_at IS NULL AND s.status<>'cancelled' ORDER BY s.end_date DESC LIMIT 1),''), COALESCE(m.photo_url,'')
-             FROM members m WHERE m.deleted_at IS NULL {where_clause} ORDER BY m.full_name LIMIT 300"
+             FROM members m WHERE m.deleted_at IS NULL {where_clause} ORDER BY m.full_name LIMIT 5000"
         );
         let mut stmt = match self.conn.prepare(&sql) {
             Ok(s) => s,
@@ -1120,7 +1159,7 @@ impl Db {
              FROM subscriptions s
              LEFT JOIN members m ON m.id=s.member_id
              LEFT JOIN plans p ON p.id=s.plan_id
-             WHERE s.deleted_at IS NULL ORDER BY s.end_date ASC LIMIT 300",
+             WHERE s.deleted_at IS NULL ORDER BY s.end_date ASC LIMIT 2000",
         ) {
             Ok(s) => s,
             Err(_) => return Vec::new(),
@@ -1817,5 +1856,60 @@ fn null_if_empty(s: &str) -> Option<String> {
         None
     } else {
         Some(t.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_db() -> Db {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(SCHEMA).unwrap();
+        Db { conn }
+    }
+
+    #[test]
+    fn member_payment_and_revenue() {
+        let db = test_db();
+        let m = db.add_member("Test Member", "0550000000", "", "owner@test").unwrap();
+        assert!(m.member_code.starts_with("GF"), "code: {}", m.member_code);
+        db.record_payment(&m.id, 1000.0, "cash", "owner@test").unwrap();
+        let s = db.stats();
+        assert_eq!(s.revenue_today, 1000.0);
+        assert_eq!(s.active_members, 0);
+    }
+
+    #[test]
+    fn sessions_gate_blocks_checkin() {
+        let db = test_db();
+        let m = db.add_member("Session Member", "0551111111", "", "owner@test").unwrap();
+        let plan = db.add_plan("Pack 1 Seance", "Pack 1 Session", 5000.0, 30, "owner@test").unwrap();
+        db.conn
+            .execute("UPDATE plans SET sessions_count=1 WHERE id=?1", params![plan])
+            .unwrap();
+        db.create_subscription(&m.id, &plan, "owner@test").unwrap();
+        assert!(db.checkin("0551111111", "owner@test").is_ok());
+        let err = db.checkin("0551111111", "owner@test").unwrap_err();
+        assert!(err.contains("SESSIONS_EXHAUSTED"), "got: {err}");
+    }
+
+    #[test]
+    fn validate_backup_rejects_non_database() {
+        let path = std::env::temp_dir().join(format!("gymflow_test_{}.txt", std::process::id()));
+        std::fs::write(&path, b"this is not a sqlite database").unwrap();
+        assert!(Db::validate_backup(&path).is_err());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn validate_backup_accepts_real_database() {
+        let path = std::env::temp_dir().join(format!("gymflow_test_ok_{}.db", std::process::id()));
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(SCHEMA).unwrap();
+        }
+        assert!(Db::validate_backup(&path).is_ok());
+        let _ = std::fs::remove_file(&path);
     }
 }

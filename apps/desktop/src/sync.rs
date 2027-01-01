@@ -224,23 +224,38 @@ pub fn pull_all(db: &Db, cfg: &SupabaseCfg) -> Result<usize, String> {
     let headers = service_headers(cfg)?;
     let mut total = 0usize;
     for table in SYNC_TABLES {
-        let url = format!("{}/rest/v1/{}?select=*&limit=10000", base(cfg), table);
-        let resp = c
-            .get(&url)
-            .headers(headers.clone())
-            .send()
-            .map_err(|e| format!("{table}: network {e}"))?;
-        if !resp.status().is_success() {
-            return Err(format!("{table}: HTTP {}", resp.status()));
-        }
-        let rows: Value = resp.json().map_err(|e| format!("{table}: {e}"))?;
-        if let Some(arr) = rows.as_array() {
-            // Parents first is handled by SYNC_TABLES order; FKs are not enforced
-            // by default in SQLite so ordering hiccups are harmless locally.
-            for row in arr {
-                let _ = upsert_row(db, table, row);
-                total += 1;
+        // Paginated pull: PostgREST caps responses, so page with offset until
+        // a short page arrives (large payment/attendance histories included).
+        // Parents first is handled by SYNC_TABLES order; FKs are not enforced
+        // by default in SQLite so ordering hiccups are harmless locally.
+        const PAGE: usize = 1000;
+        let mut offset = 0usize;
+        loop {
+            let url = format!(
+                "{}/rest/v1/{}?select=*&limit={}&offset={}",
+                base(cfg), table, PAGE, offset
+            );
+            let resp = c
+                .get(&url)
+                .headers(headers.clone())
+                .send()
+                .map_err(|e| format!("{table}: network {e}"))?;
+            if !resp.status().is_success() {
+                return Err(format!("{table}: HTTP {}", resp.status()));
             }
+            let rows: Value = resp.json().map_err(|e| format!("{table}: {e}"))?;
+            let mut count = 0usize;
+            if let Some(arr) = rows.as_array() {
+                for row in arr {
+                    let _ = upsert_row(db, table, row);
+                    total += 1;
+                    count += 1;
+                }
+            }
+            if count < PAGE {
+                break;
+            }
+            offset += PAGE;
         }
     }
     Ok(total)
