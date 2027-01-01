@@ -1,0 +1,26 @@
+name: diag
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  diag:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: cargo check capture
+        shell: bash
+        run: |
+          cargo check > check.log 2>&1 || true
+          { echo '=== error lines ==='; grep -n '^error' check.log | head -30; echo '=== context ==='; grep -A 8 '^error' check.log | head -300; echo '=== tail ==='; tail -30 check.log; } > err.txt
+          wc -l check.log err.txt
+      - name: comment errors on PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: gh pr comment ${{ github.event.pull_request.number }} --body-file err.txt
