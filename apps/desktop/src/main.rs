@@ -1862,6 +1862,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Err(e) => say_raw(&ui, e, true),
             }
         });
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
         ui.on_delete_program(move |id| {
             let ui = weak.unwrap();
             let st = stc.borrow();
@@ -1874,6 +1876,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Err(e) => say_raw(&ui, e, true),
             }
         });
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
         ui.on_convert_booking(move |id| {
             let ui = weak.unwrap();
             let st = stc.borrow();
@@ -1886,6 +1890,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Err(e) => say_raw(&ui, e, true),
             }
         });
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
         ui.on_add_class(move |title_fr, title_en, day, start, end, trainer_idx| {
             let ui = weak.unwrap();
             let st = stc.borrow();
