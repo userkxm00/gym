@@ -2031,9 +2031,9 @@ impl Db {
         if !self.list_plans().is_empty() || !self.list_members("").is_empty() {
             return Err("database not empty".into());
         }
-        let p1 = self.add_plan("Mensuel", "Monthly", 3000.0, 30, actor)?;
-        let p2 = self.add_plan("Trimestriel", "Quarterly", 7500.0, 90, actor)?;
-        let _p3 = self.add_plan("Annuel", "Yearly", 24000.0, 365, actor)?;
+        let p1 = self.add_plan("Mensuel", "Monthly", 3000.0, 30, "", actor)?;
+        let p2 = self.add_plan("Trimestriel", "Quarterly", 7500.0, 90, "", actor)?;
+        let _p3 = self.add_plan("Annuel", "Yearly", 24000.0, 365, "", actor)?;
 
         let m1 = self.add_member("Karim Benali", "0550000000", "karim@mail.com", actor)?;
         let m2 = self.add_member("Sara Mansouri", "0661000000", "sara@mail.com", actor)?;
