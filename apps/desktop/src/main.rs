@@ -100,7 +100,7 @@ fn wa_digits(phone: &str) -> String {
 
 fn wa_atrisk_text(lang: i32, name: &str, plan: &str) -> String {
     let first = name.split_whitespace().next().unwrap_or(name);
-    pick(
+    i18n::pick(
         lang,
         &format!("Salut {}, ça fait un moment qu'on ne t'a pas vu au club. Ta formule {} t'attend. Passe nous voir ou réponds ici pour renouveler !", first, plan),
         &format!("Hi {}, we haven't seen you at the gym for a while. Your {} plan is in place. Come see us or reply here to renew!", first, plan),
