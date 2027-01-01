@@ -49,6 +49,29 @@ sync + public Next.js website. Languages: **Français / English / العربية
 5. Content (plans, coaches, classes, announcements, hours, WhatsApp number,
    logo, photos) is managed from the desktop app and synced to Supabase.
 
+## 3b. Android member app (APK)
+
+`apps/member` is the native Android member app (Capacitor + the same Supabase
+hub RPCs as the website): subscription status, member QR code, programs with
+Gym Mode, exercise library, schedule with booking, weight + workout logs.
+It includes sane defaults for the demo project; any gym can point it at its
+own Supabase project from the in-app Settings screen (⚙ gear).
+
+- **Get the APK**: download `GymFlow-Member.apk` from the GitHub Release
+  assets (or the "Android GymFlow Member APK" workflow artifact), then open
+  it on the phone and allow "install from unknown sources" once.
+- **Pre-configure it for your gym**: add repo secrets **SUPABASE_URL** and
+  **SUPABASE_ANON_KEY** (Settings → Secrets → Actions). The workflow injects
+  them at build time, so members open the app and sign in directly — no
+  setup screen. Without the secrets, the app falls back to the demo preview
+  and the in-app Settings screen (gear icon) where the values can be typed
+  once per device.
+- **Build it yourself**: Actions → *Android GymFlow Member APK* → Run workflow,
+  or locally: `cd apps/member && npm install && npm run cap:sync`, then open
+  `android/` in Android Studio (JDK 17 + Android SDK 34) → Build APK.
+- The APK is debug-signed for easy sideloading. A production upload key can
+  be added later (Play Store).
+
 ## 4. Troubleshooting
 
 - **App issue / crash**: open `%LOCALAPPDATA%\GymFlow\crash.log`.
