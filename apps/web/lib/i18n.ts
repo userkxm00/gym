@@ -1,4 +1,4 @@
-export type Lang = 'fr' | 'en';
+export type Lang = 'fr' | 'en' | 'ar';
 
 export const dict = {
   fr: {
@@ -185,6 +185,95 @@ export const dict = {
     trainerClasses: 'See classes',
     whatsappFloat: 'Chat on WhatsApp',
   },
+  ar: {
+    navHome: 'الرئيسية',
+    navCheck: 'اشتراكي',
+    navBook: 'احجز',
+    bookTitle: 'احجز حصة',
+    bookIntro: 'حصة تجريبية مجانية أو حجز حصة — اترك بياناتك وسنتصل بك قريبًا جدًا.',
+    bookKindTrial: 'حصة تجريبية',
+    bookKindClass: 'احجز حصة',
+    bookName: 'الاسم الكامل',
+    bookPhone: 'الهاتف',
+    bookEmail: 'البريد الإلكتروني (اختياري)',
+    bookMessage: 'رسالة (اختياري)',
+    bookClass: 'الحصة',
+    bookDate: 'التاريخ',
+    bookSubmit: 'أرسل طلبي',
+    bookSending: 'جارٍ الإرسال…',
+    bookSuccess: 'شكرًا! تم إرسال طلبك بنجاح. سنتصل بك قريبًا جدًا.',
+    bookError: 'حدث خطأ. تحقق من بياناتك وحاول مرة أخرى.',
+    bookAgain: 'قدم طلبًا آخر',
+    bookCtaTitle: 'جاهز للبدء؟',
+    bookCtaText: 'احجز حصة تجريبية مجانية أو احفظ مكانك في الحصة القادمة.',
+    bookCtaButton: 'احجز الآن',
+    galleryTitle: 'بالصور',
+    navPlans: 'الخطط',
+    navTrainers: 'المدربون',
+    navSchedule: 'الجدول',
+    navNews: 'الأخبار',
+    heroBadge: 'مرحبًا بك في قاعتك',
+    ctaCheck: 'تحقق من اشتراكي',
+    ctaPlans: 'عرض الخطط',
+    open: 'مفتوح',
+    closed: 'مغلق',
+    hoursTitle: 'ساعات العمل',
+    hoursToday: 'اليوم',
+    locationTitle: 'العنوان',
+    contactTitle: 'اتصل بنا',
+    callUs: 'اتصال',
+    whatsappUs: 'واتساب',
+    getDirections: 'الاتجاهات',
+    checkTitle: 'تحقق من اشتراكي',
+    checkSubtitle:
+      'أدخل رقم هاتفك أو الرمز الموجود على بطاقة عضويتك لمعرفة الأيام المتبقية في اشتراكك.',
+    checkPlaceholder: 'مثال: 0550 00 00 00 أو GF12AB34',
+    checkButton: 'تحقق',
+    checking: 'جارٍ التحقق...',
+    notFoundTitle: 'لم يتم العثور على عضو',
+    notFoundText:
+      'لا اشتراك يطابق هذه المعلومات. تحقق من الرقم أو الرمز، أو اسأل في استقبال القاعة.',
+    daysLeft: 'يوم متبقٍ',
+    endsOn: 'ينتهي في',
+    yourPlan: 'خطتك',
+    statusActive: 'نشط',
+    statusFrozen: 'مجمّد',
+    statusExpired: 'منتهٍ',
+    statusNone: 'لا اشتراك',
+    demoHint:
+      'وضع تجريبي: هذا الموقع غير مربوط بـ Supabase بعد. جرّب الرقم 0550000000 لرؤية مثال.',
+    privacyNote:
+      'تظهر فقط حالة اشتراكك أنت. لا تظهر أي بيانات أخرى.',
+    plansTitle: 'خططنا',
+    plansSubtitle: 'اختر المدة المناسبة لك. الأسعار معروضة بالدينار (دج) ويمكن للقاعة تعديلها في أي وقت.',
+    daysWord: 'يوم',
+    sessionsWord: 'حصة',
+    unlimited: 'دخول غير محدود',
+    plansEmpty: 'ستظهر الخطط هنا قريبًا.',
+    trainersTitle: 'مدربونا',
+    trainersSubtitle: 'فريق شغوف لمرافقتك في تحقيق أهدافك.',
+    trainersEmpty: 'سيتم تقديم المدربين هنا قريبًا.',
+    scheduleTitle: 'جدول الحصص',
+    scheduleSubtitle: 'البرنامج الأسبوعي للحصص الجماعية في القاعة.',
+    scheduleEmpty: 'سيتم نشر الجدول هنا قريبًا.',
+    room: 'القاعة',
+    newsTitle: 'الأخبار والعروض',
+    newsSubtitle: 'آخر أخبار وعروض قاعتك.',
+    newsEmpty: 'لا أخبار حاليًا.',
+    footerText: 'قاعتك وساعات عملها واشتراكك — في لمحة واحدة.',
+    rights: 'جميع الحقوق محفوظة.',
+    mostPopular: 'الأكثر شعبية',
+    perDay: 'في اليوم',
+    statPlans: 'خطط',
+    statCoaches: 'مدرب',
+    statClasses: 'حصة / أسبوع',
+    newBadge: 'جديد',
+    nextClass: 'الحصة القادمة',
+    placesWord: 'أماكن',
+    allWeek: 'الأسبوع كاملًا',
+    trainerClasses: 'عرض حصصه',
+    whatsappFloat: 'تحدث عبر واتساب',
+  },
 } as const;
 
 export type DictKey = keyof (typeof dict)['fr'];
@@ -193,11 +282,11 @@ export type Dict = Record<DictKey, string>;
 export function detectInitialLang(): Lang {
   if (typeof window === 'undefined') return 'fr';
   const saved = window.localStorage.getItem('gymflow-lang');
-  if (saved === 'fr' || saved === 'en') return saved;
+  if (saved === 'fr' || saved === 'en' || saved === 'ar') return saved;
   const nav = window.navigator.language?.toLowerCase() ?? '';
-  return nav.startsWith('en') ? 'en' : 'fr';
+  return nav.startsWith('ar') ? 'ar' : nav.startsWith('en') ? 'en' : 'fr';
 }
 
 export function localeFor(lang: Lang): string {
-  return lang === 'fr' ? 'fr-DZ' : 'en-US';
+  return lang === 'fr' ? 'fr-DZ' : lang === 'ar' ? 'ar-DZ' : 'en-US';
 }

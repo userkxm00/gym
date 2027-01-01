@@ -36,6 +36,15 @@ jobs:
         run: |
           cargo tree --depth 1 2>&1 | Select-String -Pattern 'slint' | ForEach-Object { Write-Host "::notice::$_" }
 
+      - name: Run unit tests (release gate)
+        shell: pwsh
+        run: |
+          cargo test 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\test.log"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::Unit tests failed - release aborted."
+            exit 1
+          }
+
       - name: Build release executable
         shell: pwsh
         env:

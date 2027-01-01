@@ -12,12 +12,14 @@ export default function NotFound() {
         404
       </div>
       <h1 style={{ fontSize: 30, letterSpacing: '-0.02em', margin: '18px 0 10px' }}>
-        {lang === 'fr' ? 'Page introuvable' : 'Page not found'}
+        {lang === 'fr' ? 'Page introuvable' : lang === 'en' ? 'Page not found' : 'الصفحة غير موجودة'}
       </h1>
       <p style={{ color: 'var(--muted)', maxWidth: 460, margin: '0 auto 28px', lineHeight: 1.65 }}>
         {lang === 'fr'
           ? 'Oups — cette page n\'existe pas ou a été déplacée. Revenez à l\'accueil pour continuer.'
-          : 'Oops — this page doesn\'t exist or was moved. Head back home to continue.'}
+          : lang === 'en'
+            ? 'Oops — this page doesn\'t exist or was moved. Head back home to continue.'
+            : 'عذرًا — هذه الصفحة غير موجودة أو تم نقلها. عد إلى الرئيسية للمتابعة.'}
       </p>
       <Link href="/" className="btn btn-primary">
         {t.navHome} <ArrowRightIcon size={17} />

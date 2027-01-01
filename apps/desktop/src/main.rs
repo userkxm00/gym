@@ -46,8 +46,8 @@ fn models<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
 }
 
-fn say(ui: &MainWindow, lang: i32, fr: &str, en: &str, error: bool) {
-    ui.set_status_msg(i18n::pick(lang, fr, en).into());
+fn say(ui: &MainWindow, lang: i32, fr: &str, en: &str, ar: &str, error: bool) {
+    ui.set_status_msg(i18n::pick(lang, fr, en, ar).into());
     ui.set_msg_error(error);
 }
 fn say_raw(ui: &MainWindow, msg: String, error: bool) {
@@ -114,7 +114,7 @@ fn wa_expiring_text(lang: i32, name: &str, end: &str) -> String {
     i18n::pick(
         lang,
         &format!("Bonjour {name}, votre abonnement expire le {end}. Merci de le renouveler. — GymFlow"),
-        &format!("Hello {name}, your subscription expires on {end}. Please renew it. — GymFlow"),
+        &format!("Hello {name}, your subscription expires on {end}. Please renew it. — GymFlow"), &format!("مرحبًا {name}، ينتهي اشتراكك في {end}. يرجى تجديده. — GymFlow"),
     )
 }
 
@@ -123,13 +123,13 @@ fn wa_booking_text(lang: i32, b: &BookingView) -> String {
         i18n::pick(
             lang,
             &format!("Bonjour {}, votre réservation ({}) du {} est confirmée. — GymFlow", b.name, b.class_title, b.booking_date),
-            &format!("Hello {}, your booking ({}) on {} is confirmed. — GymFlow", b.name, b.class_title, b.booking_date),
+            &format!("Hello {}, your booking ({}) on {} is confirmed. — GymFlow", b.name, b.class_title, b.booking_date), &format!("مرحبًا {}، تم تأكيد حجزك ({}) بتاريخ {}. — GymFlow", b.name, b.class_title, b.booking_date),
         )
     } else {
         i18n::pick(
             lang,
             &format!("Bonjour {}, votre demande de séance d'essai est bien reçue. Nous vous contacterons bientôt. — GymFlow", b.name),
-            &format!("Hello {}, your trial session request was received. We will contact you soon. — GymFlow", b.name),
+            &format!("Hello {}, your trial session request was received. We will contact you soon. — GymFlow", b.name), &format!("مرحبًا {}، تم استلام طلب الحصة التجريبية لك. سنتصل بك قريبًا. — GymFlow", b.name),
         )
     }
 }
@@ -261,7 +261,7 @@ fn require(ui: &MainWindow, st: &AppState, perm: &str) -> bool {
     if can(st, perm) {
         true
     } else {
-        say(ui, st.lang, "Permission refusée pour votre rôle.", "Permission denied for your role.", true);
+        say(ui, st.lang, "Permission refusée pour votre rôle.", "Permission denied for your role.", "غير مسموح لدورك.", true);
         false
     }
 }
@@ -276,10 +276,10 @@ fn try_sync(st: &AppState) -> Option<String> {
 
 fn status_label(lang: i32, code: &str) -> String {
     match code {
-        "active" => i18n::pick(lang, "Actif", "Active"),
-        "frozen" => i18n::pick(lang, "Gelé", "Frozen"),
-        "expired" => i18n::pick(lang, "Expiré", "Expired"),
-        _ => i18n::pick(lang, "Aucun abonnement", "No subscription"),
+        "active" => i18n::pick(lang, "Actif", "Active", "نشط"),
+        "frozen" => i18n::pick(lang, "Gelé", "Frozen", "مجمّد"),
+        "expired" => i18n::pick(lang, "Expiré", "Expired", "منتهٍ"),
+        _ => i18n::pick(lang, "Aucun abonnement", "No subscription", "لا اشتراك"),
     }
 }
 
@@ -471,7 +471,7 @@ fn refresh_all(ui: &MainWindow, st: &AppState) {
             .map(|t| TrainerRow {
                 id: t.id.clone().into(),
                 name: t.full_name.clone().into(),
-                specialty: i18n::pick(lang, &t.specialty_fr, &t.specialty_en).into(),
+                specialty: i18n::pick(lang, &t.specialty_fr, &t.specialty_en, "").into(),
             })
             .collect(),
     ));
@@ -480,7 +480,7 @@ fn refresh_all(ui: &MainWindow, st: &AppState) {
             .iter()
             .map(|c| ClassRow {
                 id: c.id.clone().into(),
-                title: i18n::pick(lang, &c.title_fr, &c.title_en).into(),
+                title: i18n::pick(lang, &c.title_fr, &c.title_en, "").into(),
                 trainer: c.trainer_name.clone().into(),
                 day: c.day_of_week as i32,
                 hours: format!("{}–{}", c.start_time.get(..5).unwrap_or(&c.start_time), c.end_time.get(..5).unwrap_or(&c.end_time)).into(),
@@ -538,8 +538,8 @@ fn refresh_all(ui: &MainWindow, st: &AppState) {
             .iter()
             .map(|a| AnnouncementRow {
                 id: a.id.clone().into(),
-                title: i18n::pick(lang, &a.title_fr, &a.title_en).into(),
-                body: i18n::pick(lang, &a.body_fr, &a.body_en).into(),
+                title: i18n::pick(lang, &a.title_fr, &a.title_en, "").into(),
+                body: i18n::pick(lang, &a.body_fr, &a.body_en, "").into(),
                 published: a.is_published,
             })
             .collect(),
@@ -720,7 +720,7 @@ fn fill_settings(ui: &MainWindow, st: &AppState) {
     ui.set_s_instagram(s.instagram.clone().into());
     ui.set_s_facebook(s.facebook.clone().into());
     ui.set_s_maps(s.google_maps_url.clone().into());
-    ui.set_s_language(if s.language == "en" { 1 } else { 0 });
+    ui.set_s_language(if s.language == "en" { 1 } else if s.language == "ar" { 2 } else { 0 });
     if let Some(cfg) = sync::load_cfg() {
         ui.set_sb_url(cfg.url.clone().into());
         ui.set_sb_service(cfg.service_key.clone().into());
@@ -733,9 +733,9 @@ fn after_login(ui: &MainWindow, st: &AppState) {
         Some(u) => {
             let n = if u.name.is_empty() { u.email.clone() } else { u.name.clone() };
             let r = if u.role == "owner" {
-                i18n::pick(st.lang, "Propriétaire", "Owner")
+                i18n::pick(st.lang, "Propriétaire", "Owner", "مالك")
             } else {
-                i18n::pick(st.lang, "Employé", "Staff")
+                i18n::pick(st.lang, "Employé", "Staff", "موظف")
             };
             (n, r)
         }
@@ -759,8 +759,7 @@ fn after_login(ui: &MainWindow, st: &AppState) {
 }
 
 fn build_palette(st: &AppState, query: &str) -> Vec<PaletteItem> {
-    let fr = st.lang == 0;
-    let pick = |f: &str, en: &str| if fr { f.to_string() } else { en.to_string() };
+    let pick = |f: &str, en: &str| if st.lang == 1 { en.to_string() } else { f.to_string() };
     let role = st.user.as_ref().map(|u| u.role.as_str()).unwrap_or("");
     let staff = role == "staff";
     let can_settings = role == "owner" || role == "manager";
@@ -832,9 +831,9 @@ fn palette_go(stc: &Shared, ui: &MainWindow, page: i32, act: i32) {
                 Some(cfg) if !cfg.url.is_empty() && !cfg.service_key.is_empty() => {
                     let res = sync::sync_now(&st.db, &cfg);
                     refresh_all(ui, &st);
-                    say_raw(ui, format!("{} ({})", i18n::pick(st.lang, "Synchronisation terminée.", "Sync complete."), res), false);
+                    say_raw(ui, format!("{} ({})", i18n::pick(st.lang, "Synchronisation terminée.", "Sync complete.", "اكتملت المزامنة."), res), false);
                 }
-                _ => say(ui, st.lang, "Supabase n'est pas lié. Ouvrez Paramètres pour le connecter.", "Supabase is not linked. Open Settings to connect it.", true),
+                _ => say(ui, st.lang, "Supabase n'est pas lié. Ouvrez Paramètres pour le connecter.", "Supabase is not linked. Open Settings to connect it.", "Supabase غير مربوط. افتح الإعدادات لربطه.", true),
             }
         }
         3 => {
@@ -852,9 +851,9 @@ fn palette_go(stc: &Shared, ui: &MainWindow, page: i32, act: i32) {
                     let synced = try_sync(&st);
                     refresh_all(ui, &st);
                     let base = if !cur {
-                        i18n::pick(st.lang, "Salle marquée OUVERTE — le site est à jour.", "Gym marked OPEN — website updated.")
+                        i18n::pick(st.lang, "Salle marquée OUVERTE — le site est à jour.", "Gym marked OPEN — website updated.", "تم تعليم القاعة كمفتوحة — تم تحديث الموقع.")
                     } else {
-                        i18n::pick(st.lang, "Salle marquée FERMÉE — le site est à jour.", "Gym marked CLOSED — website updated.")
+                        i18n::pick(st.lang, "Salle marquée FERMÉE — le site est à jour.", "Gym marked CLOSED — website updated.", "تم تعليم القاعة كمغلقة — تم تحديث الموقع.")
                     };
                     match synced {
                         Some(r) => say_raw(ui, format!("{base} ({r})"), false),
@@ -869,7 +868,35 @@ fn palette_go(stc: &Shared, ui: &MainWindow, page: i32, act: i32) {
 }
 
 
+/// Install a panic hook that appends every crash to
+/// %LOCALAPPDATA%/GymFlow/crash.log so failures are diagnosable instead of silent.
+fn install_crash_hook() {
+    std::panic::set_hook(Box::new(|info| {
+        let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
+            s.to_string()
+        } else if let Some(s) = info.payload().downcast_ref::<String>() {
+            s.clone()
+        } else {
+            "unknown panic".to_string()
+        };
+        let loc = info
+            .location()
+            .map(|l| format!("({}:{})", l.file(), l.line()))
+            .unwrap_or_default();
+        let line = format!("{} PANIC: {} {}\n", db::now_iso(), payload, loc);
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(db::app_data_dir().join("crash.log"))
+        {
+            use std::io::Write;
+            let _ = f.write_all(line.as_bytes());
+        }
+    }));
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    install_crash_hook();
     // Single-instance guard: hold a loopback port for the process lifetime.
     // A second launch finds the port taken and exits immediately instead of
     // opening a duplicate (often black/unpainted) window.
@@ -889,7 +916,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let db = Db::open()?;
     let setup_needed = !db.has_owner();
     let settings = db.get_settings();
-    let lang: i32 = if settings.language == "en" { 1 } else { 0 };
+    let lang: i32 = if settings.language == "en" { 1 } else if settings.language == "ar" { 2 } else { 0 };
 
     let state: Shared = Rc::new(RefCell::new(AppState {
         db,
@@ -994,11 +1021,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let ui = weak.unwrap();
             let mut st = stc.borrow_mut();
             if pass.len() < 4 {
-                say(&ui, st.lang, "Mot de passe trop court (4+ caractères).", "Password too short (4+ characters).", true);
+                say(&ui, st.lang, "Mot de passe trop court (4+ caractères).", "Password too short (4+ characters).", "كلمة المرور قصيرة جدًا (4 أحرف على الأقل).", true);
                 return;
             }
             if email.trim().is_empty() {
-                say(&ui, st.lang, "E-mail requis.", "Email required.", true);
+                say(&ui, st.lang, "E-mail requis.", "Email required.", "البريد الإلكتروني مطلوب.", true);
                 return;
             }
             let hash = auth::hash_secret(&pass);
@@ -1011,13 +1038,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if !gym.trim().is_empty() {
                 s.name = gym.trim().to_string();
             }
-            s.language = if st.lang == 1 { "en".into() } else { "fr".into() };
+            s.language = if st.lang == 1 { "en".into() } else if st.lang == 2 { "ar".into() } else { "fr".into() };
             let _ = st.db.save_settings(&s);
             st.user = st.db.user_by_email(email.trim());
             drop(st);
             after_login(&ui, &stc.borrow());
             let st = stc.borrow();
-            say(&ui, st.lang, "Compte propriétaire créé. Bienvenue !", "Owner account created. Welcome!", false);
+            say(&ui, st.lang, "Compte propriétaire créé. Bienvenue !", "Owner account created. Welcome!", "تم إنشاء حساب المالك. مرحبًا!", false);
         });
     }
 
@@ -1034,7 +1061,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     drop(st);
                     after_login(&ui, &stc.borrow());
                 }
-                _ => say(&ui, st.lang, "E-mail ou mot de passe incorrect.", "Incorrect email or password.", true),
+                _ => say(&ui, st.lang, "E-mail ou mot de passe incorrect.", "Incorrect email or password.", "البريد أو كلمة المرور غير صحيحة.", true),
             }
         });
     }
@@ -1061,7 +1088,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     drop(st);
                     after_login(&ui, &stc.borrow());
                 }
-                None => say(&ui, st.lang, "PIN incorrect.", "Incorrect PIN.", true),
+                None => say(&ui, st.lang, "PIN incorrect.", "Incorrect PIN.", "رمز PIN غير صحيح.", true),
             }
         });
     }
@@ -1110,12 +1137,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     st.user = st.db.user_by_email(email.trim());
                     // Adopt recovered language if present.
                     let s = st.db.get_settings();
-                    st.lang = if s.language == "en" { 1 } else { 0 };
+                    st.lang = if s.language == "en" { 1 } else if s.language == "ar" { 2 } else { 0 };
                     ui.set_lang(st.lang);
                     drop(st);
                     after_login(&ui, &stc.borrow());
                     let st = stc.borrow();
-                    say(&ui, st.lang, "Données restaurées depuis Supabase. Bienvenue !", "Data restored from Supabase. Welcome!", false);
+                    say(&ui, st.lang, "Données restaurées depuis Supabase. Bienvenue !", "Data restored from Supabase. Welcome!", "تمت استعادة البيانات من Supabase. مرحبًا!", false);
                 }
                 Err(e) => say_raw(&ui, e, true),
             }
@@ -1148,7 +1175,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let ui = weak.unwrap();
             let st = stc.borrow();
             refresh_all(&ui, &st);
-            say(&ui, st.lang, "Données actualisées.", "Data refreshed.", false);
+            say(&ui, st.lang, "Données actualisées.", "Data refreshed.", "تم تحديث البيانات.", false);
         });
     }
 
@@ -1178,7 +1205,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     refresh_all(&ui, &st);
                     say_raw(
                         &ui,
-                        i18n::pick(st.lang, &format!("Membre ajouté — code carte : {}", m.member_code), &format!("Member added — card code: {}", m.member_code)),
+                        i18n::pick(st.lang, &format!("Membre ajouté — code carte : {}", m.member_code), &format!("Member added — card code: {}", m.member_code), &format!("تمت إضافة العضو — رمز البطاقة: {}", m.member_code)),
                         false,
                     );
                 }
@@ -1204,7 +1231,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut st = stc.borrow_mut();
             if !require(&ui, &st, "delete_member") { return; }
             if st.selected_member_id.is_empty() {
-                say(&ui, st.lang, "Sélectionnez d'abord un membre.", "Select a member first.", true);
+                say(&ui, st.lang, "Sélectionnez d'abord un membre.", "Select a member first.", "اختر عضوًا أولًا.", true);
                 return;
             }
             let id = st.selected_member_id.clone();
@@ -1212,7 +1239,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Ok(()) => {
                     st.selected_member_id.clear();
                     refresh_all(&ui, &st);
-                    say(&ui, st.lang, "Membre supprimé.", "Member deleted.", false);
+                    say(&ui, st.lang, "Membre supprimé.", "Member deleted.", "تم حذف العضو.", false);
                 }
                 Err(e) => say_raw(&ui, e, true),
             }
@@ -1228,7 +1255,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut st = stc.borrow_mut();
             if !require(&ui, &st, "manage_subs") { return; }
             if st.selected_member_id.is_empty() {
-                say(&ui, st.lang, "Sélectionnez un membre (page Membres).", "Select a member (Members page).", true);
+                say(&ui, st.lang, "Sélectionnez un membre (page Membres).", "Select a member (Members page).", "اختر عضوًا (صفحة الأعضاء).", true);
                 return;
             }
             let plans = st.db.list_plans();
@@ -1240,12 +1267,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     match st.db.create_subscription(&mid, &pid, &actor(&st)) {
                         Ok(_) => {
                             refresh_all(&ui, &st);
-                            say(&ui, st.lang, "Abonnement créé.", "Subscription created.", false);
+                            say(&ui, st.lang, "Abonnement créé.", "Subscription created.", "تم إنشاء الاشتراك.", false);
                         }
                         Err(e) => say_raw(&ui, e, true),
                     }
                 }
-                None => say(&ui, st.lang, "Aucune formule. Créez-en une page Abonnements.", "No plan yet. Create one on the Subscriptions page.", true),
+                None => say(&ui, st.lang, "Aucune formule. Créez-en une page Abonnements.", "No plan yet. Create one on the Subscriptions page.", "لا خطة بعد. أنشئ واحدة من صفحة الاشتراكات.", true),
             }
         });
     }
@@ -1265,7 +1292,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_np_price("".into());
                     ui.set_np_days("".into());
                     refresh_all(&ui, &st);
-                    say(&ui, st.lang, "Formule ajoutée.", "Plan added.", false);
+                    say(&ui, st.lang, "Formule ajoutée.", "Plan added.", "تمت إضافة الخطة.", false);
                 }
                 Err(e) => say_raw(&ui, e, true),
             }
@@ -1281,7 +1308,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             match st.db.freeze_subscription(&id, &actor(&st)) {
                 Ok(()) => {
                     refresh_all(&ui, &st);
-                    say(&ui, st.lang, "Abonnement gelé.", "Subscription frozen.", false);
+                    say(&ui, st.lang, "Abonnement gelé.", "Subscription frozen.", "تم تجميد الاشتراك.", false);
                 }
                 Err(e) => say_raw(&ui, e, true),
             }
@@ -1297,7 +1324,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             match st.db.unfreeze_subscription(&id, &actor(&st)) {
                 Ok(()) => {
                     refresh_all(&ui, &st);
-                    say(&ui, st.lang, "Abonnement réactivé (fin prolongée).", "Subscription reactivated (end extended).", false);
+                    say(&ui, st.lang, "Abonnement réactivé (fin prolongée).", "Subscription reactivated (end extended).", "تمت إعادة تفعيل الاشتراك (تم تمديد النهاية).", false);
                 }
                 Err(e) => say_raw(&ui, e, true),
             }
@@ -1313,7 +1340,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             match st.db.renew_subscription(&id, &actor(&st)) {
                 Ok(_) => {
                     refresh_all(&ui, &st);
-                    say(&ui, st.lang, "Nouvel abonnement créé (renouvellement).", "New subscription created (renewal).", false);
+                    say(&ui, st.lang, "Nouvel abonnement créé (renouvellement).", "New subscription created (renewal).", "تم إنشاء اشتراك جديد (تجديد).", false);
                 }
                 Err(e) => say_raw(&ui, e, true),
             }
@@ -1329,7 +1356,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut st = stc.borrow_mut();
             if !require(&ui, &st, "record_payment") { return; }
             if st.selected_member_id.is_empty() {
-                say(&ui, st.lang, "Sélectionnez un membre (page Membres).", "Select a member (Members page).", true);
+                say(&ui, st.lang, "Sélectionnez un membre (page Membres).", "Select a member (Members page).", "اختر عضوًا (صفحة الأعضاء).", true);
                 return;
             }
             let methods = ["cash", "card", "transfer", "other"];
@@ -1342,7 +1369,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     refresh_all(&ui, &st);
                     say_raw(
                         &ui,
-                        i18n::pick(st.lang, &format!("Paiement enregistré — reçu {receipt}"), &format!("Payment recorded — receipt {receipt}")),
+                        i18n::pick(st.lang, &format!("Paiement enregistré — reçu {receipt}"), &format!("Payment recorded — receipt {receipt}"), &format!("تم تسجيل الدفع — الإيصال {receipt}")),
                         false,
                     );
                 }
@@ -1365,15 +1392,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     refresh_all(&ui, &st);
                     say_raw(
                         &ui,
-                        i18n::pick(st.lang, &format!("Présence validée : {name}"), &format!("Checked in: {name}")),
+                        i18n::pick(st.lang, &format!("Présence validée : {name}"), &format!("Checked in: {name}"), &format!("تم تسجيل الحضور: {name}")),
                         false,
                     );
                 }
                 Err(e) => {
                     if e.contains("SESSIONS_EXHAUSTED") {
-                        say(&ui, st.lang, "Séances épuisées pour ce membre. Pensez au renouvellement.", "No sessions left for this member. Time to renew.", true);
+                        say(&ui, st.lang, "Séances épuisées pour ce membre. Pensez au renouvellement.", "No sessions left for this member. Time to renew.", "نفدت حصص هذا العضو. حان وقت التجديد.", true);
                     } else {
-                        say(&ui, st.lang, "Code inconnu. Vérifiez le code ou le téléphone.", "Unknown code. Check the code or phone number.", true);
+                        say(&ui, st.lang, "Code inconnu. Vérifiez le code ou le téléphone.", "Unknown code. Check the code or phone number.", "رمز غير معروف. تحقق من الرمز أو رقم الهاتف.", true);
                     }
                 }
             }
@@ -1420,7 +1447,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             };
             match res {
-                Ok(path) => say_raw(&ui, i18n::pick(lang, &format!("Export créé : {path}"), &format!("Export created: {path}")), false),
+                Ok(path) => say_raw(&ui, i18n::pick(lang, &format!("Export créé : {path}"), &format!("Export created: {path}"), &format!("تم إنشاء التصدير: {path}")), false),
                 Err(e) => say_raw(&ui, e, true),
             }
         });
@@ -1437,16 +1464,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let stats = st.db.stats();
             let last_backup = st.db.meta_get("last_auto_backup").unwrap_or_default();
             let text = format!(
-                "GymFlow diagnostics\n===================\nversion: {}\ndate: {}\ndb: {}\ndb_size_bytes: {}\nactive_members: {}\ncheckins_today: {}\nsync_configured: {}\nlast_auto_backup: {}\nbackups_dir: {}\n",
+                "GymFlow diagnostics\n===================\nversion: {}\ndate: {}\ndb: {}\ndb_size_bytes: {}\nintegrity_ok: {}\nactive_members: {}\ncheckins_today: {}\nsync_configured: {}\nlast_auto_backup: {}\nbackups_dir: {}\ncrash_log: {}\n",
                 env!("CARGO_PKG_VERSION"), db::now_iso(), db_path.display(), size,
-                stats.active_members, stats.checkins_today, sync::cfg_is_set(),
-                last_backup, dir.join("backups").display()
+                st.db.integrity_ok(), stats.active_members, stats.checkins_today, sync::cfg_is_set(),
+                last_backup, dir.join("backups").display(), dir.join("crash.log").display()
             );
             let dest = dir.join("diagnostics.txt");
             match std::fs::write(&dest, text) {
                 Ok(()) => {
                     let pp = dest.display().to_string();
-                    say_raw(&ui, i18n::pick(st.lang, &format!("Diagnostic créé : {pp}"), &format!("Diagnostics created: {pp}")), false);
+                    say_raw(&ui, i18n::pick(st.lang, &format!("Diagnostic créé : {pp}"), &format!("Diagnostics created: {pp}"), &format!("تم إنشاء التشخيص: {pp}")), false);
                 }
                 Err(e) => say_raw(&ui, e.to_string(), true),
             }
@@ -1465,7 +1492,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ui.set_locked(false);
                 ui.set_lk_pass("".into());
             } else {
-                say(&ui, st.lang, "Mot de passe incorrect.", "Incorrect password.", true);
+                say(&ui, st.lang, "Mot de passe incorrect.", "Incorrect password.", "كلمة المرور غير صحيحة.", true);
             }
         });
 
@@ -1484,7 +1511,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 (st.selected_member_id.clone(), st.lang)
             };
             if member_id.is_empty() {
-                say(&ui, lang, "Sélectionnez d'abord un membre.", "Select a member first.", true);
+                say(&ui, lang, "Sélectionnez d'abord un membre.", "Select a member first.", "اختر عضوًا أولًا.", true);
                 return;
             }
             let picked = rfd::FileDialog::new()
@@ -1492,6 +1519,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .add_filter("Images", &["jpg", "jpeg", "png", "webp", "bmp"])
                 .pick_file();
             if let Some(src) = picked {
+                if let Ok(md) = std::fs::metadata(&src) {
+                    if md.len() > 3_000_000 {
+                        say(&ui, lang, "Photo trop volumineuse (max 3 Mo).", "Photo too large (max 3 MB).", "الصورة كبيرة جدًا (3MB كحد أقصى).", true);
+                        return;
+                    }
+                }
                 let dir = photos_dir();
                 let _ = std::fs::create_dir_all(&dir);
                 let fname = format!("{member_id}.jpg");
@@ -1503,7 +1536,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             Ok(()) => {
                                 fill_selection(&ui, &st);
                                 refresh_all(&ui, &st);
-                                say(&ui, st.lang, "Photo mise à jour.", "Photo updated.", false);
+                                say(&ui, st.lang, "Photo mise à jour.", "Photo updated.", "تم تحديث الصورة.", false);
                             }
                             Err(e) => say_raw(&ui, e, true),
                         }
@@ -1565,7 +1598,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_tr_spec_fr("".into());
                     ui.set_tr_spec_en("".into());
                     refresh_all(&ui, &st);
-                    say(&ui, st.lang, "Coach ajouté.", "Coach added.", false);
+                    say(&ui, st.lang, "Coach ajouté.", "Coach added.", "تمت إضافة المدرب.", false);
                 }
                 Err(e) => say_raw(&ui, e, true),
             }
@@ -1592,7 +1625,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_cl_title_fr("".into());
                     ui.set_cl_title_en("".into());
                     refresh_all(&ui, &st);
-                    say(&ui, st.lang, "Cours ajouté au planning.", "Class added to the schedule.", false);
+                    say(&ui, st.lang, "Cours ajouté au planning.", "Class added to the schedule.", "تمت إضافة الحصة إلى الجدول.", false);
                 }
                 Err(e) => say_raw(&ui, e, true),
             }
@@ -1613,7 +1646,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_pr_price("".into());
                     ui.set_pr_stock("".into());
                     refresh_all(&ui, &st);
-                    say(&ui, st.lang, "Produit ajouté.", "Product added.", false);
+                    say(&ui, st.lang, "Produit ajouté.", "Product added.", "تمت إضافة المنتج.", false);
                 }
                 Err(e) => say_raw(&ui, e, true),
             }
@@ -1629,7 +1662,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(p) = found {
                 let in_cart = st.cart.iter().find(|c| c.id == p.id).map(|c| c.qty).unwrap_or(0);
                 if p.stock <= in_cart {
-                    say(&ui, st.lang, "Rupture de stock.", "Out of stock.", true);
+                    say(&ui, st.lang, "Rupture de stock.", "Out of stock.", "نفدت الكمية.", true);
                     return;
                 }
                 if let Some(item) = st.cart.iter_mut().find(|c| c.id == p.id) {
@@ -1665,7 +1698,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut st = stc.borrow_mut();
             if !require(&ui, &st, "pos") { return; }
             if st.cart.is_empty() {
-                say(&ui, st.lang, "Le panier est vide.", "Cart is empty.", true);
+                say(&ui, st.lang, "Le panier est vide.", "Cart is empty.", "السلة فارغة.", true);
                 return;
             }
             let methods = ["cash", "card", "transfer", "other"];
@@ -1679,7 +1712,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     refresh_all(&ui, &st);
                     say_raw(
                         &ui,
-                        i18n::pick(st.lang, &format!("Vente enregistrée : {label}"), &format!("Sale completed: {label}")),
+                        i18n::pick(st.lang, &format!("Vente enregistrée : {label}"), &format!("Sale completed: {label}"), &format!("اكتمل البيع: {label}")),
                         false,
                     );
                 }
@@ -1703,7 +1736,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_ex_category("".into());
                     ui.set_ex_amount("".into());
                     refresh_all(&ui, &st);
-                    say(&ui, st.lang, "Dépense enregistrée.", "Expense recorded.", false);
+                    say(&ui, st.lang, "Dépense enregistrée.", "Expense recorded.", "تم تسجيل المصروف.", false);
                 }
                 Err(e) => say_raw(&ui, e, true),
             }
@@ -1730,8 +1763,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let synced = try_sync(&st);
                     refresh_all(&ui, &st);
                     match synced {
-                        Some(r) => say_raw(&ui, format!("{} ({})", i18n::pick(st.lang, "Annonce créée et synchronisée.", "Announcement created and synced."), r), false),
-                        None => say(&ui, st.lang, "Annonce créée (liez Supabase pour la publier sur le site).", "Announcement created (link Supabase to publish it on the website).", false),
+                        Some(r) => say_raw(&ui, format!("{} ({})", i18n::pick(st.lang, "Annonce créée et synchronisée.", "Announcement created and synced.", "تم إنشاء الإعلان ومزامنته."), r), false),
+                        None => say(&ui, st.lang, "Annonce créée (liez Supabase pour la publier sur le site).", "Announcement created (link Supabase to publish it on the website).", "تم إنشاء الإعلان (اربط Supabase لنشره على الموقع).", false),
                     }
                 }
                 Err(e) => say_raw(&ui, e, true),
@@ -1749,7 +1782,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Ok(()) => {
                     let _ = try_sync(&st);
                     refresh_all(&ui, &st);
-                    say(&ui, st.lang, "Statut de publication mis à jour.", "Publish status updated.", false);
+                    say(&ui, st.lang, "Statut de publication mis à jour.", "Publish status updated.", "تم تحديث حالة النشر.", false);
                 }
                 Err(e) => say_raw(&ui, e, true),
             }
@@ -1785,15 +1818,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             s.instagram = ui.get_s_instagram().to_string();
             s.facebook = ui.get_s_facebook().to_string();
             s.google_maps_url = ui.get_s_maps().to_string();
-            s.language = if ui.get_s_language() == 1 { "en".into() } else { "fr".into() };
+            s.language = if ui.get_s_language() == 1 { "en".into() } else if ui.get_s_language() == 2 { "ar".into() } else { "fr".into() };
             s.updated_by_email = actor(&st);
             match st.db.save_settings(&s) {
                 Ok(()) => {
                     let synced = try_sync(&st);
                     refresh_all(&ui, &st);
                     match synced {
-                        Some(r) => say_raw(&ui, format!("{} ({})", i18n::pick(st.lang, "Paramètres enregistrés et synchronisés.", "Settings saved and synced."), r), false),
-                        None => say(&ui, st.lang, "Paramètres enregistrés (local).", "Settings saved (local).", false),
+                        Some(r) => say_raw(&ui, format!("{} ({})", i18n::pick(st.lang, "Paramètres enregistrés et synchronisés.", "Settings saved and synced.", "تم حفظ الإعدادات ومزامنتها."), r), false),
+                        None => say(&ui, st.lang, "Paramètres enregistrés (local).", "Settings saved (local).", "تم حفظ الإعدادات (محليًا).", false),
                     }
                 }
                 Err(e) => say_raw(&ui, e, true),
@@ -1816,9 +1849,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let synced = try_sync(&st);
                     refresh_all(&ui, &st);
                     let base = if open {
-                        i18n::pick(st.lang, "Salle marquée OUVERTE — le site est à jour.", "Gym marked OPEN — website updated.")
+                        i18n::pick(st.lang, "Salle marquée OUVERTE — le site est à jour.", "Gym marked OPEN — website updated.", "تم تعليم القاعة كمفتوحة — تم تحديث الموقع.")
                     } else {
-                        i18n::pick(st.lang, "Salle marquée FERMÉE — le site est à jour.", "Gym marked CLOSED — website updated.")
+                        i18n::pick(st.lang, "Salle marquée FERMÉE — le site est à jour.", "Gym marked CLOSED — website updated.", "تم تعليم القاعة كمغلقة — تم تحديث الموقع.")
                     };
                     match synced {
                         Some(r) => say_raw(&ui, format!("{base} ({r})"), false),
@@ -1845,8 +1878,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
             match sync::test_connection(&cfg) {
                 Ok(_) => {
-                    ui.set_sb_status(i18n::pick(st.lang, "Connexion réussie.", "Connection successful.").into());
-                    say(&ui, st.lang, "Connexion Supabase OK.", "Supabase connection OK.", false);
+                    ui.set_sb_status(i18n::pick(st.lang, "Connexion réussie.", "Connection successful.", "تم الاتصال بنجاح.").into());
+                    say(&ui, st.lang, "Connexion Supabase OK.", "Supabase connection OK.", "اتصال Supabase سليم.", false);
                 }
                 Err(e) => {
                     ui.set_sb_status(e.clone().into());
@@ -1876,7 +1909,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     refresh_all(&ui, &st);
                     say_raw(
                         &ui,
-                        format!("{} ({})", i18n::pick(st.lang, "Supabase lié et synchronisé.", "Supabase linked and synced."), res),
+                        format!("{} ({})", i18n::pick(st.lang, "Supabase lié et synchronisé.", "Supabase linked and synced.", "تم ربط Supabase ومزامنته."), res),
                         false,
                     );
                 }
@@ -1899,17 +1932,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     refresh_all(&ui, &st);
                     say_raw(
                         &ui,
-                        format!("{} ({})", i18n::pick(st.lang, "Synchronisation terminée.", "Sync complete."), res),
+                        format!("{} ({})", i18n::pick(st.lang, "Synchronisation terminée.", "Sync complete.", "اكتملت المزامنة."), res),
                         false,
                     );
                 }
-                _ => say(
-                    &ui,
-                    st.lang,
-                    "Supabase n'est pas lié. Ouvrez Paramètres pour le connecter.",
-                    "Supabase is not linked. Open Settings to connect it.",
-                    true,
-                ),
+                _ => say(&ui, st.lang, "Supabase n'est pas lié. Ouvrez Paramètres pour le connecter.", "Supabase is not linked. Open Settings to connect it.", "Supabase غير مربوط. افتح الإعدادات لربطه.", true),
             }
         });
     }
@@ -1923,7 +1950,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let st = stc.borrow();
             if !require(&ui, &st, "manage_users") { return; }
             if pin.len() < 4 {
-                say(&ui, st.lang, "PIN trop court (4+ chiffres).", "PIN too short (4+ digits).", true);
+                say(&ui, st.lang, "PIN trop court (4+ chiffres).", "PIN too short (4+ digits).", "رمز PIN قصير جدًا (4 أرقام على الأقل).", true);
                 return;
             }
             let hash = auth::hash_secret(&pin);
@@ -1931,7 +1958,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Ok(_) => {
                     ui.set_st_name("".into());
                     ui.set_st_pin("".into());
-                    say(&ui, st.lang, "Employé ajouté. Il pourra se connecter par PIN.", "Staff added. They can now sign in with their PIN.", false);
+                    say(&ui, st.lang, "Employé ajouté. Il pourra se connecter par PIN.", "Staff added. They can now sign in with their PIN.", "تمت إضافة الموظف. يمكنه الآن الدخول برمز PIN.", false);
                 }
                 Err(e) => say_raw(&ui, e, true),
             }
@@ -1952,7 +1979,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Ok(_) => {
                     let p = dest.display().to_string();
                     ui.set_backup_path(p.clone().into());
-                    say_raw(&ui, i18n::pick(st.lang, &format!("Sauvegarde créée : {p}"), &format!("Backup created: {p}")), false);
+                    say_raw(&ui, i18n::pick(st.lang, &format!("Sauvegarde créée : {p}"), &format!("Backup created: {p}"), &format!("تم إنشاء النسخة الاحتياطية: {p}")), false);
                 }
                 Err(e) => say_raw(&ui, e.to_string(), true),
             }
@@ -1972,7 +1999,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let s = st.db.get_settings();
                     let amount = money(&st, pay.amount);
                     match print::receipt_html(&s.name, &s.primary_color, &pay.receipt_no, &pay.member_name, &amount, &pay.method, &pay.date) {
-                        Ok(path) => say_raw(&ui, i18n::pick(st.lang, &format!("Recu {} pret a imprimer : {}", pay.receipt_no, path.display()), &format!("Receipt {} ready to print: {}", pay.receipt_no, path.display())), false),
+                        Ok(path) => say_raw(&ui, i18n::pick(st.lang, &format!("Recu {} pret a imprimer : {}", pay.receipt_no, path.display()), &format!("Receipt {} ready to print: {}", pay.receipt_no, path.display()), &format!("الإيصال {} جاهز للطباعة: {}", pay.receipt_no, path.display())), false),
                         Err(e) => say_raw(&ui, e, true),
                     }
                 }
@@ -1987,7 +2014,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let ui = weak.unwrap();
             let st = stc.borrow();
             if st.selected_member_id.is_empty() {
-                say(&ui, st.lang, "Selectionnez d'abord un membre.", "Select a member first.", true);
+                say(&ui, st.lang, "Selectionnez d'abord un membre.", "Select a member first.", "اختر عضوًا أولًا.", true);
                 return;
             }
             match st.db.member_view_by_id(&st.selected_member_id) {
@@ -1995,7 +2022,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let s = st.db.get_settings();
                     let plan = i18n::plan_name(st.lang, &m.plan_fr, &m.plan_en);
                     match print::member_card_html(&s.name, &s.primary_color, &m.full_name, &m.member_code, &m.phone, &plan, &m.end_date) {
-                        Ok(path) => say_raw(&ui, i18n::pick(st.lang, &format!("Carte membre prete a imprimer : {}", path.display()), &format!("Member card ready to print: {}", path.display())), false),
+                        Ok(path) => say_raw(&ui, i18n::pick(st.lang, &format!("Carte membre prete a imprimer : {}", path.display()), &format!("Member card ready to print: {}", path.display()), &format!("بطاقة العضو جاهزة للطباعة: {}", path.display())), false),
                         Err(e) => say_raw(&ui, e, true),
                     }
                 }
@@ -2015,11 +2042,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             match st.db.seed_demo(&actor(&st)) {
                 Ok(_) => {
                     refresh_all(&ui, &st);
-                    say(&ui, st.lang, "Donnees de demonstration chargees (plans, membres, paiements, presences).", "Demo data loaded (plans, members, payments, check-ins).", false);
+                    say(&ui, st.lang, "Donnees de demonstration chargees (plans, membres, paiements, presences).", "Demo data loaded (plans, members, payments, check-ins).", "تم تحميل البيانات التجريبية (خطط، أعضاء، مدفوعات، حضور).", false);
                 }
                 Err(e) => {
                     if e.contains("not empty") {
-                        say(&ui, st.lang, "La base contient deja des donnees : demonstration refusee.", "The database already has data: demo refused.", true);
+                        say(&ui, st.lang, "La base contient deja des donnees : demonstration refusee.", "The database already has data: demo refused.", "القاعدة تحتوي بيانات بالفعل: رُفضت التجريبية.", true);
                     } else {
                         say_raw(&ui, e, true);
                     }
@@ -2036,7 +2063,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if !require(&ui, &st, "backup_restore") { return; }
             let src = std::path::PathBuf::from(path.trim());
             if !src.exists() {
-                say(&ui, st.lang, "Fichier introuvable. Verifiez le chemin.", "File not found. Check the path.", true);
+                say(&ui, st.lang, "Fichier introuvable. Verifiez le chemin.", "File not found. Check the path.", "الملف غير موجود. تحقق من المسار.", true);
+                return;
+            }
+            if let Err(e) = db::Db::validate_backup(&src) {
+                let _ = e;
+                say(&ui, st.lang, "Sauvegarde invalide : le fichier ne passe pas le contrôle d'intégrité.", "Invalid backup: the file failed the integrity check.", "نسخة احتياطية غير صالحة: فشل فحص السلامة.", true);
                 return;
             }
             let old_email = st.user.as_ref().map(|u| u.email.clone());
@@ -2060,11 +2092,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if st.user.is_none() {
                 ui.set_logged_in(false);
                 ui.set_setup_needed(!st.db.has_owner());
-                say(&ui, st.lang, "Sauvegarde restauree. Reconnectez-vous.", "Backup restored. Please sign in again.", false);
+                say(&ui, st.lang, "Sauvegarde restauree. Reconnectez-vous.", "Backup restored. Please sign in again.", "تمت استعادة النسخة الاحتياطية. يرجى تسجيل الدخول من جديد.", false);
             } else {
                 fill_settings(&ui, &st);
                 refresh_all(&ui, &st);
-                say(&ui, st.lang, "Sauvegarde restauree avec succes.", "Backup restored successfully.", false);
+                say(&ui, st.lang, "Sauvegarde restauree avec succes.", "Backup restored successfully.", "تمت استعادة النسخة الاحتياطية بنجاح.", false);
             }
         });
     }
@@ -2081,23 +2113,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 return;
             }
             if name.trim().is_empty() {
-                say(&ui, st.lang, "Nom requis.", "Name required.", true);
+                say(&ui, st.lang, "Nom requis.", "Name required.", "الاسم مطلوب.", true);
                 return;
             }
             if email.trim().is_empty() && pin.trim().is_empty() {
-                say(&ui, st.lang, "Donnez un e-mail/mot de passe ou un PIN.", "Provide an email/password or a PIN.", true);
+                say(&ui, st.lang, "Donnez un e-mail/mot de passe ou un PIN.", "Provide an email/password or a PIN.", "قدّم بريدًا/كلمة مرور أو رمز PIN.", true);
                 return;
             }
             if !password.is_empty() && password.len() < 4 {
-                say(&ui, st.lang, "Mot de passe trop court (4+).", "Password too short (4+).", true);
+                say(&ui, st.lang, "Mot de passe trop court (4+).", "Password too short (4+).", "كلمة المرور قصيرة جدًا (4+).", true);
                 return;
             }
             if !pin.trim().is_empty() && pin.trim().len() < 4 {
-                say(&ui, st.lang, "PIN trop court (4+).", "PIN too short (4+).", true);
+                say(&ui, st.lang, "PIN trop court (4+).", "PIN too short (4+).", "رمز PIN قصير جدًا (4+).", true);
                 return;
             }
             if !email.trim().is_empty() && st.db.user_by_email(email.trim()).is_some() {
-                say(&ui, st.lang, "Cet e-mail est déjà utilisé.", "This email is already in use.", true);
+                say(&ui, st.lang, "Cet e-mail est déjà utilisé.", "This email is already in use.", "هذا البريد مستخدم بالفعل.", true);
                 return;
             }
             let role = if role_idx == 0 { "manager" } else { "staff" };
@@ -2111,13 +2143,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_us_pin("".into());
                     ui.set_us_role(0);
                     refresh_all(&ui, &st);
-                    let role_label = i18n::pick(st.lang, "Manager", "Manager");
+                    let role_label = i18n::pick(st.lang, "Manager", "Manager", "مدير");
                     let role_label = if role == "manager" {
                         role_label
                     } else {
-                        i18n::pick(st.lang, "Employé", "Staff")
+                        i18n::pick(st.lang, "Employé", "Staff", "موظف")
                     };
-                    say_raw(&ui, i18n::pick(st.lang, &format!("Utilisateur créé : {} ({role_label})", name.trim()), &format!("User created: {} ({role_label})", name.trim())), false);
+                    say_raw(&ui, i18n::pick(st.lang, &format!("Utilisateur créé : {} ({role_label})", name.trim()), &format!("User created: {} ({role_label})", name.trim()), &format!("تم إنشاء المستخدم: {} ({role_label})", name.trim())), false);
                 }
                 Err(e) => say_raw(&ui, e, true),
             }
@@ -2134,20 +2166,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             let my_id = st.user.as_ref().map(|u| u.id.clone()).unwrap_or_default();
             if id.to_string() == my_id {
-                say(&ui, st.lang, "Vous ne pouvez pas désactiver votre propre compte.", "You cannot disable your own account.", true);
+                say(&ui, st.lang, "Vous ne pouvez pas désactiver votre propre compte.", "You cannot disable your own account.", "لا يمكنك تعطيل حسابك الخاص.", true);
                 return;
             }
             let users = st.db.list_users();
             if let Some(target) = users.iter().find(|u| u.id == id.to_string()) {
                 if target.role == "owner" && !active && st.db.active_owner_count() <= 1 {
-                    say(&ui, st.lang, "Dernier propriétaire actif : activation requise.", "Last active owner cannot be disabled.", true);
+                    say(&ui, st.lang, "Dernier propriétaire actif : activation requise.", "Last active owner cannot be disabled.", "لا يمكن تعطيل آخر مالك نشط.", true);
                     return;
                 }
             }
             match st.db.set_user_active(&id, active) {
                 Ok(()) => {
                     refresh_all(&ui, &st);
-                    say(&ui, st.lang, "Statut du compte mis à jour.", "Account status updated.", false);
+                    say(&ui, st.lang, "Statut du compte mis à jour.", "Account status updated.", "تم تحديث حالة الحساب.", false);
                 }
                 Err(e) => say_raw(&ui, e, true),
             }
@@ -2168,12 +2200,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let prod = match found {
                 Some(p) => p,
                 None => {
-                    say(&ui, st.lang, "Produit introuvable.", "Product not found.", true);
+                    say(&ui, st.lang, "Produit introuvable.", "Product not found.", "المنتج غير موجود.", true);
                     return;
                 }
             };
             if prod.stock <= 0 {
-                say_raw(&ui, i18n::pick(st.lang, &format!("Rupture de stock : {}", prod.name), &format!("Out of stock: {}", prod.name)), true);
+                say_raw(&ui, i18n::pick(st.lang, &format!("Rupture de stock : {}", prod.name), &format!("Out of stock: {}", prod.name), &format!("نفدت الكمية: {}", prod.name)), true);
                 return;
             }
             let methods = ["cash", "card", "transfer", "other"];
@@ -2184,7 +2216,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let label = money(&st, total);
                     let pname = prod.name.clone();
                     refresh_all(&ui, &st);
-                    say_raw(&ui, i18n::pick(st.lang, &format!("Vendu : {pname} — {label}"), &format!("Sold: {pname} — {label}")), false);
+                    say_raw(&ui, i18n::pick(st.lang, &format!("Vendu : {pname} — {label}"), &format!("Sold: {pname} — {label}"), &format!("تم بيع {pname} — {label}")), false);
                 }
                 Err(e) => say_raw(&ui, e, true),
             }
@@ -2219,7 +2251,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let msg = i18n::pick(
                         lang0,
                         &format!("Nouvelle version GymFlow {v} disponible — voir GitHub Releases."),
-                        &format!("New GymFlow version {v} available — see GitHub Releases."),
+                        &format!("New GymFlow version {v} available — see GitHub Releases."), &format!("تتوفر نسخة GymFlow جديدة {v} — اطّلع على إصدارات GitHub."),
                     );
                     let _ = weak.upgrade_in_event_loop(move |ui| {
                         ui.set_status_msg(msg.into());
@@ -2237,10 +2269,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn after_login_role_refresh(ui: &MainWindow, st: &AppState) {
     if let Some(u) = &st.user {
         let r = if u.role == "owner" {
-            i18n::pick(st.lang, "Propriétaire", "Owner")
+            i18n::pick(st.lang, "Propriétaire", "Owner", "مالك")
         } else {
-            i18n::pick(st.lang, "Employé", "Staff")
+            i18n::pick(st.lang, "Employé", "Staff", "موظف")
         };
         ui.set_user_role(r.into());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn version_ordering() {
+        assert!(version_gt("1.7.0", "1.6.9"));
+        assert!(version_gt("2.0.0", "1.9.9"));
+        assert!(!version_gt("1.6.0", "1.6.0"));
+        assert!(!version_gt("1.5.9", "1.6.0"));
+        assert!(version_gt("1.6.1", "1.6.0"));
     }
 }
