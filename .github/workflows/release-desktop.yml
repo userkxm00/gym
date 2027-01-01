@@ -41,6 +41,14 @@ jobs:
         run: |
           cargo test 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\test.log"
           if ($LASTEXITCODE -ne 0) {
+            $lines = Get-Content "$env:RUNNER_TEMP\test.log"
+            $emitted = 0
+            for ($i = 0; $i -lt $lines.Count -and $emitted -lt 40; $i++) {
+              if ($lines[$i] -match 'panicked at|FAILED|error(\[|:)|assertion|left:|right:|test result: FAILED') {
+                Write-Host "::error::$($lines[$i].Trim())"
+                $emitted++
+              }
+            }
             Write-Host "::error::Unit tests failed - release aborted."
             exit 1
           }
