@@ -58,8 +58,8 @@ export default function PlansClient({ plans, currency, paymentLink }: { plans: P
                     </span>
                   )}
                 </div>
-                {paymentLink && (
-                  <a className="btn btn-primary plan-pay" href={paymentLink} target="_blank" rel="noreferrer">
+                {(p.paymentLink || paymentLink) && (
+                  <a className="btn btn-primary plan-pay" href={p.paymentLink || paymentLink} target="_blank" rel="noreferrer">
                     {t.payOnline}
                   </a>
                 )}

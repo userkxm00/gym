@@ -35,6 +35,7 @@ export interface Plan {
   price: number;
   durationDays: number;
   sessionsCount: number | null;
+  paymentLink: string;
 }
 
 export interface Trainer {
@@ -94,10 +95,10 @@ export const DEMO_SETTINGS: GymSettings = {
 };
 
 export const DEMO_PLANS: Plan[] = [
-  { id: 'demo-1', nameFr: 'Mensuel', nameEn: 'Monthly', descriptionFr: 'Parfait pour commencer.', descriptionEn: 'Perfect to get started.', price: 3000, durationDays: 30, sessionsCount: null },
-  { id: 'demo-2', nameFr: 'Trimestriel', nameEn: 'Quarterly', descriptionFr: 'Le meilleur rapport qualité-prix.', descriptionEn: 'Best value for money.', price: 7500, durationDays: 90, sessionsCount: null },
-  { id: 'demo-3', nameFr: 'Annuel', nameEn: 'Yearly', descriptionFr: 'Un an complet au meilleur prix.', descriptionEn: 'A full year at the best price.', price: 24000, durationDays: 365, sessionsCount: null },
-  { id: 'demo-4', nameFr: '10 séances', nameEn: '10 sessions', descriptionFr: 'Idéal pour les emplois du temps chargés.', descriptionEn: 'Ideal for busy schedules.', price: 2500, durationDays: 90, sessionsCount: 10 },
+  { id: 'demo-1', nameFr: 'Mensuel', nameEn: 'Monthly', descriptionFr: 'Parfait pour commencer.', descriptionEn: 'Perfect to get started.', price: 3000, durationDays: 30, sessionsCount: null, paymentLink: '' },
+  { id: 'demo-2', nameFr: 'Trimestriel', nameEn: 'Quarterly', descriptionFr: 'Le meilleur rapport qualité-prix.', descriptionEn: 'Best value for money.', price: 7500, durationDays: 90, sessionsCount: null, paymentLink: '' },
+  { id: 'demo-3', nameFr: 'Annuel', nameEn: 'Yearly', descriptionFr: 'Un an complet au meilleur prix.', descriptionEn: 'A full year at the best price.', price: 24000, durationDays: 365, sessionsCount: null, paymentLink: '' },
+  { id: 'demo-4', nameFr: '10 séances', nameEn: '10 sessions', descriptionFr: 'Idéal pour les emplois du temps chargés.', descriptionEn: 'Ideal for busy schedules.', price: 2500, durationDays: 90, sessionsCount: 10, paymentLink: '' },
 ];
 
 export const DEMO_TRAINERS: Trainer[] = [
@@ -178,6 +179,7 @@ export async function fetchPlans(): Promise<Plan[]> {
     price: num(r.price),
     durationDays: num(r.duration_days, 30),
     sessionsCount: typeof r.sessions_count === 'number' ? r.sessions_count : null,
+    paymentLink: str(r.payment_link),
   }));
 }
 

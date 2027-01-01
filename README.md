@@ -258,10 +258,10 @@ to ship it. 🌍
 - [x] Online payment link on plan cards
 - [ ] **Code-signing certificate** — CI is ready; needs a purchased EV cert
       (kills the SmartScreen warning for good)
-- [ ] Full RTL layout mirroring in the desktop app (Arabic)
-- [ ] More UI languages (contributions welcome!)
-- [ ] Per-plan payment links & deeper payment providers
-- [ ] Deeper PWA offline support for members
+- [x] Desktop RTL mirroring (Arabic: sidebar side, navigation order, label alignment)
+- [x] Five UI languages — FR · EN · AR · ES · DE (more contributions welcome!)
+- [x] Per-plan payment links — any provider (Stripe Payment Links, PayPal, your bank…)
+- [x] Deeper PWA offline support (cached pages + offline fallback page)
 
 ## 🤝 Contributing
 

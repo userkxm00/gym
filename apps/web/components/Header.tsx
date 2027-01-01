@@ -62,13 +62,13 @@ export default function Header({ gymName, logoUrl }: Props) {
   }, [pathname, lang]);
 
   const links = [
-    { href: '/', label: t.navHome, shortFr: 'Accueil', shortEn: 'Home', shortAr: 'الرئيسية', shortEs: 'Inicio', Icon: HomeIcon },
-    { href: '/check', label: t.navCheck, shortFr: 'Abonnement', shortEn: 'My sub', shortAr: 'اشتراكي', shortEs: 'Mi sub', Icon: SearchIcon },
-    { href: '/plans', label: t.navPlans, shortFr: 'Formules', shortEn: 'Plans', shortAr: 'الخطط', shortEs: 'Planes', Icon: CalendarIcon },
-    { href: '/trainers', label: t.navTrainers, shortFr: 'Coachs', shortEn: 'Coaches', shortAr: 'المدربون', shortEs: 'Equipo', Icon: UsersIcon },
-    { href: '/schedule', label: t.navSchedule, shortFr: 'Planning', shortEn: 'Schedule', shortAr: 'الجدول', shortEs: 'Horario', Icon: ClockIcon },
-    { href: '/book', label: t.navBook, shortFr: 'Réserver', shortEn: 'Book', shortAr: 'احجز', shortEs: 'Reservar', Icon: DumbbellIcon },
-    { href: '/announcements', label: t.navNews, shortFr: 'Actualités', shortEn: 'News', shortAr: 'الأخبار', shortEs: 'Noticias', Icon: MegaphoneIcon },
+    { href: '/', label: t.navHome, shortFr: 'Accueil', shortEn: 'Home', shortAr: 'الرئيسية', shortEs: 'Inicio', shortDe: 'Start', Icon: HomeIcon },
+    { href: '/check', label: t.navCheck, shortFr: 'Abonnement', shortEn: 'My sub', shortAr: 'اشتراكي', shortEs: 'Mi sub', shortDe: 'Mein Abo', Icon: SearchIcon },
+    { href: '/plans', label: t.navPlans, shortFr: 'Formules', shortEn: 'Plans', shortAr: 'الخطط', shortEs: 'Planes', shortDe: 'Tarife', Icon: CalendarIcon },
+    { href: '/trainers', label: t.navTrainers, shortFr: 'Coachs', shortEn: 'Coaches', shortAr: 'المدربون', shortEs: 'Equipo', shortDe: 'Trainer', Icon: UsersIcon },
+    { href: '/schedule', label: t.navSchedule, shortFr: 'Planning', shortEn: 'Schedule', shortAr: 'الجدول', shortEs: 'Horario', shortDe: 'Stundenplan', Icon: ClockIcon },
+    { href: '/book', label: t.navBook, shortFr: 'Réserver', shortEn: 'Book', shortAr: 'احجز', shortEs: 'Reservar', shortDe: 'Buchen', Icon: DumbbellIcon },
+    { href: '/announcements', label: t.navNews, shortFr: 'Actualités', shortEn: 'News', shortAr: 'الأخبار', shortEs: 'Noticias', shortDe: 'Neuigkeiten', Icon: MegaphoneIcon },
   ];
 
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname?.startsWith(href));
@@ -119,6 +119,9 @@ export default function Header({ gymName, logoUrl }: Props) {
               <button type="button" className={lang === 'es' ? 'active' : ''} onClick={() => setLang('es')}>
                 ES
               </button>
+              <button type="button" className={lang === 'de' ? 'active' : ''} onClick={() => setLang('de')}>
+                DE
+              </button>
             </div>
 
             <ThemeControls />
@@ -137,7 +140,7 @@ export default function Header({ gymName, logoUrl }: Props) {
         {links.map((l) => (
           <Link key={l.href} href={l.href} className={isActive(l.href) ? 'active' : undefined}>
             <l.Icon size={20} />
-            <span>{lang === 'fr' ? l.shortFr : lang === 'en' ? l.shortEn : lang === 'es' ? l.shortEs : l.shortAr}</span>
+            <span>{lang === 'fr' ? l.shortFr : lang === 'en' ? l.shortEn : lang === 'es' ? l.shortEs : lang === 'de' ? l.shortDe : l.shortAr}</span>
           </Link>
         ))}
       </nav>

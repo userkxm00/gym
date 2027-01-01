@@ -14,6 +14,7 @@ export default function ThemeControls() {
   const fr = lang === 'fr';
   const ar = lang === 'ar';
   const es = lang === 'es';
+  const de = lang === 'de';
 
   return (
     <div className="theme-controls">
@@ -21,15 +22,15 @@ export default function ThemeControls() {
         <button
           type="button"
           className="icon-btn"
-          aria-label={fr ? 'Thèmes de couleurs' : ar ? 'سمات الألوان' : es ? 'Temas de color' : 'Color themes'}
+          aria-label={fr ? 'Thèmes de couleurs' : ar ? 'سمات الألوان' : es ? 'Temas de color' : de ? 'Farbschemas' : 'Color themes'}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
         >
           <PaletteIcon size={19} />
         </button>
         {open && (
-          <div className="theme-pop" role="dialog" aria-label={fr ? 'Choisir une couleur' : ar ? 'اختر لونًا' : es ? 'Elige un color' : 'Choose a color'}>
-            <div className="theme-pop-title">{fr ? 'Thème personnalisé' : ar ? 'سمة مخصصة' : es ? 'Tema personalizado' : 'Custom theme'}</div>
+          <div className="theme-pop" role="dialog" aria-label={fr ? 'Choisir une couleur' : ar ? 'اختر لونًا' : es ? 'Elige un color' : de ? 'Farbe wählen' : 'Choose a color'}>
+            <div className="theme-pop-title">{fr ? 'Thème personnalisé' : ar ? 'سمة مخصصة' : es ? 'Tema personalizado' : de ? 'Eigene Farbe' : 'Custom theme'}</div>
             <div className="swatches">
               {THEME_PRESETS.map((preset) => (
                 <button
@@ -51,7 +52,7 @@ export default function ThemeControls() {
                 setOpen(false);
               }}
             >
-              <XIcon size={14} /> {fr ? 'Couleur de la salle' : ar ? 'لون القاعة' : es ? 'Color del gimnasio' : 'Gym color'}
+              <XIcon size={14} /> {fr ? 'Couleur de la salle' : ar ? 'لون القاعة' : es ? 'Color del gimnasio' : de ? 'Farbe des Studios' : 'Gym color'}
             </button>
           </div>
         )}

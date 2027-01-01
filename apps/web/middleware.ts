@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server';
 // Language subpaths: /fr/plans, /en/plans, /ar/plans, /es/plans are rewritten
 // to the canonical routes, and the choice is stored in a cookie so the
 // client-side language provider starts in the matching language.
-const LANGS = ['fr', 'en', 'ar', 'es'];
+const LANGS = ['fr', 'en', 'ar', 'es', 'de'];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

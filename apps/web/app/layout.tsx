@@ -26,6 +26,7 @@ export const metadata: Metadata = {
       en: '/en',
       ar: '/ar',
       es: '/es',
+      de: '/de',
       'x-default': '/',
     },
   },

@@ -4,7 +4,7 @@ const BASE = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://gymflow.example.com';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const routes = ['', '/plans', '/trainers', '/schedule', '/announcements', '/check', '/book', '/privacy', '/terms', '/support'];
-  const prefixes = ['', '/fr', '/en', '/ar', '/es'];
+  const prefixes = ['', '/fr', '/en', '/ar', '/es', '/de'];
   return prefixes.flatMap((pre) =>
     routes.map((r) => ({
       url: `${BASE}${pre}${r}`,
