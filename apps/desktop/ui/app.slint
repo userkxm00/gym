@@ -630,7 +630,7 @@ export component MainWindow inherits Window {
     callback palette-move(bool);
     callback recover(string, string, string, string);
     callback set-lang(int);
-    callback tr(int, string) -> string;
+    pure callback tr(int, string) -> string;
     callback add-branch();
     callback use-branch(string);
     callback main-branch(string);
