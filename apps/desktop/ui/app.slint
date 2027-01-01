@@ -47,7 +47,7 @@ component GTextField inherits Rectangle {
     clip: true;
     animate border-color { duration: 150ms; }
     init => { if (root.auto-focus) { input.focus(); } }
-    function focus-input() { input.focus(); }
+    public function focus-input() { input.focus(); }
     HorizontalLayout {
         padding-left: 12px;
         padding-right: root.password-toggle && root.password ? 38px : 12px;
@@ -64,8 +64,8 @@ component GTextField inherits Rectangle {
             edited => { root.edited(); }
             accepted => { root.accepted(); }
             key-pressed(event) => {
-                if (root.capture-arrows && (event.text == Key.Up || event.text == Key.Down)) {
-                    root.arrow-key(event.text == Key.Down);
+                if (root.capture-arrows && (event.text == Key.UpArrow || event.text == Key.DownArrow)) {
+                    root.arrow-key(event.text == Key.DownArrow);
                     EventResult.accept
                 } else {
                     EventResult.reject
@@ -169,7 +169,7 @@ component Field inherits Rectangle {
     in property <color> accent-deep: #075985;
     in property <color> accent-light: #38bdf8;
     callback accepted;
-    function focus-input() { gf.focus-input(); }
+    public function focus-input() { gf.focus-input(); }
     height: 64px;
     background: #00000000;
     VerticalLayout {
@@ -1702,7 +1702,7 @@ export component MainWindow inherits Window {
                         }
                         Rectangle { height: 1px; background: #ffffff42; }
                         if root.user-role-code != "staff": CardTitle { text: root.lang == 0 ? "Ajouter un produit" : "Add a product"; }
-                        if root.user-role-code != "staff": HorizontalLayout {
+                        HorizontalLayout { visible: root.user-role-code != "staff";
                             spacing: 8px;
                             Rectangle { horizontal-stretch: 2; pr-name-f := Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Nom" : "Name"; placeholder: "Protéine whey"; value <=> root.pr-name; } }
                             Rectangle { horizontal-stretch: 1; Field { width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.lang == 0 ? "Prix" : "Price"; placeholder: "4500"; value <=> root.pr-price; } }
