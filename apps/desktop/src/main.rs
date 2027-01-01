@@ -133,6 +133,9 @@ fn fill_selection(ui: &MainWindow, st: &AppState) {
         ui.set_sel_status("".into());
         ui.set_sel_plan("".into());
         ui.set_sel_end("".into());
+        ui.set_sel_initial("".into());
+        ui.set_sel_duration(0);
+        ui.set_sel_days_left(-1);
         return;
     }
     if let Ok(m) = st.db.member_view_by_id(&st.selected_member_id) {
@@ -143,6 +146,22 @@ fn fill_selection(ui: &MainWindow, st: &AppState) {
         ui.set_sel_status(status_label(st.lang, &m.status).into());
         ui.set_sel_plan(i18n::plan_name(st.lang, &m.plan_fr, &m.plan_en).into());
         ui.set_sel_end(m.end_date.clone().into());
+        ui.set_sel_initial(m.full_name.chars().next().unwrap_or('-').to_uppercase().to_string().into());
+        match st.db.latest_subscription_dates(&st.selected_member_id) {
+            Some((sd, ed)) => {
+                if let (Some(s), Some(e)) = (db::parse_date(&sd), db::parse_date(&ed)) {
+                    ui.set_sel_duration((e - s).num_days() as i32);
+                    ui.set_sel_days_left((e - db::today()).num_days() as i32);
+                } else {
+                    ui.set_sel_duration(0);
+                    ui.set_sel_days_left(-1);
+                }
+            }
+            None => {
+                ui.set_sel_duration(0);
+                ui.set_sel_days_left(-1);
+            }
+        }
     }
 }
 
@@ -475,29 +494,29 @@ fn build_palette(st: &AppState, query: &str) -> Vec<PaletteItem> {
     let staff = role == "staff";
     let can_settings = role == "owner" || role == "manager";
     let mut all: Vec<PaletteItem> = Vec::new();
-    let mut pg = |f: &str, e: &str, hint: &str, p: i32, all: &mut Vec<PaletteItem>| {
-        all.push(PaletteItem { title: pick(f, e).into(), hint: hint.into(), page: p, act: 0 });
+    let mut pg = |f: &str, e: &str, hint: &str, p: i32, icon: &str, all: &mut Vec<PaletteItem>| {
+        all.push(PaletteItem { title: pick(f, e).into(), hint: hint.into(), page: p, act: 0, icon: icon.into() });
     };
-    pg("Tableau de bord", "Dashboard", "Ctrl+1", 0, &mut all);
-    pg("Membres", "Members", "Ctrl+2", 1, &mut all);
-    pg("Abonnements", "Subscriptions", "Ctrl+3", 2, &mut all);
-    pg("Paiements", "Payments", "Ctrl+4", 3, &mut all);
-    pg("Présences", "Attendance", "Ctrl+5", 4, &mut all);
+    pg("Tableau de bord", "Dashboard", "Ctrl+1", 0, "icons/home.svg", &mut all);
+    pg("Membres", "Members", "Ctrl+2", 1, "icons/users.svg", &mut all);
+    pg("Abonnements", "Subscriptions", "Ctrl+3", 2, "icons/calendar-check.svg", &mut all);
+    pg("Paiements", "Payments", "Ctrl+4", 3, "icons/credit-card.svg", &mut all);
+    pg("Présences", "Attendance", "Ctrl+5", 4, "icons/clock.svg", &mut all);
     if !staff {
-        pg("Coachs & cours", "Coaches & classes", "Ctrl+6", 5, &mut all);
+        pg("Coachs & cours", "Coaches & classes", "Ctrl+6", 5, "icons/dumbbell.svg", &mut all);
     }
-    pg("Boutique", "Shop", "Ctrl+7", 6, &mut all);
+    pg("Boutique", "Shop", "Ctrl+7", 6, "icons/cart.svg", &mut all);
     if !staff {
-        pg("Dépenses", "Expenses", "Ctrl+8", 7, &mut all);
-        pg("Annonces", "Announcements", "Ctrl+9", 8, &mut all);
+        pg("Dépenses", "Expenses", "Ctrl+8", 7, "icons/wallet.svg", &mut all);
+        pg("Annonces", "Announcements", "Ctrl+9", 8, "icons/megaphone.svg", &mut all);
     }
     if can_settings {
-        pg("Paramètres", "Settings", "Ctrl+0", 9, &mut all);
+        pg("Paramètres", "Settings", "Ctrl+0", 9, "icons/settings.svg", &mut all);
     }
-    pg("Nouveau membre", "New member", "", 1, &mut all);
-    pg("Enregistrer une présence", "Check in a member", "", 4, &mut all);
-    all.push(PaletteItem { title: pick("Actualiser", "Refresh").into(), hint: "".into(), page: -1, act: 1 });
-    all.push(PaletteItem { title: pick("Synchroniser Supabase", "Sync Supabase").into(), hint: "".into(), page: -1, act: 2 });
+    pg("Nouveau membre", "New member", "", 1, "icons/plus.svg", &mut all);
+    pg("Enregistrer une présence", "Check in a member", "", 4, "icons/qr.svg", &mut all);
+    all.push(PaletteItem { title: pick("Actualiser", "Refresh").into(), hint: "".into(), page: -1, act: 1, icon: "icons/download.svg".into() });
+    all.push(PaletteItem { title: pick("Synchroniser Supabase", "Sync Supabase").into(), hint: "".into(), page: -1, act: 2, icon: "icons/cloud.svg".into() });
     if can_settings {
         let open_now = Db::effective_is_open(&st.db.get_settings());
         all.push(PaletteItem {
@@ -508,6 +527,7 @@ fn build_palette(st: &AppState, query: &str) -> Vec<PaletteItem> {
             hint: "".into(),
             page: -1,
             act: 3,
+            icon: "icons/clock.svg".into(),
         });
     }
     let q = query.trim().to_lowercase();
@@ -520,6 +540,7 @@ fn build_palette(st: &AppState, query: &str) -> Vec<PaletteItem> {
 fn palette_go(stc: &Shared, ui: &MainWindow, page: i32, act: i32) {
     ui.set_palette_open(false);
     ui.set_palette_query("".into());
+    ui.set_palette_sel(0);
     ui.set_palette_items(models(Vec::new()));
     stc.borrow_mut().palette.clear();
     match act {
@@ -668,10 +689,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let weak3 = ui.as_weak();
         ui.on_palette_accept(move || {
             let ui = weak3.unwrap();
-            let first = stc3.borrow().palette.first().cloned();
-            if let Some(it) = first {
+            let idx = ui.get_palette_sel().max(0) as usize;
+            let picked = stc3.borrow().palette.get(idx).cloned();
+            if let Some(it) = picked {
                 palette_go(&stc3, &ui, it.page, it.act);
             }
+        });
+        let stc4 = Rc::clone(&state);
+        let weak4 = ui.as_weak();
+        ui.on_palette_move(move |down| {
+            let ui = weak4.unwrap();
+            let st = stc4.borrow();
+            let n = st.palette.len();
+            if n == 0 { return; }
+            let cur = ui.get_palette_sel().max(0) as usize;
+            let next = if down { (cur + 1) % n } else if cur == 0 { n - 1 } else { cur - 1 };
+            ui.set_palette_sel(next as i32);
         });
     }
 
@@ -1707,6 +1740,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
+    {
+        let weak = ui.as_weak();
+        std::thread::spawn(move || loop {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            let txt = chrono::Local::now().format("%H:%M").to_string();
+            let _ = weak.upgrade_in_event_loop(move |ui| {
+                ui.set_clock_text(txt.into());
+            });
+        });
+    }
     ui.show()?;
     slint::run_event_loop()?;
     Ok(())
