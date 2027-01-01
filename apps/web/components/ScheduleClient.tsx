@@ -1,9 +1,12 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useLang } from './LanguageProvider';
 import { fmtTime, localize, weekdayName, type GymClass } from '@/lib/data';
-import { CalendarIcon, ClockIcon, MapPinIcon, UsersIcon } from './icons';
+import { localeFor } from '@/lib/i18n';
+import { CalendarIcon, ClockIcon, MapPinIcon, SparkleIcon, UsersIcon } from './icons';
+
+type DayFilter = number | 'all';
 
 export default function ScheduleClient({ classes }: { classes: GymClass[] }) {
   const { lang, t } = useLang();
@@ -25,6 +28,28 @@ export default function ScheduleClient({ classes }: { classes: GymClass[] }) {
     return js === 0 ? 6 : Math.max(0, js - 1);
   }, []);
 
+  const nowHHMM = useMemo(() => {
+    try {
+      return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+    } catch {
+      return '00:00';
+    }
+  }, []);
+
+  const [selected, setSelected] = useState<DayFilter>(() =>
+    classes.some((c) => c.dayOfWeek === todayIdx) ? todayIdx : 'all',
+  );
+
+  const visible = selected === 'all' ? byDay : byDay.filter(([d]) => d === selected);
+  const todayGroup = byDay.find(([d]) => d === todayIdx)?.[1] ?? [];
+  const nextId = todayGroup.find((c) => fmtTime(c.startTime) > nowHHMM)?.id;
+  const showNext = selected === 'all' || selected === todayIdx;
+
+  const shortDay = (day: number) =>
+    new Intl.DateTimeFormat(localeFor(lang), { weekday: 'short', timeZone: 'UTC' }).format(
+      new Date(Date.UTC(2024, 0, 1 + day)),
+    );
+
   return (
     <div className="container">
       <div className="page-head">
@@ -38,34 +63,72 @@ export default function ScheduleClient({ classes }: { classes: GymClass[] }) {
         {byDay.length === 0 ? (
           <div className="empty">{t.scheduleEmpty}</div>
         ) : (
-          byDay.map(([day, dayClasses]) => (
-            <div className={day === todayIdx ? 'schedule-day today' : 'schedule-day'} key={day}>
-              <h3>
-                <span className="card-icon" style={{ width: 36, height: 36, borderRadius: 11, display: 'grid', placeItems: 'center', background: 'linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 55%, #22d3ee))' }}>
-                  <CalendarIcon size={18} />
-                </span>
-                {weekdayName(day, lang)}{day === todayIdx && (<span className="chip today-badge" style={{ marginInlineStart: 4 }}>{lang === 'fr' ? "Aujourd'hui" : 'Today'}</span>)}
-              </h3>
-              {dayClasses.map((c) => (
-                <div className="schedule-row" key={c.id}>
-                  <span className="time">
-                    <ClockIcon size={16} /> {fmtTime(c.startTime)}–{fmtTime(c.endTime)}
-                  </span>
-                  <span className="title">{localize(c.titleEn, c.titleFr, lang)}</span>
-                  {c.trainerName && (
-                    <span className="meta">
-                      <UsersIcon size={15} /> {c.trainerName}
-                    </span>
-                  )}
-                  {c.room && (
-                    <span className="meta">
-                      <MapPinIcon size={15} /> {t.room} {c.room}
-                    </span>
-                  )}
-                </div>
+          <>
+            <div className="day-pills" role="tablist" aria-label={t.scheduleTitle}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selected === 'all'}
+                className={`day-pill${selected === 'all' ? ' active' : ''}`}
+                onClick={() => setSelected('all')}
+              >
+                {t.allWeek}
+              </button>
+              {byDay.map(([day, dayClasses]) => (
+                <button
+                  key={day}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected === day}
+                  className={`day-pill${selected === day ? ' active' : ''}${day === todayIdx ? ' is-today' : ''}`}
+                  onClick={() => setSelected(day)}
+                >
+                  {shortDay(day)}
+                  <span className="day-pill-count">{dayClasses.length}</span>
+                </button>
               ))}
             </div>
-          ))
+
+            {visible.map(([day, dayClasses]) => (
+              <div className={day === todayIdx ? 'schedule-day today' : 'schedule-day'} key={day}>
+                <h3>
+                  <span className="card-icon" style={{ width: 36, height: 36, borderRadius: 11, display: 'grid', placeItems: 'center', background: 'linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 55%, #22d3ee))' }}>
+                    <CalendarIcon size={18} />
+                  </span>
+                  {weekdayName(day, lang)}{day === todayIdx && (<span className="chip today-badge" style={{ marginInlineStart: 4 }}>{lang === 'fr' ? "Aujourd'hui" : 'Today'}</span>)}
+                </h3>
+                {dayClasses.map((c) => {
+                  const isNext = showNext && c.id === nextId;
+                  return (
+                    <div className={isNext ? 'schedule-row next' : 'schedule-row'} key={c.id}>
+                      <span className="time">
+                        <ClockIcon size={16} /> {fmtTime(c.startTime)}–{fmtTime(c.endTime)}
+                      </span>
+                      <span className="title">{localize(c.titleEn, c.titleFr, lang)}</span>
+                      {isNext && (
+                        <span className="chip next-badge">
+                          <SparkleIcon size={12} /> {t.nextClass} · {fmtTime(c.startTime)}
+                        </span>
+                      )}
+                      {c.trainerName && (
+                        <span className="meta">
+                          <UsersIcon size={15} /> {c.trainerName}
+                        </span>
+                      )}
+                      {c.room && (
+                        <span className="meta">
+                          <MapPinIcon size={15} /> {t.room} {c.room}
+                        </span>
+                      )}
+                      {c.capacity != null && c.capacity > 0 && (
+                        <span className="meta">{c.capacity} {t.placesWord}</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </>
         )}
       </section>
     </div>

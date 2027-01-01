@@ -1230,3 +1230,97 @@ body::after {
     box-shadow: 0 24px 50px rgba(15,23,42,0.16), inset 0 1px 0 #fff, inset 3px 0 6px -3px rgba(14,165,233,0.2), inset -3px 0 6px -3px rgba(249,115,22,0.12);
   }
 }
+
+/* ---------- Website polish: whatsapp, trainers pro, schedule pills, WA float ---------- */
+.btn-whatsapp {
+  border: 0; color: #fff;
+  background: linear-gradient(135deg, #25d366, #128c7e);
+  box-shadow: 0 14px 32px rgba(37, 211, 102, .35), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+.btn-whatsapp::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .35) 50%, transparent 70%);
+  transform: translateX(-120%); transition: transform .6s var(--ease);
+}
+.btn-whatsapp:hover::after { transform: translateX(120%); }
+.btn-whatsapp:hover { background: linear-gradient(135deg, #2fe372, #14a085); }
+
+/* trainer pro cards (photo-first) */
+.trainer-pro { padding: 0; overflow: hidden; text-align: left; }
+.trainer-pro h3 { justify-content: flex-start; margin: 0 0 4px; font-size: 20px; }
+.trainer-photo {
+  position: relative; aspect-ratio: 16 / 9; overflow: hidden; display: grid; place-items: center;
+  background: linear-gradient(140deg, color-mix(in srgb, var(--primary) 60%, #0b1e3a), #0b1e3a 72%);
+}
+.trainer-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .5s var(--ease); }
+.trainer-pro:hover .trainer-photo img { transform: scale(1.06); }
+.trainer-photo-initials {
+  font-size: 74px; font-weight: 800; letter-spacing: .02em; line-height: 1;
+  background: linear-gradient(135deg, #ffffff, color-mix(in srgb, var(--primary) 45%, #ffffff));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.trainer-photo-dumbbell { position: absolute; right: 14px; bottom: 8px; opacity: .16; color: #fff; }
+.trainer-photo-veil {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 55%; pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(2, 6, 23, .34));
+}
+.trainer-body { padding: 20px 22px 22px; }
+.spec-chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 6px; }
+.trainer-link {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 14px;
+  font-weight: 700; font-size: 13.5px; color: color-mix(in srgb, var(--primary) 70%, #fff);
+  transition: gap .2s var(--ease);
+}
+.trainer-link:hover { gap: 10px; }
+
+/* schedule day filter pills + next class */
+.day-pills { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 2px 0 26px; }
+.day-pill {
+  display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; border-radius: 999px;
+  border: 1px solid var(--border); background: rgba(255, 255, 255, .07); color: var(--muted);
+  font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; text-transform: capitalize;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10);
+  transition: transform .18s var(--ease), background .18s var(--ease), color .18s var(--ease), border-color .18s var(--ease);
+}
+.day-pill:hover { transform: translateY(-2px); color: #fff; }
+.day-pill.active {
+  color: #fff; border-color: transparent;
+  background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 55%, #22d3ee));
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--primary) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+.day-pill-count { font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, .16); }
+.day-pill.is-today:not(.active) {
+  color: color-mix(in srgb, var(--primary) 70%, #fff);
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+}
+.schedule-row.next {
+  border-color: color-mix(in srgb, var(--primary) 60%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent), 0 14px 34px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.next-badge {
+  background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 55%, #22d3ee));
+  color: #fff; border-color: transparent; font-weight: 800;
+}
+
+/* floating whatsapp button (sits above the back-to-top button) */
+.wa-float {
+  position: fixed; right: 22px; bottom: 96px; z-index: 60;
+  width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
+  color: #fff; background: linear-gradient(140deg, #25d366, #128c7e);
+  box-shadow: 0 16px 36px rgba(18, 140, 126, .45), inset 0 1px 0 rgba(255, 255, 255, .4);
+  opacity: 0; transform: translateY(14px) scale(.9); pointer-events: none;
+  transition: opacity .3s var(--ease), transform .3s var(--ease);
+}
+.wa-float.wa-float-visible { opacity: 1; transform: none; pointer-events: auto; }
+.wa-float:hover { transform: translateY(-3px); }
+@media (prefers-reduced-motion: no-preference) {
+  .wa-float-visible::after {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    animation: waPulse 2.4s ease-out infinite;
+  }
+}
+@keyframes waPulse {
+  0% { box-shadow: 0 0 0 0 rgba(37, 211, 102, .45); }
+  70% { box-shadow: 0 0 0 16px rgba(37, 211, 102, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(37, 211, 102, 0); }
+}

@@ -8,7 +8,7 @@ import {
   FacebookIcon,
   InstagramIcon,
   MapPinIcon,
-  MessageIcon,
+  WhatsAppIcon,
   PhoneIcon,
 } from './icons';
 
@@ -38,7 +38,7 @@ export default function Footer({ settings }: { settings: GymSettings }) {
             )}
             {wa !== '#' && (
               <a href={wa} target="_blank" rel="noreferrer">
-                <MessageIcon size={17} /> {t.whatsappUs}
+                <WhatsAppIcon size={18} /> {t.whatsappUs}
               </a>
             )}
             {settings.address && (
