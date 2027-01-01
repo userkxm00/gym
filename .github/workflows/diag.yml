@@ -18,9 +18,9 @@ jobs:
         run: |
           set +e
           cargo test > test.log 2>&1
-          echo "cargo exit: $?" >> err.txt
-          { echo '=== failures ==='; grep -A 12 'FAILED\|panicked' test.log | head -200; echo '=== tail ==='; tail -60 test.log; } >> err.txt || true
-          wc -l test.log err.txt || true
+          echo "cargo exit: $?" > err.txt
+          sed 's/\x1b\[[0-9;]*m//g' test.log > clean.log
+          { echo '=== ERROR LINES ==='; grep -n '^error' clean.log | head -40; echo '=== FAILURES ==='; grep -n 'FAILED\|failures:\|panicked' clean.log | head -40; echo '=== RESULT ==='; grep -n 'test result' clean.log; echo '=== CTX ==='; grep -A 10 '^error' clean.log | head -250; } >> err.txt || true
       - name: comment errors on PR
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
