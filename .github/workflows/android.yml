@@ -5,6 +5,9 @@ on:
   push:
     tags:
       - 'v*'
+      # One-off/backfill tags: apk-vX.Y.Z builds the APK and attaches it to the
+      # EXISTING vX.Y.Z release (e.g. apk-v2.1.0 -> release v2.1.0).
+      - 'apk-*'
   workflow_dispatch:
     inputs:
       release_tag:
@@ -68,16 +71,42 @@ jobs:
         with:
           name: GymFlow-Member-APK
           path: apps/member/GymFlow-Member.apk
-      - name: Attach APK to release (tag push)
-        if: success() && startsWith(github.ref, 'refs/tags/')
+      - name: Attach APK to release (tag push / apk-* backfill / manual dispatch)
+        if: success() && (startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != '')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload ${{ github.ref_name }} GymFlow-Member.apk --clobber
-      - name: Attach APK to release (manual dispatch)
-        if: success() && github.event.inputs.release_tag != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload ${{ github.event.inputs.release_tag }} GymFlow-Member.apk --clobber
+        shell: bash
+        run: |
+          set +e
+          TAG="${{ github.event.inputs.release_tag }}"
+          if [ -z "$TAG" ]; then
+            TAG="${{ github.ref_name }}"
+            TAG="${TAG#apk-}"
+          fi
+          echo "Attaching GymFlow-Member.apk to release: $TAG"
+          # The desktop release workflow may not have created the release yet
+          # (it builds longer than this job). Wait for it, then create a
+          # placeholder release if it never appears — the desktop workflow
+          # updates the same release afterwards and keeps this asset.
+          for i in $(seq 1 12); do
+            if gh release view "$TAG" >/dev/null 2>&1; then break; fi
+            echo "release $TAG not found yet (try $i), waiting 30s..."
+            sleep 30
+          done
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Creating placeholder release $TAG so the APK is not lost"
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes "GymFlow $TAG — desktop installer (Windows) + Android member APK." || true
+            sleep 10
+          fi
+          for i in 1 2 3; do
+            if gh release upload "$TAG" GymFlow-Member.apk --clobber; then
+              echo "APK attached to $TAG on attempt $i"
+              break
+            fi
+            echo "upload attempt $i failed, retrying in 20s..."
+            sleep 20
+          done
+          gh release view "$TAG" --json assets --jq '.assets[].name'
       - name: Report build failure on PR
         if: failure() && github.event_name == 'pull_request'
         env:
