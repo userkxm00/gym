@@ -22,7 +22,7 @@ pub struct SupabaseCfg {
 const SYNC_TABLES: &[&str] = &[
     "gym_settings", "branches", "members", "plans", "subscriptions", "payments", "attendance",
     "trainers", "classes", "products", "sales", "sale_items", "expenses",
-    "announcements", "audit_log", "trial_bookings",
+    "announcements", "audit_log", "trial_bookings", "programs",
 ];
 
 fn client() -> Res<reqwest::blocking::Client> {
@@ -147,7 +147,7 @@ pub fn push_pending(db: &Db, cfg: &SupabaseCfg) -> (usize, usize) {
 /// Column lists per table for generic upserts on pull.
 fn columns(table: &str) -> Option<Vec<&'static str>> {
     Some(match table {
-        "gym_settings" => vec!["id","name","tagline_en","tagline_fr","logo_url","hero_image_url","primary_color","currency","language","timezone","opens_at","closes_at","is_open","open_mode","address","phone","whatsapp","instagram","facebook","google_maps_url","updated_by_email","payment_link","created_at","updated_at"],
+        "gym_settings" => vec!["id","name","tagline_en","tagline_fr","logo_url","hero_image_url","primary_color","currency","language","timezone","opens_at","closes_at","is_open","open_mode","address","phone","whatsapp","instagram","facebook","google_maps_url","updated_by_email","payment_link","checkin_cooldown_minutes","created_at","updated_at"],
         "branches" => vec!["id","name","city","address","phone","is_main","created_at","updated_at","deleted_at"],
         "members" => vec!["id","full_name","phone","email","birth_date","gender","photo_url","medical_notes","notes","member_code","branch_id","created_at","updated_at","deleted_at"],
         "plans" => vec!["id","name_en","name_fr","description_en","description_fr","price","duration_days","sessions_count","is_active","sort_order","payment_link","created_at","updated_at","deleted_at"],
@@ -163,6 +163,7 @@ fn columns(table: &str) -> Option<Vec<&'static str>> {
         "announcements" => vec!["id","title_en","title_fr","body_en","body_fr","is_published","published_at","expires_at","created_at","updated_at","deleted_at"],
         "audit_log" => vec!["id","actor_email","action","entity","entity_id","details","created_at"],
         "trial_bookings" => vec!["id","kind","name","phone","email","message","class_title","booking_date","status","created_at","updated_at","deleted_at"],
+        "programs" => vec!["id","plan_id","title_en","title_fr","body_en","body_fr","is_active","sort_order","created_at","updated_at","deleted_at"],
         _ => return None,
     })
 }

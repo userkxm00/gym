@@ -331,6 +331,13 @@ a.chip:hover { background: rgba(255,255,255,.16); color: #fff; transform: transl
 }
 .big-days-label { color: var(--muted); font-weight: 700; margin-bottom: 15px; }
 .result-meta { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+.hub-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+.hub-programs { margin-top: 34px; text-align: center; }
+.hub-programs h2 { font-size: 1.5rem; }
+.hub-programs-title { margin-top: 6px; font-size: 1.1rem; }
+.hub-programs-sub { color: var(--muted); margin-top: 6px; }
+.program-card { text-align: left; margin-top: 16px; }
+.program-body { white-space: pre-line; color: var(--muted); line-height: 1.55; }
 .error-card { margin-top: 24px; border-color: rgba(248,113,113,.55); }
 .error-card h3 { color: #fecaca; }
 

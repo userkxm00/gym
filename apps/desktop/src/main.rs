@@ -98,6 +98,19 @@ fn wa_digits(phone: &str) -> String {
     }
 }
 
+fn wa_atrisk_text(lang: i32, name: &str, plan: &str) -> String {
+    let first = name.split_whitespace().next().unwrap_or(name);
+    i18n::pick(
+        lang,
+        &format!("Salut {}, ça fait un moment qu'on ne t'a pas vu au club. Ta formule {} t'attend. Passe nous voir ou réponds ici pour renouveler !", first, plan),
+        &format!("Hi {}, we haven't seen you at the gym for a while. Your {} plan is in place. Come see us or reply here to renew!", first, plan),
+        &format!("مرحبًا {}، لم نرك منذ فترة في النادي. خطتك {} بانتظارك. مرّ علينا أو ردّ هنا للتجديد!", first, plan),
+        &format!("Hola {}, hace tiempo que no te vemos en el gimnasio. Tu plan {} está en marcha. Ven a vernos o responde aquí para renovar!", first, plan),
+        &format!("Hallo {}, wir haben dich schon länger nicht im Gym gesehen. Dein {}-Tarif läuft weiter. Komm vorbei oder antworte hier zur Verlängerung!", first, plan),
+    )
+    .to_string()
+}
+
 fn wa_link(phone: &str, text: &str) -> String {
     let d = wa_digits(phone);
     if d.is_empty() {
@@ -659,6 +672,51 @@ fn refresh_all(ui: &MainWindow, st: &AppState) {
         })
         .collect();
     ui.set_bookings_items(models(bookings));
+
+    let plan_list0 = db.list_plans();
+    let plan_name_of = |pid: &str| -> String {
+        if pid.trim().is_empty() {
+            i18n::pick(lang, "Toutes les formules", "All plans", "كل الخطط", "Todos los planes", "Alle Tarife").to_string()
+        } else {
+            plan_list0
+                .iter()
+                .find(|pl| pl.id == pid)
+                .map(|pl| i18n::pick(lang, &pl.name_fr, &pl.name_en, &pl.name_en, &pl.name_en, &pl.name_en).to_string())
+                .unwrap_or_else(|| pid.to_string())
+        }
+    };
+    let programs: Vec<ProgramRow> = db
+        .list_programs()
+        .iter()
+        .map(|p| ProgramRow {
+            id: p.id.clone().into(),
+            title: i18n::pick(lang, &p.title_fr, &p.title_en, &p.title_en, &p.title_en, &p.title_en).into(),
+            plan: plan_name_of(&p.plan_id).into(),
+        })
+        .collect();
+    ui.set_programs_items(models(programs));
+    let mut pr_plans: Vec<slint::SharedString> = vec![i18n::pick(lang, "Toutes les formules", "All plans", "كل الخطط", "Todos los planes", "Alle Tarife").into()];
+    let plan_list = db.list_plans();
+    for pl in &plan_list {
+        pr_plans.push(i18n::pick(lang, &pl.name_fr, &pl.name_en, &pl.name_en, &pl.name_en, &pl.name_en).into());
+    }
+    ui.set_pr_plans(models(pr_plans));
+
+    let atrisk: Vec<AtRiskRow> = db
+        .at_risk_members()
+        .iter()
+        .map(|a| {
+            let plan_name = i18n::pick(lang, &a.plan_fr, &a.plan_en, &a.plan_en, &a.plan_en, &a.plan_en);
+            let sub = format!("{} · {}", plan_name, a.end_date);
+            AtRiskRow {
+                id: a.id.clone().into(),
+                name: a.name.clone().into(),
+                sub: sub.into(),
+                wa: wa_link(&a.phone, &wa_atrisk_text(lang, &a.name, &plan_name)).into(),
+            }
+        })
+        .collect();
+    ui.set_atrisk_items(models(atrisk));
     ui.set_bookings_new(db.new_bookings_count() as i32);
 
     let rev = db.revenue_by_month(6);
@@ -770,6 +828,7 @@ fn fill_settings(ui: &MainWindow, st: &AppState) {
     ui.set_s_closes(s.closes_at.clone().into());
     ui.set_s_currency(s.currency.clone().into());
     ui.set_s_payment_link(s.payment_link.clone().into());
+    ui.set_s_cooldown(s.checkin_cooldown_minutes.to_string().into());
     ui.set_crash_optin(st.db.meta_get("crash_reporting").as_deref() == Some("1"));
     let brows: Vec<BranchRow> = st.db.list_branches().into_iter().map(|b| BranchRow {
         id: b.id.clone().into(),
@@ -1478,7 +1537,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     );
                 }
                 Err(e) => {
-                    if e.contains("SESSIONS_EXHAUSTED") {
+                    if e.contains("COOLDOWN") {
+                        say(&ui, st.lang, "Passage trop rapproché (anti-repassage).", "Too soon — anti-passback.", "دخول متكرر بسرعة (منع المرور المزدوج).", "Demasiado pronto (anti-reingreso).", "Zu bald — Anti-Wiedereintritt.", true);
+                    } else if e.contains("SESSIONS_EXHAUSTED") {
                         say(&ui, st.lang, "Séances épuisées pour ce membre. Pensez au renouvellement.", "No sessions left for this member. Time to renew.", "نفدت حصص هذا العضو. حان وقت التجديد.", "Este miembro no tiene sesiones. Hora de renovar.", "Keine Einheiten mehr für dieses Mitglied. Zeit zur Verlängerung.", true);
                     } else {
                         say(&ui, st.lang, "Code inconnu. Vérifiez le code ou le téléphone.", "Unknown code. Check the code or phone number.", "رمز غير معروف. تحقق من الرمز أو رقم الهاتف.", "Código desconocido. Comprueba el código o el teléfono.", "Unbekannter Code. Prüfen Sie Code oder Telefonnummer.", true);
@@ -1776,6 +1837,61 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let stc = Rc::clone(&state);
         let weak = ui.as_weak();
+        ui.on_add_program(move |title_fr, title_en, body_fr, body_en, plan_idx| {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            if !require(&ui, &st, "manage_trainers") { return; }
+            let plan_id = if plan_idx <= 0 {
+                String::new()
+            } else {
+                st.db
+                    .list_plans()
+                    .get((plan_idx - 1) as usize)
+                    .map(|p| p.id.clone())
+                    .unwrap_or_default()
+            };
+            match st.db.add_program(&title_fr, &title_en, &body_fr, &body_en, &plan_id, &actor(&st)) {
+                Ok(_) => {
+                    ui.set_pr_title_fr("".into());
+                    ui.set_pr_title_en("".into());
+                    ui.set_pr_body_fr("".into());
+                    ui.set_pr_body_en("".into());
+                    refresh_all(&ui, &st);
+                    say(&ui, st.lang, "Programme ajouté.", "Program added.", "تمت إضافة البرنامج.", "Programa añadido.", "Plan hinzugefügt.", false);
+                }
+                Err(e) => say_raw(&ui, e, true),
+            }
+        });
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_delete_program(move |id| {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            if !require(&ui, &st, "manage_trainers") { return; }
+            match st.db.delete_program(&id, &actor(&st)) {
+                Ok(_) => {
+                    refresh_all(&ui, &st);
+                    say(&ui, st.lang, "Programme supprimé.", "Program deleted.", "تم حذف البرنامج.", "Programa eliminado.", "Plan gelöscht.", false);
+                }
+                Err(e) => say_raw(&ui, e, true),
+            }
+        });
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        ui.on_convert_booking(move |id| {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            if !require(&ui, &st, "pos") { return; }
+            match st.db.convert_booking(&id, &actor(&st)) {
+                Ok(_) => {
+                    refresh_all(&ui, &st);
+                    say(&ui, st.lang, "Membre créé.", "Member created.", "تم إنشاء العضو.", "Miembro creado.", "Mitglied erstellt.", false);
+                }
+                Err(e) => say_raw(&ui, e, true),
+            }
+        });
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
         ui.on_add_class(move |title_fr, title_en, day, start, end, trainer_idx| {
             let ui = weak.unwrap();
             let st = stc.borrow();
@@ -1988,6 +2104,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             s.facebook = ui.get_s_facebook().to_string();
             s.google_maps_url = ui.get_s_maps().to_string();
             s.payment_link = ui.get_s_payment_link().to_string();
+            s.checkin_cooldown_minutes = ui.get_s_cooldown().to_string().trim().parse::<i64>().unwrap_or(0).clamp(0, 1440);
             s.language = if ui.get_s_language() == 1 { "en".into() } else if ui.get_s_language() == 2 { "ar".into() } else if ui.get_s_language() == 3 { "es".into() } else if ui.get_s_language() == 4 { "de".into() } else { "fr".into() };
             s.updated_by_email = actor(&st);
             match st.db.save_settings(&s) {

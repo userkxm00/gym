@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useLang } from '@/components/LanguageProvider';
 import { getSupabase, supabaseConfigured } from '@/lib/supabase';
 import CountUp from '@/components/CountUp';
@@ -24,7 +25,31 @@ interface SubResult {
   end_date: string | null;
   plan_name_en: string | null;
   plan_name_fr: string | null;
+  member_code: string | null;
+  sessions_left: number | null;
+  plan_id: string | null;
+  payment_link: string | null;
 }
+
+interface ProgramRow {
+  id: string;
+  plan_id: string | null;
+  title_en: string;
+  title_fr: string;
+  body_en: string;
+  body_fr: string;
+}
+
+const DEMO_PROGRAMS: ProgramRow[] = [
+  {
+    id: 'demo-1',
+    plan_id: null,
+    title_en: 'Full body starter (demo)',
+    title_fr: 'Full body débutant (démo)',
+    body_en: 'Warm-up 5 min\nSquats 3x10\nPush-ups 3x8\nRows 3x10\nPlank 3x40s',
+    body_fr: 'Échauffement 5 min\nSquats 3x10\nPompes 3x8\nRowing 3x10\nPlanche 3x40s',
+  },
+];
 
 function demoResult(): SubResult {
   const end = new Date();
@@ -36,6 +61,10 @@ function demoResult(): SubResult {
     end_date: end.toISOString().slice(0, 10),
     plan_name_en: 'Quarterly',
     plan_name_fr: 'Trimestriel',
+    member_code: 'GFDEMO12',
+    sessions_left: 18,
+    plan_id: null,
+    payment_link: '',
   };
 }
 
@@ -45,6 +74,7 @@ export default function CheckPage() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<SubResult | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [programs, setPrograms] = useState<ProgramRow[]>([]);
   const demo = !supabaseConfigured();
 
   async function onSubmit(e: FormEvent) {
@@ -54,6 +84,7 @@ export default function CheckPage() {
     setLoading(true);
     setResult(null);
     setNotFound(false);
+    setPrograms([]);
     try {
       const digits = value.replace(/\s/g, '');
       const isDemoTrigger = digits === '0550000000' || value.toLowerCase() === 'demo';
@@ -62,6 +93,7 @@ export default function CheckPage() {
         await new Promise((r) => setTimeout(r, 450));
         if (isDemoTrigger) {
           setResult(demoResult());
+          setPrograms(DEMO_PROGRAMS);
         } else {
           setNotFound(true);
         }
@@ -77,7 +109,23 @@ export default function CheckPage() {
         setNotFound(true);
         return;
       }
-      setResult((data as SubResult[])[0]);
+      const found = (data as SubResult[])[0];
+      setResult(found);
+      // Member hub: workout programs for this plan (or all plans).
+      try {
+        const { data: progs } = await sb
+          .from('programs')
+          .select('id,plan_id,title_en,title_fr,body_en,body_fr')
+          .eq('is_active', true)
+          .is('deleted_at', null)
+          .order('sort_order', { ascending: true });
+        const rows = ((progs ?? []) as ProgramRow[]).filter(
+          (p) => !p.plan_id || !found.plan_id || p.plan_id === found.plan_id,
+        );
+        setPrograms(rows);
+      } catch {
+        setPrograms([]);
+      }
     } finally {
       setLoading(false);
     }
@@ -191,7 +239,55 @@ export default function CheckPage() {
                     {localize(result.plan_name_en ?? '', result.plan_name_fr ?? '', lang)}
                   </span>
                 )}
+                {result.sessions_left !== null && result.sessions_left !== undefined && (
+                  <span className="chip">
+                    <SparkleIcon size={14} /> {t.sessionsLeft}: {result.sessions_left}
+                  </span>
+                )}
+                {result.member_code && (
+                  <span className="chip">
+                    <ShieldIcon size={14} /> {result.member_code}
+                  </span>
+                )}
               </div>
+
+              <div className="hub-actions">
+                {result.payment_link && (
+                  <a className="btn btn-primary" href={result.payment_link} target="_blank" rel="noopener noreferrer">
+                    {t.payNow}
+                  </a>
+                )}
+                <Link className="btn" href="/schedule">
+                  <CalendarIcon size={16} /> {t.viewSchedule}
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {result && (
+            <div className="hub-programs">
+              <h2>{t.hubTitle}</h2>
+              <h3 className="hub-programs-title">{t.yourPrograms}</h3>
+              <p className="hub-programs-sub">{t.hubSubtitle}</p>
+              {programs.length === 0 ? (
+                <p className="demo-hint">{t.noPrograms}</p>
+              ) : (
+                programs.map((p) => {
+                  const title = localize(p.title_en, p.title_fr, lang);
+                  const body = localize(p.body_en, p.body_fr, lang);
+                  return (
+                    <article className="card program-card" key={p.id}>
+                      <h3>
+                        <span className="card-icon">
+                          <SparkleIcon size={19} />
+                        </span>
+                        {title}
+                      </h3>
+                      {body && <p className="program-body">{body}</p>}
+                    </article>
+                  );
+                })
+              )}
             </div>
           )}
 
