@@ -222,7 +222,6 @@ pub struct AnnouncementView {
 }
 
 #[derive(Clone, Default)]
-#[derive(Clone, Default)]
 pub struct AuditLogView {
     pub actor: String,
     pub action: String,
@@ -245,6 +244,7 @@ pub struct BookingView {
     pub created_at: String,
 }
 
+#[derive(Clone, Default)]
 pub struct Stats {
     pub revenue_today: f64,
     pub sales_today: f64,
