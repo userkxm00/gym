@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import qrcode from 'qrcode-generator';
 import { getConfig, saveConfig, resetConfig, type MemberConfig } from './lib/config';
+import { decodePairing, encodePairing, scanPairingQr, type PairingPayload } from './lib/pairing';
 import { getSupabase } from './lib/supabase';
 import {
   localize,
@@ -85,6 +86,15 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     theme: "Thème",
     themeDark: "Sombre",
     themeLight: "Clair",
+    pairTitle: "Code du club",
+    pairScan: "📷 Scanner le QR du club",
+    pairScanning: "Scan en cours…",
+    pairPastePh: "…ou collez le code du club",
+    pairApply: "Relier",
+    pairOk: "Club lié ✓ Vous pouvez maintenant vous connecter.",
+    pairFail: "Code non reconnu — réessayez ou collez le code.",
+    pairShow: "QR de votre club (à afficher à l'accueil)",
+    pairShowHint: "Les membres le scannent une fois pour lier leur téléphone à votre club.",
   },
   en: {
     tagline: "Your subscription, programs and progress — in your pocket.",
@@ -147,6 +157,15 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     theme: "Theme",
     themeDark: "Dark",
     themeLight: "Light",
+    pairTitle: "Gym connection code",
+    pairScan: "📷 Scan the gym QR",
+    pairScanning: "Scanning…",
+    pairPastePh: "…or paste the gym code",
+    pairApply: "Connect",
+    pairOk: "Gym linked ✓ You can sign in now.",
+    pairFail: "Code not recognized — try again or paste it.",
+    pairShow: "Your gym QR (display it at reception)",
+    pairShowHint: "Members scan it once to link their phone to your gym.",
   },
   ar: {
     tagline: "اشتراكك وبرامجك وتقدمك — في جيبك.",
@@ -209,6 +228,15 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     theme: "المظهر",
     themeDark: "داكن",
     themeLight: "فاتح",
+    pairTitle: "رمز اتصال الصالة",
+    pairScan: "📷 امسح QR الصالة",
+    pairScanning: "جارٍ المسح…",
+    pairPastePh: "…أو الصق رمز الصالة",
+    pairApply: "ربط",
+    pairOk: "تم ربط الصالة ✓ يمكنك تسجيل الدخول الآن.",
+    pairFail: "رمز غير معروف — أعد المحاولة أو الصقه يدويًا.",
+    pairShow: "QR صالتك (اعرضه في الاستقبال)",
+    pairShowHint: "يمسحه الأعضاء مرة واحدة لربط هواتفهم بصالتك.",
   },
   es: {
     tagline: "Tu suscripción, programas y progreso — en tu bolsillo.",
@@ -271,6 +299,15 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     theme: "Tema",
     themeDark: "Oscuro",
     themeLight: "Claro",
+    pairTitle: "Código de conexión del club",
+    pairScan: "📷 Escanear el QR del club",
+    pairScanning: "Escaneando…",
+    pairPastePh: "…o pega el código del club",
+    pairApply: "Conectar",
+    pairOk: "Club vinculado ✓ Ya puedes iniciar sesión.",
+    pairFail: "Código no reconocido — inténtalo de nuevo o pégalo.",
+    pairShow: "QR de tu club (muéstralo en recepción)",
+    pairShowHint: "Los miembros lo escanean una vez para vincular su móvil a tu club.",
   },
   de: {
     tagline: "Dein Abo, Pläne und Fortschritt — in deiner Tasche.",
@@ -333,6 +370,15 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     theme: "Design",
     themeDark: "Dunkel",
     themeLight: "Hell",
+    pairTitle: "Club-Verbindungscode",
+    pairScan: "📷 Club-QR scannen",
+    pairScanning: "Scannen…",
+    pairPastePh: "…oder Club-Code einfügen",
+    pairApply: "Verbinden",
+    pairOk: "Club verbunden ✓ Du kannst dich jetzt anmelden.",
+    pairFail: "Code nicht erkannt — erneut versuchen oder einfügen.",
+    pairShow: "Dein Club-QR (am Empfang anzeigen)",
+    pairShowHint: "Mitglieder scannen ihn einmal, um ihr Handy mit deinem Club zu verbinden.",
   },
 };
 
@@ -1042,6 +1088,21 @@ export default function App() {
   function SettingsSheet() {
     const [url, setUrl] = useState(cfg.url);
     const [key, setKey] = useState(cfg.anonKey);
+    const [pairCode, setPairCode] = useState('');
+    const [pairBusy, setPairBusy] = useState(false);
+    const [pairOk, setPairOk] = useState(false);
+    const [pairMsg, setPairMsg] = useState<string | null>(null);
+
+    function applyPairing(pl: PairingPayload) {
+      const next = { url: pl.url.trim(), anonKey: pl.anonKey.trim() };
+      saveConfig(next);
+      setCfg(next);
+      setUrl(next.url);
+      setKey(next.anonKey);
+      setPairOk(true);
+      setPairMsg(t.pairOk);
+      window.setTimeout(() => setSettingsOpen(false), 1000);
+    }
     return (
       <div className="settings-overlay" onClick={() => setSettingsOpen(false)}>
         <div
@@ -1055,6 +1116,69 @@ export default function App() {
             <button type="button" className="icon-btn" onClick={() => setSettingsOpen(false)}>
               ✕
             </button>
+          </div>
+
+          <div style={{ marginTop: 18 }}>
+            <div className="muted" style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
+              📷 {t.pairTitle}
+            </div>
+            <button
+              type="button"
+              className="btn-primary btn-block"
+              disabled={pairBusy}
+              onClick={async () => {
+                setPairBusy(true);
+                setPairMsg(null);
+                setPairOk(false);
+                const res = await scanPairingQr();
+                setPairBusy(false);
+                if (res.status === 'ok') applyPairing(res.payload);
+                else if (res.status === 'fail') setPairMsg(t.pairFail);
+              }}
+            >
+              {pairBusy ? t.pairScanning : t.pairScan}
+            </button>
+            <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+              <input
+                className="input-g"
+                style={{ flex: 1, minWidth: 0, fontFamily: 'ui-monospace, monospace', fontSize: 13 }}
+                value={pairCode}
+                onChange={(e) => setPairCode(e.target.value)}
+                placeholder={t.pairPastePh}
+                aria-label={t.pairPastePh}
+              />
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => {
+                  const pl = decodePairing(pairCode);
+                  if (pl) applyPairing(pl);
+                  else {
+                    setPairOk(false);
+                    setPairMsg(t.pairFail);
+                  }
+                }}
+              >
+                {t.pairApply}
+              </button>
+            </div>
+            {pairMsg &&
+              (pairOk ? (
+                <div className="toast-msg">{pairMsg}</div>
+              ) : (
+                <div className="error-box">{pairMsg}</div>
+              ))}
+            {cfg.url && cfg.anonKey && (
+              <div style={{ marginTop: 18, textAlign: 'center' }}>
+                <div className="muted" style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, textAlign: 'start' }}>
+                  🖨️ {t.pairShow}
+                </div>
+                <QrBox value={encodePairing(cfg.url, cfg.anonKey)} />
+                <div className="muted" style={{ fontSize: 12.5, marginTop: 8, lineHeight: 1.5 }}>
+                  {t.pairShowHint}
+                </div>
+              </div>
+            )}
           </div>
 
           <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1146,7 +1270,7 @@ export default function App() {
             </button>
           )}
           <div className="muted" style={{ textAlign: 'center', fontSize: 12, marginTop: 16 }}>
-            GymFlow Member v1.1.0
+            GymFlow Member v1.2.0
           </div>
         </div>
       </div>

@@ -66,6 +66,13 @@ own Supabase project from the in-app Settings screen (⚙ gear).
   setup screen. Without the secrets, the app falls back to the demo preview
   and the in-app Settings screen (gear icon) where the values can be typed
   once per device.
+- **Link members with one scan (pairing QR)**: with a pre-configured build,
+  open ⚙ Settings → the sheet shows **your gym's connection QR** (it encodes
+  the Supabase URL + anon key). Print/display it at reception. Members with
+  the generic APK open Settings (gear on the gate screen) → **Scan the gym
+  QR** (camera) or paste the code → their phone is linked to your gym
+  permanently, no per-gym build needed. The anon key is public by design
+  (RLS-protected); display the QR only inside the gym.
 - **Build it yourself**: Actions → *Android GymFlow Member APK* → Run workflow,
   or locally: `cd apps/member && npm install && npm run cap:sync`, then open
   `android/` in Android Studio (JDK 17 + Android SDK 34) → Build APK.
