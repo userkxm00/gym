@@ -76,12 +76,12 @@ jobs:
           Get-ChildItem ../../dist | Format-Table Name, Length
 
       - name: Sign portable executable (if certificate configured)
-        if: ${{ secrets.WIN_CERT_PFX_B64 != '' }}
         shell: pwsh
         env:
           WIN_CERT_PFX_B64: ${{ secrets.WIN_CERT_PFX_B64 }}
           WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:WIN_CERT_PFX_B64)) { Write-Host "::notice::No signing certificate configured - skipping (unsigned build)"; exit 0 }
           $pfx = Join-Path $env:RUNNER_TEMP "codesign.pfx"
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WIN_CERT_PFX_B64))
           $signtool = Get-Command signtool -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
@@ -133,12 +133,12 @@ jobs:
           }
 
       - name: Sign installer (if certificate configured)
-        if: ${{ secrets.WIN_CERT_PFX_B64 != '' }}
         shell: pwsh
         env:
           WIN_CERT_PFX_B64: ${{ secrets.WIN_CERT_PFX_B64 }}
           WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:WIN_CERT_PFX_B64)) { Write-Host "::notice::No signing certificate configured - skipping (unsigned build)"; exit 0 }
           if (-not (Test-Path dist/GymFlow-Setup.exe)) { Write-Host "::warning::no installer to sign (NSIS step failed?)"; exit 0 }
           $pfx = Join-Path $env:RUNNER_TEMP "codesign.pfx"
           if (-not (Test-Path $pfx)) { [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WIN_CERT_PFX_B64)) }
