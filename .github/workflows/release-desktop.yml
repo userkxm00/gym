@@ -44,7 +44,7 @@ jobs:
             $lines = Get-Content "$env:RUNNER_TEMP\test.log"
             $emitted = 0
             for ($i = 0; $i -lt $lines.Count -and $emitted -lt 40; $i++) {
-              if ($lines[$i] -match 'panicked at|FAILED|error(\[|:)|assertion|left:|right:|test result: FAILED') {
+              if ($lines[$i] -match 'panicked at|FAILED|error(\[|:)|-->|assertion|left:|right:|test result: FAILED|expected|mismatched|cannot find') {
                 Write-Host "::error::$($lines[$i].Trim())"
                 $emitted++
               }

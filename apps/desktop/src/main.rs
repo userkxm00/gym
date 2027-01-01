@@ -2426,18 +2426,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         // Opt-in anonymous crash reporting: when enabled, upload crash.log to
         // Supabase crash_reports (anon insert) at startup, then clear it.
-        let stc = Rc::clone(&state);
-        std::thread::spawn(move || {
-            let log_path = db::app_data_dir().join("crash.log");
-            let (on, text) = {
-                let st = stc.borrow();
-                let on = st.db.meta_get("crash_reporting").as_deref() == Some("1");
-                let text = std::fs::read_to_string(&log_path).unwrap_or_default();
-                (on, text)
-            };
-            if !on || text.trim().is_empty() {
-                return;
-            }
+        // State is read before spawning (Rc<RefCell<_>> is not Send).
+        let log_path = db::app_data_dir().join("crash.log");
+        let (on, text) = {
+            let st = state.borrow();
+            let on = st.db.meta_get("crash_reporting").as_deref() == Some("1");
+            let text = std::fs::read_to_string(&log_path).unwrap_or_default();
+            (on, text)
+        };
+        if on && !text.trim().is_empty() {
+            std::thread::spawn(move || {
             let Some(cfg) = sync::load_cfg() else { return };
             if cfg.anon_key.is_empty() || cfg.url.is_empty() {
                 return;
@@ -2467,7 +2465,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
-        });
+            });
+        }
     }
 
     ui.show()?;
