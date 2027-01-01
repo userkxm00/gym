@@ -79,6 +79,12 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     statusNone: "Aucun abonnement",
     weightDelta: "depuis le premier relevé",
     close: "Fermer",
+    greetMorning: "Bonjour",
+    greetAfternoon: "Bon après-midi",
+    greetEvening: "Bonsoir",
+    theme: "Thème",
+    themeDark: "Sombre",
+    themeLight: "Clair",
   },
   en: {
     tagline: "Your subscription, programs and progress — in your pocket.",
@@ -135,6 +141,12 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     statusNone: "No subscription",
     weightDelta: "since first weigh-in",
     close: "Close",
+    greetMorning: "Good morning",
+    greetAfternoon: "Good afternoon",
+    greetEvening: "Good evening",
+    theme: "Theme",
+    themeDark: "Dark",
+    themeLight: "Light",
   },
   ar: {
     tagline: "اشتراكك وبرامجك وتقدمك — في جيبك.",
@@ -191,6 +203,12 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     statusNone: "لا اشتراك",
     weightDelta: "منذ أول قياس",
     close: "إغلاق",
+    greetMorning: "صباح الخير",
+    greetAfternoon: "نهارك سعيد",
+    greetEvening: "مساء الخير",
+    theme: "المظهر",
+    themeDark: "داكن",
+    themeLight: "فاتح",
   },
   es: {
     tagline: "Tu suscripción, programas y progreso — en tu bolsillo.",
@@ -247,6 +265,12 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     statusNone: "Sin suscripción",
     weightDelta: "desde el primer registro",
     close: "Cerrar",
+    greetMorning: "Buenos días",
+    greetAfternoon: "Buenas tardes",
+    greetEvening: "Buenas tardes",
+    theme: "Tema",
+    themeDark: "Oscuro",
+    themeLight: "Claro",
   },
   de: {
     tagline: "Dein Abo, Pläne und Fortschritt — in deiner Tasche.",
@@ -303,6 +327,12 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     statusNone: "Kein Abo",
     weightDelta: "seit der ersten Messung",
     close: "Schließen",
+    greetMorning: "Guten Morgen",
+    greetAfternoon: "Guten Tag",
+    greetEvening: "Guten Abend",
+    theme: "Design",
+    themeDark: "Dunkel",
+    themeLight: "Hell",
   },
 };
 
@@ -483,18 +513,39 @@ function GymMode({
 
       {rest && (
         <div style={{ marginTop: 16 }}>
-          <div className="rest-time">
-            {Math.floor(restLeft / 60)}:{String(restLeft % 60).padStart(2, '0')}
-          </div>
-          <div className="muted" style={{ textAlign: 'center', fontSize: 13, fontWeight: 700 }}>
-            {t.gymRest}
-          </div>
-          <div className="bar-track">
-            <div
-              className="bar-fill"
-              style={{ width: `${(restLeft / rest.dur) * 100}%`, background: '#38bdf8', transition: 'width .2s linear' }}
-            />
-          </div>
+          {(() => {
+            const C = 2 * Math.PI * 54;
+            return (
+              <div className="rest-ring-wrap">
+                <svg className="ring-svg" width="132" height="132" viewBox="0 0 132 132">
+                  <circle className="ring-track" cx="66" cy="66" r="54" fill="none" strokeWidth="9" />
+                  <circle
+                    cx="66"
+                    cy="66"
+                    r="54"
+                    fill="none"
+                    strokeWidth="9"
+                    stroke="#38bdf8"
+                    strokeLinecap="round"
+                    strokeDasharray={C}
+                    strokeDashoffset={C * (1 - restLeft / rest.dur)}
+                    style={{ transition: 'stroke-dashoffset .2s linear' }}
+                  />
+                </svg>
+                <div
+                  className="days-ring-center"
+                  style={{ flexDirection: 'column' }}
+                >
+                  <div className="rest-time">
+                    {Math.floor(restLeft / 60)}:{String(restLeft % 60).padStart(2, '0')}
+                  </div>
+                  <div className="muted" style={{ fontSize: 12.5, fontWeight: 700 }}>
+                    {t.gymRest}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -570,6 +621,20 @@ export default function App() {
     })();
     return (['fr', 'en', 'ar', 'es', 'de'].includes(saved ?? '') ? saved : 'fr') as Lang;
   });
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      return localStorage.getItem('gf_theme') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('gf_theme', theme);
+    } catch {
+      /* ignore */
+    }
+  }, [theme]);
   const t = STRINGS[lang];
   const isRtl = lang === 'ar';
 
@@ -1048,6 +1113,28 @@ export default function App() {
             </div>
           </div>
 
+          <div style={{ marginTop: 18 }}>
+            <div className="muted" style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
+              🎨 {t.theme}
+            </div>
+            <div className="chip-row">
+              <button
+                type="button"
+                className={`lang-btn${theme === 'dark' ? ' active' : ''}`}
+                onClick={() => setTheme('dark')}
+              >
+                🌙 {t.themeDark}
+              </button>
+              <button
+                type="button"
+                className={`lang-btn${theme === 'light' ? ' active' : ''}`}
+                onClick={() => setTheme('light')}
+              >
+                ☀️ {t.themeLight}
+              </button>
+            </div>
+          </div>
+
           {screen === 'app' && (
             <button
               type="button"
@@ -1059,7 +1146,7 @@ export default function App() {
             </button>
           )}
           <div className="muted" style={{ textAlign: 'center', fontSize: 12, marginTop: 16 }}>
-            GymFlow Member v1.0.0
+            GymFlow Member v1.1.0
           </div>
         </div>
       </div>
@@ -1072,9 +1159,11 @@ export default function App() {
 
   if (screen === 'gate') {
     return (
-      <div className="app-shell no-tabbar" dir={isRtl ? 'rtl' : 'ltr'}>
+      <div className="app-shell no-tabbar" dir={isRtl ? 'rtl' : 'ltr'} data-theme={theme}>
+        <div className="orb orb-1" />
+        <div className="orb orb-2" />
         <div className="gate-wrap">
-          <div className="logo-mark">GF</div>
+          <div className="logo-mark logo-glow">GF</div>
           <div className="gate-title">GymFlow</div>
           <div className="muted" style={{ fontSize: 15, maxWidth: 300 }}>
             {t.tagline}
@@ -1151,7 +1240,9 @@ export default function App() {
       : null;
 
   return (
-    <div className="app-shell" dir={isRtl ? 'rtl' : 'ltr'}>
+    <div className="app-shell" dir={isRtl ? 'rtl' : 'ltr'} data-theme={theme}>
+      <div className="orb orb-1" />
+      <div className="orb orb-2" />
       {!online && <div className="offline-banner">📴 {t.offlineCached}</div>}
       {toast && <div className="toast-msg">{toast}</div>}
 
@@ -1160,7 +1251,10 @@ export default function App() {
           <div className="hub-head">
             <div className="avatar-g">{initials(sub.first_name)}</div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 19, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div className="muted" style={{ fontSize: 13, fontWeight: 700 }}>
+                {new Date().getHours() < 12 ? t.greetMorning : new Date().getHours() < 18 ? t.greetAfternoon : t.greetEvening}
+              </div>
+              <div style={{ fontSize: 20, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', letterSpacing: -0.3 }}>
                 {sub.first_name}
               </div>
               <span className={`status-chip ${meta.cls}`}>{meta.label}</span>
@@ -1174,14 +1268,49 @@ export default function App() {
           </div>
 
           {sub.days_remaining !== null && sub.status !== 'none' && (
-            <div className="card-g" style={{ textAlign: 'center' }}>
-              <div className="days-big">{Math.max(0, daysAnimated)}</div>
-              <div className="muted" style={{ fontWeight: 700, marginTop: 4 }}>
-                {t.daysLeft}
-              </div>
-              <div className="bar-track">
-                <div className="bar-fill" style={{ width: `${Math.min(100, Math.max(0, sub.days_remaining) * 3.33)}%` }} />
-              </div>
+            <div className="card-g rise" style={{ textAlign: 'center' }}>
+              {(() => {
+                const C = 2 * Math.PI * 62;
+                const pct = Math.min(1, Math.max(0, sub.days_remaining ?? 0) / 30);
+                const col =
+                  (sub.days_remaining ?? 0) <= 0
+                    ? '#f87171'
+                    : (sub.days_remaining ?? 0) <= 5
+                      ? '#fbbf24'
+                      : 'url(#ringGrad)';
+                return (
+                  <div className="days-ring-wrap">
+                    <svg className="ring-svg" width="150" height="150" viewBox="0 0 150 150">
+                      <defs>
+                        <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stopColor="#0ea5e9" />
+                          <stop offset="100%" stopColor="#22d3ee" />
+                        </linearGradient>
+                      </defs>
+                      <circle className="ring-track" cx="75" cy="75" r="62" fill="none" strokeWidth="11" />
+                      <circle
+                        className="ring-fill"
+                        cx="75"
+                        cy="75"
+                        r="62"
+                        fill="none"
+                        strokeWidth="11"
+                        stroke={col}
+                        strokeDasharray={C}
+                        strokeDashoffset={C * (1 - pct)}
+                      />
+                    </svg>
+                    <div className="days-ring-center">
+                      <div style={{ fontSize: 42, fontWeight: 900, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+                        {Math.max(0, daysAnimated)}
+                      </div>
+                      <div className="muted" style={{ fontSize: 12.5, fontWeight: 700, marginTop: 3 }}>
+                        {t.daysLeft}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
               <div className="chip-row" style={{ justifyContent: 'center', marginTop: 14 }}>
                 {sub.end_date && (
                   <span className="chip-g">
@@ -1197,7 +1326,7 @@ export default function App() {
             </div>
           )}
 
-          <div className="stat-grid">
+          <div className="stat-grid rise" style={{ animationDelay: '0.05s' }}>
             {sub.sessions_left !== null && sub.sessions_left !== undefined && (
               <div className="stat-box">
                 <div className="num">{sub.sessions_left}</div>
@@ -1219,13 +1348,15 @@ export default function App() {
           </div>
 
           {sub.member_code && (
-            <div className="card-g" style={{ textAlign: 'center' }}>
+            <div className="card-g ticket-card rise" style={{ textAlign: 'center', animationDelay: '0.1s' }}>
               <QrBox value={sub.member_code} />
-              <div style={{ fontFamily: 'ui-monospace, monospace', fontWeight: 900, fontSize: 20, letterSpacing: 2, marginTop: 10 }}>
-                {sub.member_code}
-              </div>
-              <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-                {t.showAtDesk}
+              <div className="ticket-perf">
+                <div style={{ fontFamily: 'ui-monospace, monospace', fontWeight: 900, fontSize: 22, letterSpacing: 3 }}>
+                  {sub.member_code}
+                </div>
+                <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
+                  {t.showAtDesk}
+                </div>
               </div>
             </div>
           )}
@@ -1242,7 +1373,7 @@ export default function App() {
             </a>
           )}
 
-          <div className="card-g">
+          <div className="card-g rise" style={{ animationDelay: '0.18s' }}>
             <h3>⚖️ {t.bodyTitle}</h3>
             <form className="form-row" onSubmit={submitBody}>
               <input
@@ -1281,7 +1412,7 @@ export default function App() {
             )}
           </div>
 
-          <div className="card-g">
+          <div className="card-g rise" style={{ animationDelay: '0.26s' }}>
             <h3>🏋️ {t.workoutTitle}</h3>
             <form className="form-col" onSubmit={submitWorkout}>
               <input
@@ -1371,12 +1502,12 @@ export default function App() {
               {t.noPrograms}
             </div>
           ) : (
-            programs.map((p) => (
+            programs.map((p, pIdx) => (
               <button
                 key={p.id}
                 type="button"
-                className="card-g"
-                style={{ width: '100%', textAlign: isRtl ? 'right' : 'left', cursor: 'pointer', color: 'var(--text)', fontFamily: 'inherit' }}
+                className="card-g rise"
+                style={{ width: '100%', textAlign: isRtl ? 'right' : 'left', cursor: 'pointer', color: 'var(--text)', fontFamily: 'inherit', animationDelay: `${Math.min(pIdx, 8) * 0.06}s` }}
                 onClick={() => {
                   setSelProgram(p.id);
                   setGymOn(false);
@@ -1439,8 +1570,8 @@ export default function App() {
               </button>
             ))}
           </div>
-          {visibleExercises.map((e) => (
-            <div className="ex-row" key={e.nameEn + e.muscle}>
+          {visibleExercises.map((e, eIdx) => (
+            <div className="ex-row rise" key={e.nameEn + e.muscle} style={{ animationDelay: `${Math.min(eIdx, 10) * 0.04}s` }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 800, fontSize: 15 }}>{localize(e.nameEn, e.nameFr, lang)}</div>
                 <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
@@ -1472,11 +1603,11 @@ export default function App() {
               {t.noClasses}
             </div>
           ) : (
-            dayClasses.map((c) => {
+            dayClasses.map((c, cIdx) => {
               const bookedN = booked[c.id];
               const left = c.capacity != null && bookedN !== undefined ? c.capacity - bookedN : null;
               return (
-                <div className="class-row-g" key={c.id}>
+                <div className="class-row-g rise" key={c.id} style={{ animationDelay: `${Math.min(cIdx, 8) * 0.06}s` }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
                     <div style={{ fontWeight: 900, fontSize: 16 }}>
                       {localize(c.titleEn, c.titleFr, lang)}
