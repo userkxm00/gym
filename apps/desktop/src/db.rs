@@ -5,7 +5,7 @@
 //! Every mutation also writes an outbox operation for the sync engine and an
 //! audit entry where it matters (money, deletions, freezes).
 
-use chrono::{Datelike, Duration, Local, NaiveDate, Utc};
+use chrono::{Datelike, Duration, Local, NaiveDate, Utc, NaiveDateTime};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -83,6 +83,7 @@ pub struct Settings {
     pub google_maps_url: String,
     pub updated_by_email: String,
     pub payment_link: String,
+    pub checkin_cooldown_minutes: i64,
 }
 
 impl Default for Settings {
@@ -110,6 +111,7 @@ impl Default for Settings {
             google_maps_url: String::new(),
             updated_by_email: String::new(),
             payment_link: String::new(),
+            checkin_cooldown_minutes: 0,
         }
     }
 }
@@ -249,6 +251,27 @@ pub struct BookingView {
 }
 
 #[derive(Clone, Default)]
+pub struct ProgramView {
+    pub id: String,
+    pub plan_id: String,
+    pub title_fr: String,
+    pub title_en: String,
+    pub body_fr: String,
+    pub body_en: String,
+}
+
+#[derive(Clone, Default)]
+pub struct AtRiskView {
+    pub id: String,
+    pub name: String,
+    pub phone: String,
+    pub plan_fr: String,
+    pub plan_en: String,
+    pub end_date: String,
+    pub last_seen: String,
+}
+
+#[derive(Clone, Default)]
 pub struct Stats {
     pub revenue_today: f64,
     pub sales_today: f64,
@@ -287,6 +310,7 @@ CREATE TABLE IF NOT EXISTS gym_settings (
   address TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', whatsapp TEXT NOT NULL DEFAULT '',
   instagram TEXT NOT NULL DEFAULT '', facebook TEXT NOT NULL DEFAULT '', google_maps_url TEXT NOT NULL DEFAULT '',
   updated_by_email TEXT NOT NULL DEFAULT '', payment_link TEXT NOT NULL DEFAULT '',
+  checkin_cooldown_minutes INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS branches (
@@ -373,6 +397,13 @@ CREATE TABLE IF NOT EXISTS announcements (
   expires_at TEXT,
   created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
 );
+CREATE TABLE IF NOT EXISTS programs (
+  id TEXT PRIMARY KEY, plan_id TEXT,
+  title_fr TEXT NOT NULL, title_en TEXT NOT NULL,
+  body_fr TEXT NOT NULL DEFAULT '', body_en TEXT NOT NULL DEFAULT '',
+  is_active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', deleted_at TEXT
+);
 CREATE TABLE IF NOT EXISTS trial_bookings (
   id TEXT PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'trial', name TEXT NOT NULL DEFAULT '',
   phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', message TEXT NOT NULL DEFAULT '',
@@ -402,6 +433,7 @@ fn migrate(conn: &Connection) {
         ("members", "branch_id", "TEXT NOT NULL DEFAULT ''"),
         ("payments", "branch_id", "TEXT NOT NULL DEFAULT ''"),
         ("plans", "payment_link", "TEXT NOT NULL DEFAULT ''"),
+        ("gym_settings", "checkin_cooldown_minutes", "INTEGER NOT NULL DEFAULT 0"),
     ];
     for (table, col, ddl) in cols {
         let sql = format!("SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name='{col}'");
@@ -672,7 +704,7 @@ impl Db {
     // -- settings -------------------------------------------------------------
     pub fn get_settings(&self) -> Settings {
         let row = self.conn.query_row(
-            "SELECT name,tagline_en,tagline_fr,logo_url,hero_image_url,primary_color,currency,language,timezone,opens_at,closes_at,is_open,open_mode,address,phone,whatsapp,instagram,facebook,google_maps_url,updated_by_email,payment_link FROM gym_settings WHERE id=1",
+            "SELECT name,tagline_en,tagline_fr,logo_url,hero_image_url,primary_color,currency,language,timezone,opens_at,closes_at,is_open,open_mode,address,phone,whatsapp,instagram,facebook,google_maps_url,updated_by_email,payment_link,COALESCE(checkin_cooldown_minutes,0) FROM gym_settings WHERE id=1",
             [],
             |r| {
                 Ok(Settings {
@@ -698,6 +730,7 @@ impl Db {
                     google_maps_url: r.get(18)?,
                     updated_by_email: r.get(19)?,
                     payment_link: r.get(20)?,
+                    checkin_cooldown_minutes: r.get(21)?,
                 })
             },
         );
@@ -722,6 +755,7 @@ impl Db {
             "google_maps_url": s.google_maps_url,
             "updated_by_email": null_if_empty(&s.updated_by_email),
             "payment_link": null_if_empty(&s.payment_link),
+            "checkin_cooldown_minutes": s.checkin_cooldown_minutes,
             "updated_at": now_iso()
         })
     }
@@ -729,19 +763,19 @@ impl Db {
     pub fn save_settings(&self, s: &Settings) -> Res<()> {
         self.conn
             .execute(
-                "INSERT INTO gym_settings(id,name,tagline_en,tagline_fr,logo_url,hero_image_url,primary_color,currency,language,timezone,opens_at,closes_at,is_open,open_mode,address,phone,whatsapp,instagram,facebook,google_maps_url,updated_by_email,payment_link,created_at,updated_at)
-                 VALUES(1,?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23)
+                "INSERT INTO gym_settings(id,name,tagline_en,tagline_fr,logo_url,hero_image_url,primary_color,currency,language,timezone,opens_at,closes_at,is_open,open_mode,address,phone,whatsapp,instagram,facebook,google_maps_url,updated_by_email,payment_link,created_at,updated_at,checkin_cooldown_minutes)
+                 VALUES(1,?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24)
                  ON CONFLICT(id) DO UPDATE SET name=excluded.name,tagline_en=excluded.tagline_en,tagline_fr=excluded.tagline_fr,
                  logo_url=excluded.logo_url,hero_image_url=excluded.hero_image_url,primary_color=excluded.primary_color,
                  currency=excluded.currency,language=excluded.language,timezone=excluded.timezone,opens_at=excluded.opens_at,
                  closes_at=excluded.closes_at,is_open=excluded.is_open,open_mode=excluded.open_mode,address=excluded.address,
                  phone=excluded.phone,whatsapp=excluded.whatsapp,instagram=excluded.instagram,facebook=excluded.facebook,
-                 google_maps_url=excluded.google_maps_url,updated_by_email=excluded.updated_by_email,payment_link=excluded.payment_link,updated_at=excluded.updated_at",
+                 google_maps_url=excluded.google_maps_url,updated_by_email=excluded.updated_by_email,payment_link=excluded.payment_link,updated_at=excluded.updated_at,checkin_cooldown_minutes=excluded.checkin_cooldown_minutes",
                 params![
                     s.name, s.tagline_en, s.tagline_fr, s.logo_url, s.hero_image_url, s.primary_color, s.currency,
                     s.language, s.timezone, s.opens_at, s.closes_at, if s.is_open { 1 } else { 0 }, s.open_mode,
                     s.address, s.phone, s.whatsapp, s.instagram, s.facebook, s.google_maps_url, s.updated_by_email,
-                    s.payment_link, now_iso(), now_iso()
+                    s.payment_link, now_iso(), now_iso(), s.checkin_cooldown_minutes
                 ],
             )
             .map_err(|e| e.to_string())?;
@@ -1192,6 +1226,120 @@ impl Db {
         Ok(())
     }
 
+    // -- workout programs (Train-lite) -------------------------------------------
+    pub fn list_programs(&self) -> Vec<ProgramView> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT id,COALESCE(plan_id,''),title_fr,title_en,body_fr,body_en FROM programs WHERE deleted_at IS NULL ORDER BY sort_order, created_at",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            Ok(ProgramView {
+                id: r.get(0)?,
+                plan_id: r.get(1)?,
+                title_fr: r.get(2)?,
+                title_en: r.get(3)?,
+                body_fr: r.get(4)?,
+                body_en: r.get(5)?,
+            })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn add_program(&self, title_fr: &str, title_en: &str, body_fr: &str, body_en: &str, plan_id: &str, actor: &str) -> Res<String> {
+        if title_fr.trim().is_empty() && title_en.trim().is_empty() {
+            return Err("program title required".into());
+        }
+        let id = uid();
+        let plan: Option<String> = if plan_id.trim().is_empty() { None } else { Some(plan_id.to_string()) };
+        self.conn
+            .execute(
+                "INSERT INTO programs(id,plan_id,title_fr,title_en,body_fr,body_en,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?7)",
+                params![id, plan, title_fr, title_en, body_fr, body_en, now_iso()],
+            )
+            .map_err(|e| e.to_string())?;
+        let payload = json!({
+            "id": id, "plan_id": plan, "title_fr": title_fr, "title_en": title_en,
+            "body_fr": body_fr, "body_en": body_en, "is_active": true, "sort_order": 0,
+            "created_at": now_iso(), "updated_at": now_iso(), "deleted_at": null
+        });
+        self.outbox("programs", &id, &payload)?;
+        self.audit(actor, "program.create", "programs", &id, &json!({"fr": title_fr, "en": title_en}))?;
+        Ok(id)
+    }
+
+    pub fn delete_program(&self, id: &str, actor: &str) -> Res<()> {
+        self.conn
+            .execute("UPDATE programs SET deleted_at=?2, updated_at=?2 WHERE id=?1", params![id, now_iso()])
+            .map_err(|e| e.to_string())?;
+        let payload = self.conn.query_row(
+            "SELECT COALESCE(plan_id,''),title_fr,title_en,body_fr,body_en,created_at,deleted_at FROM programs WHERE id=?1",
+            params![id],
+            |r| {
+                Ok(json!({
+                    "id": id, "plan_id": null_if_empty(&r.get::<_, String>(0)?),
+                    "title_fr": r.get::<_, String>(1)?, "title_en": r.get::<_, String>(2)?,
+                    "body_fr": r.get::<_, String>(3)?, "body_en": r.get::<_, String>(4)?,
+                    "is_active": false, "sort_order": 0,
+                    "created_at": r.get::<_, String>(5)?, "updated_at": now_iso(),
+                    "deleted_at": r.get::<_, String>(6)?
+                }))
+            },
+        ).map_err(|e| e.to_string())?;
+        self.outbox("programs", id, &payload)?;
+        self.audit(actor, "program.delete", "programs", id, &json!({}))
+    }
+
+    /// Grow-lite: turn a website booking into a real member (one click).
+    pub fn convert_booking(&self, booking_id: &str, actor: &str) -> Res<String> {
+        let b = self
+            .list_bookings()
+            .into_iter()
+            .find(|b| b.id == booking_id)
+            .ok_or_else(|| "booking not found".to_string())?;
+        let m = self.add_member(&b.name, &b.phone, &b.email, actor)?;
+        self.set_booking_status(booking_id, "converted", actor)?;
+        self.audit(actor, "booking.convert", "trial_bookings", booking_id, &json!({"member_id": m.id}))?;
+        Ok(m.id)
+    }
+
+    /// Grow-lite: active members with no check-in in the last 14 days (win-back list).
+    pub fn at_risk_members(&self) -> Vec<AtRiskView> {
+        let mut stmt = match self.conn.prepare(
+            "SELECT m.id, m.full_name, COALESCE(m.phone,''), COALESCE(p.name_fr,''), COALESCE(p.name_en,''), s.end_date,
+                    COALESCE((SELECT MAX(a.checked_at) FROM attendance a WHERE a.member_id=m.id AND a.deleted_at IS NULL),'')
+             FROM members m
+             JOIN subscriptions s ON s.member_id=m.id AND s.deleted_at IS NULL AND s.status='active'
+             LEFT JOIN plans p ON p.id=s.plan_id
+             WHERE m.deleted_at IS NULL
+               AND s.end_date = (SELECT MAX(s2.end_date) FROM subscriptions s2 WHERE s2.member_id=m.id AND s2.deleted_at IS NULL)
+               AND NOT EXISTS (SELECT 1 FROM attendance a WHERE a.member_id=m.id AND a.deleted_at IS NULL AND date(a.checked_at) >= date('now','localtime','-14 days'))
+             ORDER BY s.end_date ASC LIMIT 50",
+        ) {
+            Ok(s) => s,
+            Err(_) => return Vec::new(),
+        };
+        let rows = stmt.query_map([], |r| {
+            Ok(AtRiskView {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                phone: r.get(2)?,
+                plan_fr: r.get(3)?,
+                plan_en: r.get(4)?,
+                end_date: r.get(5)?,
+                last_seen: r.get(6)?,
+            })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(|r| r.ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
     // -- subscriptions ------------------------------------------------------------
     pub fn create_subscription(&self, member_id: &str, plan_id: &str, actor: &str) -> Res<String> {
         let plan = self
@@ -1422,6 +1570,26 @@ impl Db {
             .optional()
             .map_err(|e| e.to_string())?;
         let (member_id, name) = found.ok_or_else(|| "member not found".to_string())?;
+        // Access control lite: anti-passback cooldown between two check-ins.
+        let cooldown = self.get_settings().checkin_cooldown_minutes;
+        if cooldown > 0 {
+            let last: Option<String> = self
+                .conn
+                .query_row(
+                    "SELECT MAX(checked_at) FROM attendance WHERE member_id=?1 AND deleted_at IS NULL",
+                    params![member_id],
+                    |r| r.get(0),
+                )
+                .unwrap_or(None);
+            if let Some(ts) = last {
+                if let Ok(t) = NaiveDateTime::parse_from_str(&ts, "%Y-%m-%dT%H:%M:%SZ") {
+                    let mins = (Utc::now().naive_utc() - t).num_minutes();
+                    if mins >= 0 && mins < cooldown {
+                        return Err("COOLDOWN".into());
+                    }
+                }
+            }
+        }
         if let Some((remaining, _total)) = self.sessions_remaining(&member_id) {
             if remaining <= 0 {
                 return Err("SESSIONS_EXHAUSTED".into());

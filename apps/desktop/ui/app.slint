@@ -1,7 +1,7 @@
 // GymFlow desktop — full Slint UI (pure Rust).
 // Apple Liquid Glass design, SVG icons, FR (lang=0) / EN (lang=1) everywhere.
 
-import { ComboBox, CheckBox, ScrollView } from "std-widgets.slint";
+import { ComboBox, CheckBox, ScrollView, TextEdit } from "std-widgets.slint";
 
 // ---------------------------------------------------------------------------
 // Row models (filled from Rust)
@@ -20,6 +20,8 @@ export struct MiniRow    { name: string, info: string, days: int, wa: string }
 export struct UserRow    { id: string, name: string, email: string, role: string, active: bool }
 export struct AuditRow   { actor: string, action: string, entity: string, at: string }
 export struct BookingRow { id: string, kind: string, name: string, phone: string, class-title: string, date: string, message: string, status: string, created: string, wa: string }
+export struct ProgramRow { id: string, title: string, plan: string }
+export struct AtRiskRow { id: string, name: string, sub: string, wa: string }
 export struct BranchRow  { id: string, name: string, city: string, main: bool, active: bool }
 export struct TopRow     { name: string, val: string, sub: string }
 export struct PaletteItem { title: string, hint: string, page: int, act: int, icon: string }
@@ -524,6 +526,14 @@ export component MainWindow inherits Window {
     in-out property <string> tr-spec-fr: "";
     in-out property <string> tr-spec-en: "";
     in-out property <string> cl-title-fr: "";
+    in-out property <string> pr-title-fr: "";
+    in-out property <string> pr-title-en: "";
+    in-out property <string> pr-body-fr: "";
+    in-out property <string> pr-body-en: "";
+    in-out property <int> pr-plan-index: 0;
+    in-out property <[string]> pr-plans;
+    in-out property <[ProgramRow]> programs-items;
+    in-out property <[AtRiskRow]> atrisk-items;
     in-out property <string> cl-title-en: "";
     in-out property <string> cl-start: "10:00";
     in-out property <string> cl-end: "11:00";
@@ -555,6 +565,7 @@ export component MainWindow inherits Window {
     in-out property <string> s-closes: "";
     in-out property <string> s-currency: "";
     in-out property <string> s-payment-link: "";
+    in-out property <string> s-cooldown: "";
     in-out property <string> s-branch-name: "";
     in-out property <string> s-branch-city: "";
     in-out property <bool> crash-optin: false;
@@ -692,6 +703,9 @@ export component MainWindow inherits Window {
     callback create-subscription(int);
     callback add-plan(string, string, string, string, string);
     callback set-plan-payment-link(string, string);
+    callback add-program(string, string, string, string, int);
+    callback delete-program(string);
+    callback convert-booking(string);
     callback freeze-sub(string);
     callback unfreeze-sub(string);
     callback renew-sub(string);
@@ -1882,6 +1896,34 @@ export component MainWindow inherits Window {
                                 text: root.tr(root.lang, "Add class");
                                 clicked => { root.add-class(root.cl-title-fr, root.cl-title-en, root.class-day, root.cl-start, root.cl-end, root.class-trainer); }
                             }
+                            Rectangle { height: 1px; background: #ffffff42; }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Workout programs"); }
+                            for pr in root.programs-items: Rectangle {
+                                height: 40px; border-radius: 12px;
+                                background: #ffffff1a; border-width: 1px; border-color: #ffffff30;
+                                HorizontalLayout {
+                                    padding-left: 12px; padding-right: 12px; spacing: 10px;
+                                    Text { text: pr.title; color: white; font-size: 13px; font-weight: 600; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
+                                    Text { text: pr.plan; color: #7dd3fc; font-size: 12px; vertical-alignment: center; }
+                                    GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 36px; height: 32px; text: "×"; clicked => { root.delete-program(pr.id); } }
+                                }
+                            }
+                            if root.programs-items.length == 0: Text { text: root.tr(root.lang, "No programs yet."); color: #7dd3fc; font-size: 12px; }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "New program"); }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Title (FR)"); placeholder: "Programme jambes"; value <=> root.pr-title-fr; }
+                            Field { rtl: root.is-rtl; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: "Title (EN)"; placeholder: "Legs program"; value <=> root.pr-title-en; }
+                            Text { text: root.tr(root.lang, "Plan (optional)"); color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                            ComboBox { height: 42px; model: root.pr-plans; current-index <=> root.pr-plan-index; }
+                            Text { text: root.tr(root.lang, "Program body (FR)"); color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                            TextEdit { height: 84px; text <=> root.pr-body-fr; }
+                            Text { text: root.tr(root.lang, "Program body (EN)"); color: #e0f2fe; font-size: 12px; font-weight: 600; }
+                            TextEdit { height: 84px; text <=> root.pr-body-en; }
+                            Text { text: root.tr(root.lang, "Exercises (one per line)"); color: #64748b; font-size: 11px; wrap: word-wrap; }
+                            GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
+                                height: 42px; primary: true;
+                                text: root.tr(root.lang, "Add program");
+                                clicked => { root.add-program(root.pr-title-fr, root.pr-title-en, root.pr-body-fr, root.pr-body-en, root.pr-plan-index); }
+                            }
                         }
                     }
                 }
@@ -2189,6 +2231,7 @@ export component MainWindow inherits Window {
                             HorizontalLayout {
                                 spacing: 10px;
                                 Rectangle { horizontal-stretch: 3; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Online payment link"); placeholder: "https://buy.stripe.com/…"; value <=> root.s-payment-link; } }
+                                Rectangle { horizontal-stretch: 1; Field { rtl: root.is-rtl; width: parent.width; accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; label: root.tr(root.lang, "Check-in cooldown (minutes, 0 = off)"); placeholder: "0"; value <=> root.s-cooldown; } }
                             }
                             VerticalLayout {
                                 spacing: 8px;
@@ -2645,6 +2688,25 @@ export component MainWindow inherits Window {
                             if root.top-staff.length == 0: Text { text: root.tr(root.lang, "No sales recorded."); color: #7dd3fc; font-size: 13px; }
                         }
                     }
+                    GlassCard {
+                        VerticalLayout {
+                            padding: 24px; spacing: 10px;
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Members at risk (inactive 14+ days)"); }
+                            for a in root.atrisk-items: HorizontalLayout {
+                                spacing: 10px;
+                                Text { text: a.name; color: white; font-size: 13px; font-weight: 600; width: 180px; overflow: elide; vertical-alignment: center; }
+                                Text { text: a.sub; color: #7dd3fc; font-size: 12px; horizontal-stretch: 1; overflow: elide; vertical-alignment: center; }
+                                if a.wa != "": Rectangle {
+                                    width: 34px; height: 34px; border-radius: 9px;
+                                    background: #22c55e26; border-width: 1px; border-color: #22c55e66;
+                                    cross-axis-self-alignment: center;
+                                    Image { source: @image-url("icons/whatsapp.svg"); width: 18px; height: 18px; x: 8px; y: 8px; colorize: #4ade80; }
+                                    TouchArea { clicked => { root.open-url(a.wa); } }
+                                }
+                            }
+                            if root.atrisk-items.length == 0: Text { text: root.tr(root.lang, "No members at risk."); color: #7dd3fc; font-size: 13px; }
+                        }
+                    }
                 }
             }
 
@@ -2699,8 +2761,9 @@ export component MainWindow inherits Window {
                                         TouchArea { clicked => { root.open-url(b.wa); } }
                                     }
                                     if b.status == "new": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 96px; height: 34px; primary: true; text: root.tr(root.lang, "Done"); clicked => { root.set-booking-status(b.id, "done"); } }
+                                    if b.status == "new": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 118px; height: 34px; text: root.tr(root.lang, "Add as member"); clicked => { root.convert-booking(b.id); } }
                                     if b.status == "new": GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light; width: 86px; height: 34px; text: root.tr(root.lang, "Cancel"); clicked => { root.set-booking-status(b.id, "cancelled"); } }
-                                    if b.status != "new": Text { text: b.status == "done" ? (root.tr(root.lang, "Done")) : (root.tr(root.lang, "Cancelled")); color: #64748b; font-size: 12px; vertical-alignment: center; }
+                                    if b.status != "new": Text { text: b.status == "done" ? (root.tr(root.lang, "Done")) : b.status == "converted" ? (root.tr(root.lang, "Converted")) : (root.tr(root.lang, "Cancelled")); color: #64748b; font-size: 12px; vertical-alignment: center; }
                                 }
                             }
                             if root.bookings-items.length == 0: Text { text: root.tr(root.lang, "No bookings yet. Website requests will appear here after sync."); color: #7dd3fc; font-size: 13px; wrap: word-wrap; }

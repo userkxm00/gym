@@ -1,6 +1,6 @@
 [package]
 name = "gymflow-desktop"
-version = "1.9.0"
+version = "2.0.0"
 edition = "2021"
 description = "GymFlow — offline-first gym management desktop (Rust + Slint + SQLite)"
 license = "MIT"
@@ -28,5 +28,5 @@ opt-level = 3
 [package.metadata.bundle]
 name = "GymFlow"
 identifier = "app.gymflow.desktop"
-version = "1.9.0"
+version = "2.0.0"
 description = "GymFlow — offline-first gym management desktop (Rust + Slint + SQLite)"

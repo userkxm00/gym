@@ -44,7 +44,7 @@ create table if not exists public.gym_settings (
   hero_image_url    text,
   primary_color     text not null default '#0EA5E9',
   currency          text not null default 'DZD',
-  language          text not null default 'fr' check (language in ('fr','en')),
+  language          text not null default 'fr' check (language in ('fr','en','ar','es','de')),
   timezone          text not null default 'Africa/Algiers',
   opens_at          time not null default '06:00',
   closes_at         time not null default '22:00',
@@ -272,6 +272,24 @@ create table if not exists public.announcements (
 create index if not exists idx_announcements_pub on public.announcements (is_published, expires_at) where deleted_at is null;
 
 -- ----------------------------------------------------------------------------
+-- programs (workout programs written in desktop, shown to members on the website)
+-- ----------------------------------------------------------------------------
+create table if not exists public.programs (
+  id          uuid primary key default gen_random_uuid(),
+  plan_id     uuid references public.plans(id),
+  title_en    text not null,
+  title_fr    text not null,
+  body_en     text not null default '',
+  body_fr     text not null default '',
+  is_active   boolean not null default true,
+  sort_order  integer not null default 0,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  deleted_at  timestamptz
+);
+create index if not exists idx_programs_plan on public.programs (plan_id, sort_order) where deleted_at is null;
+
+-- ----------------------------------------------------------------------------
 -- audit_log (append-only, internal)
 -- ----------------------------------------------------------------------------
 create table if not exists public.audit_log (
@@ -293,7 +311,7 @@ declare t text;
 begin
   foreach t in array array[
     'gym_settings','members','plans','subscriptions','payments','attendance',
-    'trainers','classes','products','sales','sale_items','expenses','announcements'
+    'trainers','classes','products','sales','sale_items','expenses','announcements','programs'
   ] loop
     execute format('drop trigger if exists %I on public.%I;', 'trg_' || t || '_updated_at', t);
     execute format(
@@ -319,6 +337,7 @@ alter table public.sales         enable row level security;
 alter table public.sale_items    enable row level security;
 alter table public.expenses      enable row level security;
 alter table public.announcements enable row level security;
+alter table public.programs      enable row level security;
 alter table public.audit_log     enable row level security;
 
 -- Owner (any authenticated Supabase user = the gym owner account): full access.
@@ -362,6 +381,9 @@ create policy owner_full_access on public.expenses
 drop policy if exists owner_full_access on public.announcements;
 create policy owner_full_access on public.announcements
   for all to authenticated using (true) with check (true);
+drop policy if exists owner_full_access on public.programs;
+create policy owner_full_access on public.programs
+  for all to authenticated using (true) with check (true);
 drop policy if exists owner_read_audit on public.audit_log;
 create policy owner_read_audit on public.audit_log
   for select to authenticated using (true);
@@ -391,6 +413,9 @@ create policy public_read_announcements on public.announcements
     and deleted_at is null
     and (expires_at is null or expires_at >= current_date)
   );
+drop policy if exists public_read_programs on public.programs;
+create policy public_read_programs on public.programs
+  for select to anon using (is_active and deleted_at is null);
 
 -- ----------------------------------------------------------------------------
 -- Website RPC: check a member subscription by phone OR member code.
@@ -398,14 +423,19 @@ create policy public_read_announcements on public.announcements
 -- SECURITY DEFINER is safe here because it returns a fixed, minimal shape
 -- and matches exactly one member by phone/code.
 -- ----------------------------------------------------------------------------
-create or replace function public.check_subscription(p_identifier text)
+drop function if exists public.check_subscription(text);
+create function public.check_subscription(p_identifier text)
 returns table (
   first_name     text,
   status         text,
   days_remaining integer,
   end_date       date,
   plan_name_en   text,
-  plan_name_fr   text
+  plan_name_fr   text,
+  member_code    text,
+  sessions_left  integer,
+  plan_id        text,
+  payment_link   text
 )
 language plpgsql
 security definer
@@ -450,6 +480,10 @@ begin
     end_date       := null;
     plan_name_en   := null;
     plan_name_fr   := null;
+    member_code    := v_member.member_code;
+    sessions_left  := null;
+    plan_id        := null;
+    payment_link   := null;
     return next;
     return;
   end if;
@@ -468,6 +502,18 @@ begin
   end_date       := v_sub.end_date;
   plan_name_en   := v_plan.name_en;
   plan_name_fr   := v_plan.name_fr;
+  member_code    := v_member.member_code;
+  plan_id        := v_sub.plan_id::text;
+  payment_link   := nullif(coalesce(nullif(v_plan.payment_link, ''), (select nullif(g.payment_link, '') from public.gym_settings g where g.id = 1)), '');
+  if v_plan.sessions_count is null then
+    sessions_left := null;
+  else
+    sessions_left := greatest(v_plan.sessions_count - (
+      select count(*) from public.attendance a
+      where a.member_id = v_member.id and a.deleted_at is null
+        and a.checked_at::date between v_sub.start_date and v_sub.end_date
+    ), 0);
+  end if;
   return next;
 end;
 $$;
@@ -566,6 +612,9 @@ ALTER TABLE public.gym_settings ADD COLUMN IF NOT EXISTS payment_link text NOT N
 ALTER TABLE public.members ADD COLUMN IF NOT EXISTS branch_id text NOT NULL DEFAULT '';
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS branch_id text NOT NULL DEFAULT '';
 ALTER TABLE public.plans ADD COLUMN IF NOT EXISTS payment_link text NOT NULL DEFAULT '';
+ALTER TABLE public.gym_settings ADD COLUMN IF NOT EXISTS checkin_cooldown_minutes integer NOT NULL DEFAULT 0;
+ALTER TABLE public.gym_settings DROP CONSTRAINT IF EXISTS gym_settings_language_check;
+ALTER TABLE public.gym_settings ADD CONSTRAINT gym_settings_language_check CHECK (language IN ('fr','en','ar','es','de'));
 
 CREATE TABLE IF NOT EXISTS public.branches (
   id text PRIMARY KEY,
