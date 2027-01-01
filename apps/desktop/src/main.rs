@@ -712,7 +712,7 @@ fn refresh_all(ui: &MainWindow, st: &AppState) {
                 id: a.id.clone().into(),
                 name: a.name.clone().into(),
                 sub: sub.into(),
-                wa: wa_link(&a.phone, &wa_atrisk_text(lang, &a.name, plan_name)).into(),
+                wa: wa_link(&a.phone, &wa_atrisk_text(lang, &a.name, &plan_name)).into(),
             }
         })
         .collect();
