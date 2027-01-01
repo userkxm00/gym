@@ -574,6 +574,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Ok(l) => l,
         Err(_) => return Ok(()),
     };
+    // Force the CPU (software) renderer BEFORE creating any window.
+    // The default OpenGL/femtovg path glitches (dead buttons, shifted hit
+    // areas) with some Windows GPU drivers on frameless transparent windows
+    // (slint-ui/slint#9384). The software renderer is driver-independent
+    // and fast enough for this UI. If selection fails we silently fall back
+    // to the default backend.
+    let _ = slint::BackendSelector::new()
+        .renderer_name("software".to_string())
+        .select();
     let db = Db::open()?;
     let setup_needed = !db.has_owner();
     let settings = db.get_settings();
