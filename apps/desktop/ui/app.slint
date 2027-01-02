@@ -587,6 +587,9 @@ export component MainWindow inherits Window {
     in-out property <string> sb-service: "";
     in-out property <string> sb-anon: "";
     in-out property <string> sb-status: "";
+    in-out property <image> gym-qr-image;
+    in-out property <bool> gym-qr-has-image: false;
+    in-out property <string> gym-qr-status: "";
     in-out property <string> backup-path: "";
     in-out property <string> bk-path: "";
     in-out property <[UserRow]> users;
@@ -731,6 +734,9 @@ export component MainWindow inherits Window {
     callback save-settings();
     callback test-supabase(string, string, string);
     callback link-supabase(string, string, string);
+    callback gym-qr-generate();
+    callback gym-qr-save();
+    callback gym-qr-open();
     callback sync-now();
     callback set-open-bool(bool);
     callback export-backup();
@@ -2346,6 +2352,37 @@ export component MainWindow inherits Window {
                                 }
                             }
                             Text { text: root.sb-status; color: #86efac; font-size: 13px; }
+                            Rectangle { height: 1px; background: #ffffff14; }
+                            CardTitle { rtl: root.is-rtl; text: root.tr(root.lang, "Member app pairing QR"); }
+                            Text {
+                                text: root.tr(root.lang, "Print this QR and display it at reception. Members scan it once with the GymFlow app to link their phone to this gym database.");
+                                color: #bae6fd; font-size: 13px; wrap: word-wrap;
+                            }
+                            if root.gym-qr-has-image: Rectangle {
+                                width: 204px; height: 204px; border-radius: 12px; background: white;
+                                HorizontalLayout { alignment: center; VerticalLayout { alignment: center;
+                                    Image { source: root.gym-qr-image; width: 188px; height: 188px; image-fit: contain; }
+                                } }
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
+                                    height: 44px; horizontal-stretch: 1;
+                                    text: root.tr(root.lang, "Generate QR");
+                                    clicked => { root.gym-qr-generate(); }
+                                }
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
+                                    height: 44px; primary: true; horizontal-stretch: 1;
+                                    text: root.tr(root.lang, "Save QR image");
+                                    clicked => { root.gym-qr-save(); }
+                                }
+                                GButton { accent: root.accent; accent-deep: root.accent-deep; accent-light: root.accent-light;
+                                    height: 44px; horizontal-stretch: 1;
+                                    text: root.tr(root.lang, "Open / print");
+                                    clicked => { root.gym-qr-open(); }
+                                }
+                            }
+                            Text { text: root.gym-qr-status; color: #86efac; font-size: 13px; wrap: word-wrap; }
                         }
                     }
                     if root.settings-tab == 2 || root.settings-tab == 3: HorizontalLayout {

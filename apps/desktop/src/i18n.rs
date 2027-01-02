@@ -462,6 +462,11 @@ pub fn lookup(lang: i32, key: &str) -> Option<&'static str> {
         "e.g. 3x10 @ 60 kg" => match lang { 1 => "e.g. 3x10 @ 60 kg", 2 => "مثال: 3x10 @ 60 كغ", 3 => "ej. 3x10 @ 60 kg", 4 => "z. B. 3x10 @ 60 kg", _ => "ex. 3x10 @ 60 kg" },
         "Capacity (0 = unlimited)" => match lang { 1 => "Capacity (0 = unlimited)", 2 => "السعة (0 = غير محدود)", 3 => "Capacidad (0 = ilimitado)", 4 => "Kapazität (0 = unbegrenzt)", _ => "Capacité (0 = illimité)" },
         "Select a member first." => match lang { 1 => "Select a member first.", 2 => "اختر عضوًا أولًا.", 3 => "Selecciona primero un miembro.", 4 => "Wählen Sie zuerst ein Mitglied.", _ => "Sélectionnez d'abord un membre." },
+        "Generate QR" => match lang { 1 => "Generate QR", 2 => "إنشاء QR", 3 => "Generar QR", 4 => "QR erstellen", _ => "Générer le QR" },
+        "Member app pairing QR" => match lang { 1 => "Member app pairing QR", 2 => "QR ربط تطبيق الأعضاء", 3 => "QR de vinculación de la app de miembros", 4 => "QR-Kopplung der Mitglieder-App", _ => "QR d'appairage de l'application membres" },
+        "Open / print" => match lang { 1 => "Open / print", 2 => "فتح / طباعة", 3 => "Abrir / imprimir", 4 => "Öffnen / drucken", _ => "Ouvrir / imprimer" },
+        "Print this QR and display it at reception. Members scan it once with the GymFlow app to link their phone to this gym database." => match lang { 1 => "Print this QR and display it at reception. Members scan it once with the GymFlow app to link their phone to this gym database.", 2 => "اطبع هذا الـQR واعرضه في الاستقبال. يمسحه الأعضاء مرة واحدة بتطبيق GymFlow لربط هواتفهم بقاعدة بيانات هذه الصالة.", 3 => "Imprime este QR y muéstralo en recepción. Los miembros lo escanean una vez con la app GymFlow para vincular su móvil a la base de datos de este club.", 4 => "Drucke diesen QR und zeige ihn am Empfang. Mitglieder scannen ihn einmal mit der GymFlow-App, um ihr Handy mit der Datenbank dieses Clubs zu verbinden.", _ => "Imprimez ce QR et affichez-le à l'accueil. Les membres le scannent une fois avec l'application GymFlow pour lier leur téléphone à la base de ce club." },
+        "Save QR image" => match lang { 1 => "Save QR image", 2 => "حفظ صورة QR", 3 => "Guardar imagen QR", 4 => "QR-Bild speichern", _ => "Enregistrer l'image QR" },
         _ => return None,
     })
 }
