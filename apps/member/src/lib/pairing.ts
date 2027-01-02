@@ -1,24 +1,45 @@
-// Gym pairing code: a QR (or pasteable string) that carries a gym's Supabase
-// URL + anon key, so members can link the app to THEIR gym with one scan —
-// no per-gym APK build and no manual typing of long keys.
+// Gym pairing code: a QR (or pasteable string) that links the app to a gym's
+// Supabase project with one scan — no per-gym APK build, no manual typing.
 //
-// The owner shows the code from Settings (in a build pre-configured with the
-// gym's secrets) and displays/prints the QR at reception. Members scan it
-// once from the gate's Settings sheet; the values land in the same
-// device-local config the manual Settings fields use.
+// Two formats:
+//  - GYMFLOW2: (current) AES-256-GCM encrypted JSON {u,k,n,p,w,f,i,m}
+//    (url, anonKey, gymName, phone, whatsapp, facebook, instagram, maps).
+//    The key is SHA-256 of PAIRING_SECRET below — the same constant the
+//    desktop app uses to encrypt. A photo of a printed QR therefore shows
+//    only ciphertext to casual readers/other apps; only GymFlow (which
+//    embeds the secret) can read it. Honest limit: the secret ships inside
+//    both apps, so this is sturdy obfuscation, not absolute secrecy — the
+//    real protection remains Supabase RLS (the anon key is public by design
+//    and already inside every APK).
+//  - GYMFLOW1: (legacy) plain base64url JSON {u,k} — still accepted so QRs
+//    printed before v2 keep working.
 //
-// Format: GYMFLOW1:<base64url(JSON {u,k})>. Raw JSON is also accepted when
-// pasting. The anon key is public by design (RLS protects the data).
+// The owner shows the code from Settings (desktop app or this app) and
+// displays/prints the QR at reception. Members scan it once from the gate's
+// Settings sheet; the values land in the same device-local config the
+// manual Settings fields use.
 
 export interface PairingPayload {
   url: string;
   anonKey: string;
+  gymName?: string;
+  phone?: string;
+  whatsapp?: string;
+  facebook?: string;
+  instagram?: string;
+  maps?: string;
 }
 
-const PREFIX = 'GYMFLOW1:';
+const PREFIX_V1 = 'GYMFLOW1:';
+const PREFIX_V2 = 'GYMFLOW2:';
+// MUST MATCH the desktop app (apps/desktop/src/main.rs PAIRING_SECRET).
+const PAIRING_SECRET = 'gymflow-pairing-v2-secret-9f27c1';
 
-function b64urlEncode(text: string): string {
-  const bytes = new TextEncoder().encode(text);
+/* ------------------------------------------------------------------ */
+/* base64url helpers                                                   */
+/* ------------------------------------------------------------------ */
+
+function bytesToB64url(bytes: Uint8Array): string {
   let bin = '';
   bytes.forEach((b) => {
     bin += String.fromCharCode(b);
@@ -26,39 +47,137 @@ function b64urlEncode(text: string): string {
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function b64urlDecode(data: string): string {
+function b64urlToBytes(data: string): Uint8Array {
   const b64 = data.replace(/-/g, '+').replace(/_/g, '/');
   const pad = data.length % 4 === 0 ? '' : '='.repeat(4 - (data.length % 4));
   const bin = atob(b64 + pad);
-  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+function textToBytes(text: string): Uint8Array<ArrayBuffer> {
+  const encoded = new TextEncoder().encode(text);
+  const out = new Uint8Array(new ArrayBuffer(encoded.length));
+  out.set(encoded);
+  return out;
+}
+
+function bytesToText(bytes: Uint8Array): string {
   return new TextDecoder().decode(bytes);
 }
 
+/* ------------------------------------------------------------------ */
+/* v1 — legacy plain payload                                           */
+/* ------------------------------------------------------------------ */
+
 export function encodePairing(url: string, anonKey: string): string {
-  return PREFIX + b64urlEncode(JSON.stringify({ u: url, k: anonKey }));
+  return PREFIX_V1 + bytesToB64url(textToBytes(JSON.stringify({ u: url, k: anonKey })));
+}
+
+function payloadFromObj(obj: Record<string, unknown>): PairingPayload | null {
+  const url = (obj.u ?? obj.url) as string | undefined;
+  const anonKey = (obj.k ?? obj.anonKey) as string | undefined;
+  if (
+    typeof url !== 'string' ||
+    typeof anonKey !== 'string' ||
+    !url.startsWith('http') ||
+    anonKey.length <= 20
+  ) {
+    return null;
+  }
+  const str = (v: unknown): string | undefined =>
+    typeof v === 'string' && v.trim() !== '' ? v : undefined;
+  return {
+    url,
+    anonKey,
+    gymName: str(obj.n ?? obj.gymName),
+    phone: str(obj.p ?? obj.phone),
+    whatsapp: str(obj.w ?? obj.whatsapp),
+    facebook: str(obj.f ?? obj.facebook),
+    instagram: str(obj.i ?? obj.instagram),
+    maps: str(obj.m ?? obj.maps),
+  };
 }
 
 export function decodePairing(raw: string): PairingPayload | null {
   const text = raw.trim();
   if (!text) return null;
   try {
-    const jsonStr = text.startsWith(PREFIX) ? b64urlDecode(text.slice(PREFIX.length)) : text;
-    const obj = JSON.parse(jsonStr) as Record<string, unknown>;
-    const url = (obj.u ?? obj.url) as string | undefined;
-    const anonKey = (obj.k ?? obj.anonKey) as string | undefined;
-    if (
-      typeof url === 'string' &&
-      typeof anonKey === 'string' &&
-      url.startsWith('http') &&
-      anonKey.length > 20
-    ) {
-      return { url, anonKey };
-    }
+    const jsonStr = text.startsWith(PREFIX_V1)
+      ? bytesToText(b64urlToBytes(text.slice(PREFIX_V1.length)))
+      : text;
+    return payloadFromObj(JSON.parse(jsonStr) as Record<string, unknown>);
   } catch {
-    /* not a pairing code */
+    return null;
   }
-  return null;
 }
+
+/* ------------------------------------------------------------------ */
+/* v2 — AES-256-GCM encrypted payload                                  */
+/* ------------------------------------------------------------------ */
+
+let cachedKey: Promise<CryptoKey> | null = null;
+
+function pairingKey(): Promise<CryptoKey> {
+  if (!cachedKey) {
+    cachedKey = (async () => {
+      const digest = await crypto.subtle.digest('SHA-256', textToBytes(PAIRING_SECRET));
+      return crypto.subtle.importKey('raw', digest, { name: 'AES-GCM' }, false, [
+        'encrypt',
+        'decrypt',
+      ]);
+    })();
+  }
+  return cachedKey;
+}
+
+export async function encryptPairing(payload: PairingPayload): Promise<string> {
+  const obj: Record<string, string> = { u: payload.url, k: payload.anonKey };
+  const put = (key: string, val?: string) => {
+    if (val && val.trim() !== '') obj[key] = val;
+  };
+  put('n', payload.gymName);
+  put('p', payload.phone);
+  put('w', payload.whatsapp);
+  put('f', payload.facebook);
+  put('i', payload.instagram);
+  put('m', payload.maps);
+  const key = await pairingKey();
+  const iv = crypto.getRandomValues(new Uint8Array(new ArrayBuffer(12)));
+  const ct = new Uint8Array(
+    await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, textToBytes(JSON.stringify(obj))),
+  );
+  const bytes = new Uint8Array(iv.length + ct.length);
+  bytes.set(iv, 0);
+  bytes.set(ct, iv.length);
+  return PREFIX_V2 + bytesToB64url(bytes);
+}
+
+export async function decryptPairing(raw: string): Promise<PairingPayload | null> {
+  const text = raw.trim();
+  if (!text.startsWith(PREFIX_V2)) return null;
+  try {
+    const bytes = b64urlToBytes(text.slice(PREFIX_V2.length));
+    if (bytes.length <= 12 + 16) return null; // need iv + at least the GCM tag
+    const iv = bytes.slice(0, 12) as Uint8Array<ArrayBuffer>;
+    const ct = bytes.slice(12) as Uint8Array<ArrayBuffer>;
+    const key = await pairingKey();
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+    return payloadFromObj(JSON.parse(bytesToText(new Uint8Array(plain))) as Record<string, unknown>);
+  } catch {
+    return null;
+  }
+}
+
+/** Decode any supported pairing code (v2 encrypted, v1 legacy, raw JSON). */
+export async function decodePairingAny(raw: string): Promise<PairingPayload | null> {
+  const text = raw.trim();
+  if (text.startsWith(PREFIX_V2)) return decryptPairing(text);
+  return decodePairing(text);
+}
+
+/* ------------------------------------------------------------------ */
+/* camera scan                                                         */
+/* ------------------------------------------------------------------ */
 
 export type ScanResult =
   | { status: 'ok'; payload: PairingPayload }
@@ -96,7 +215,7 @@ export async function scanPairingQr(): Promise<ScanResult> {
     if (!photo.webPath) return { status: 'fail' };
     const blob = await (await fetch(photo.webPath)).blob();
     const text = await decodeQrFromBlob(blob);
-    const payload = text ? decodePairing(text) : null;
+    const payload = text ? await decodePairingAny(text) : null;
     return payload ? { status: 'ok', payload } : { status: 'fail' };
   } catch (e) {
     const msg = e instanceof Error ? e.message.toLowerCase() : '';

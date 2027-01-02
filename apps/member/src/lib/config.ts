@@ -11,6 +11,13 @@
 export interface MemberConfig {
   url: string;
   anonKey: string;
+  // Optional gym identity carried by the pairing QR (v2), shown on the gate.
+  gymName?: string;
+  phone?: string;
+  whatsapp?: string;
+  facebook?: string;
+  instagram?: string;
+  maps?: string;
 }
 
 const DEFAULT_CONFIG: MemberConfig = {
@@ -26,7 +33,16 @@ export function getConfig(): MemberConfig {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<MemberConfig>;
       if (parsed.url && parsed.anonKey) {
-        return { url: parsed.url, anonKey: parsed.anonKey };
+        return {
+          url: parsed.url,
+          anonKey: parsed.anonKey,
+          gymName: parsed.gymName,
+          phone: parsed.phone,
+          whatsapp: parsed.whatsapp,
+          facebook: parsed.facebook,
+          instagram: parsed.instagram,
+          maps: parsed.maps,
+        };
       }
     }
   } catch {
