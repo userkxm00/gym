@@ -1,0 +1,32 @@
+name: diag
+on:
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  diag:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Report compile errors as PR comment
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          cd apps/desktop
+          cargo test > build.log 2>&1
+          echo "cargo exit: $?" >> ../diag-result.txt
+          sed 's/\x1b\[[0-9;]*m//g' build.log > clean.log
+          {
+            echo '### compile errors (diag)'
+            echo '```'
+            grep -A4 '^error' clean.log | head -150
+            echo '--- tail ---'
+            tail -30 clean.log
+            echo '```'
+          } > ../comment.md
+          cd ..
+          gh pr comment ${{ github.event.pull_request.number }} --body-file comment.md || true
