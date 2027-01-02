@@ -100,6 +100,16 @@ export function parseWeight(detail: string): number {
 // Demo data (shown when no member is signed in yet / offline preview)
 // ---------------------------------------------------------------------------
 
+export interface ProfileData {
+  full_name: string;
+  phone: string | null;
+  email: string | null;
+  birth_date: string | null;
+  gender: string | null;
+  notes: string | null;
+  member_code: string | null;
+}
+
 export const DEMO_SUB: SubResult = {
   first_name: 'Karim',
   status: 'active',
@@ -113,6 +123,18 @@ export const DEMO_SUB: SubResult = {
   payment_link: '',
   visits_30d: 9,
   last_visit: daysAgoISO(2),
+};
+
+export const DEMO_PROFILE: ProfileData = {
+  // Email intentionally empty: the demo shows a member completing the
+  // data the gym owner had not filled in yet.
+  full_name: 'Karim Benali',
+  phone: '+213 555 00 11 22',
+  email: '',
+  birth_date: '1998-05-12',
+  gender: 'male',
+  notes: '',
+  member_code: 'GFDEMO12',
 };
 
 export const DEMO_PROGRESS: Progress = {
