@@ -11,12 +11,14 @@ import {
   parseWeight,
   DEMO_SUB,
   DEMO_PROGRESS,
+  DEMO_PROFILE,
   DEMO_PROGRAMS,
   DEMO_CLASSES,
   type SubResult,
   type Progress,
   type ProgramRow,
   type GymClass,
+  type ProfileData,
 } from './lib/data';
 import { EXERCISES, MUSCLES, EQUIPMENT, type Lang, type MuscleId } from './lib/exercises';
 
@@ -96,6 +98,20 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     pairShow: "QR de votre club (à afficher à l'accueil)",
     pairShowHint: "Les membres le scannent une fois pour lier leur téléphone à votre club.",
     connGym: "Club connecté",
+    profTitle: "Mon profil",
+    profHint: "Complétez vos infos — elles sont envoyées à votre club et apparaissent sur son ordinateur.",
+    profName: "Nom complet",
+    profEmail: "E-mail",
+    profPhone: "Téléphone",
+    profBirth: "Date de naissance",
+    profGender: "Genre",
+    profMale: "Homme",
+    profFemale: "Femme",
+    profOther: "Autre",
+    profGenderNone: "Non précisé",
+    profNotes: "Notes (allergies, objectifs…)",
+    profSaved: "Profil enregistré ✓ Visible par votre club.",
+    profFail: "Échec de l'enregistrement — réessayez.",
   },
   en: {
     tagline: "Your subscription, programs and progress — in your pocket.",
@@ -168,6 +184,20 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     pairShow: "Your gym QR (display it at reception)",
     pairShowHint: "Members scan it once to link their phone to your gym.",
     connGym: "Connected gym",
+    profTitle: "My profile",
+    profHint: "Fill in your info — it goes straight to your gym and shows on its computer.",
+    profName: "Full name",
+    profEmail: "Email",
+    profPhone: "Phone",
+    profBirth: "Birth date",
+    profGender: "Gender",
+    profMale: "Male",
+    profFemale: "Female",
+    profOther: "Other",
+    profGenderNone: "Not specified",
+    profNotes: "Notes (allergies, goals…)",
+    profSaved: "Profile saved ✓ Your gym can see it.",
+    profFail: "Could not save — try again.",
   },
   ar: {
     tagline: "اشتراكك وبرامجك وتقدمك — في جيبك.",
@@ -240,6 +270,20 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     pairShow: "QR صالتك (اعرضه في الاستقبال)",
     pairShowHint: "يمسحه الأعضاء مرة واحدة لربط هواتفهم بصالتك.",
     connGym: "الصالة المرتبطة",
+    profTitle: "بياناتي",
+    profHint: "عمّر معلوماتك — تروح مباشرة لقاعدة صالتك وتظهر في حاسوبها.",
+    profName: "الاسم الكامل",
+    profEmail: "البريد الإلكتروني",
+    profPhone: "الهاتف",
+    profBirth: "تاريخ الميلاد",
+    profGender: "الجنس",
+    profMale: "ذكر",
+    profFemale: "أنثى",
+    profOther: "آخر",
+    profGenderNone: "غير محدد",
+    profNotes: "ملاحظات (حساسية، أهداف…)",
+    profSaved: "تم الحفظ ✓ صالتك تراه الآن.",
+    profFail: "تعذر الحفظ — أعد المحاولة.",
   },
   es: {
     tagline: "Tu suscripción, programas y progreso — en tu bolsillo.",
@@ -312,6 +356,20 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     pairShow: "QR de tu club (muéstralo en recepción)",
     pairShowHint: "Los miembros lo escanean una vez para vincular su móvil a tu club.",
     connGym: "Club vinculado",
+    profTitle: "Mi perfil",
+    profHint: "Completa tus datos — van directos a tu club y aparecen en su ordenador.",
+    profName: "Nombre completo",
+    profEmail: "Correo",
+    profPhone: "Teléfono",
+    profBirth: "Fecha de nacimiento",
+    profGender: "Género",
+    profMale: "Hombre",
+    profFemale: "Mujer",
+    profOther: "Otro",
+    profGenderNone: "Sin especificar",
+    profNotes: "Notas (alergias, objetivos…)",
+    profSaved: "Perfil guardado ✓ Tu club ya lo ve.",
+    profFail: "No se pudo guardar — inténtalo de nuevo.",
   },
   de: {
     tagline: "Dein Abo, Pläne und Fortschritt — in deiner Tasche.",
@@ -384,6 +442,20 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     pairShow: "Dein Club-QR (am Empfang anzeigen)",
     pairShowHint: "Mitglieder scannen ihn einmal, um ihr Handy mit deinem Club zu verbinden.",
     connGym: "Verbundenes Studio",
+    profTitle: "Mein Profil",
+    profHint: "Vervollständige deine Daten — sie gehen direkt an dein Studio und erscheinen auf dessen Computer.",
+    profName: "Vollständiger Name",
+    profEmail: "E-Mail",
+    profPhone: "Telefon",
+    profBirth: "Geburtsdatum",
+    profGender: "Geschlecht",
+    profMale: "Männlich",
+    profFemale: "Weiblich",
+    profOther: "Andere",
+    profGenderNone: "Nicht angegeben",
+    profNotes: "Notizen (Allergien, Ziele…)",
+    profSaved: "Profil gespeichert ✓ Dein Studio kann es sehen.",
+    profFail: "Speichern fehlgeschlagen — erneut versuchen.",
   },
 };
 
@@ -647,6 +719,7 @@ interface CachePayload {
   programs: ProgramRow[];
   classes: GymClass[];
   booked: Record<string, number>;
+  profile?: ProfileData | null;
 }
 
 function readCache(): CachePayload | null {
@@ -720,6 +793,24 @@ export default function App() {
   const [exMuscle, setExMuscle] = useState<MuscleId | 'all'>('all');
   const [daySel, setDaySel] = useState<number>(() => (new Date().getDay() + 6) % 7);
   const [daysAnimated, setDaysAnimated] = useState(0);
+  const [profile, setProfile] = useState<ProfileData | null>(() => readCache()?.profile ?? null);
+  const [pf, setPf] = useState({ full_name: '', email: '', phone: '', birth_date: '', gender: '', notes: '' });
+  const [profSaving, setProfSaving] = useState(false);
+  const [profOk, setProfOk] = useState(false);
+  const [profMsg, setProfMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (profile) {
+      setPf({
+        full_name: profile.full_name ?? '',
+        email: profile.email ?? '',
+        phone: profile.phone ?? '',
+        birth_date: profile.birth_date ?? '',
+        gender: profile.gender ?? '',
+        notes: profile.notes ?? '',
+      });
+    }
+  }, [profile]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -787,6 +878,7 @@ export default function App() {
         setPrograms(DEMO_PROGRAMS);
         setClasses(DEMO_CLASSES);
         setBooked({ 'demo-c1': 17, 'demo-c2': 15 });
+        setProfile(DEMO_PROFILE);
         try {
           localStorage.setItem('gf_id', value || 'demo');
         } catch {
@@ -798,6 +890,7 @@ export default function App() {
           programs: DEMO_PROGRAMS,
           classes: DEMO_CLASSES,
           booked: { 'demo-c1': 17, 'demo-c2': 15 },
+          profile: DEMO_PROFILE,
         });
         setScreen('app');
         return;
@@ -829,10 +922,17 @@ export default function App() {
       setPrograms(progRows);
 
       let progData: Progress | null = null;
+      let profData: ProfileData | null = null;
       const { data: prog } = await sb.rpc('member_progress', { p_identifier: value });
       if (prog) {
         progData = prog as Progress;
         setProgress(progData);
+      }
+
+      const { data: prof } = await sb.rpc('member_profile', { p_identifier: value });
+      if (prof) {
+        profData = prof as ProfileData;
+        setProfile(profData);
       }
 
       let mapped: GymClass[] = [];
@@ -878,7 +978,7 @@ export default function App() {
       } catch {
         /* schedule is best-effort */
       }
-      saveCache({ sub: found, progress: progData, programs: progRows, classes: mapped, booked: counts });
+      saveCache({ sub: found, progress: progData, programs: progRows, classes: mapped, booked: counts, profile: profData });
       setScreen('app');
     } catch {
       if (!quiet) setError(t.notFound);
@@ -918,6 +1018,66 @@ export default function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function saveProfile() {
+    setProfMsg(null);
+    if (demo || !sb) {
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              full_name: pf.full_name,
+              email: pf.email || null,
+              phone: pf.phone || null,
+              birth_date: pf.birth_date || null,
+              gender: pf.gender || null,
+              notes: pf.notes,
+            }
+          : prev,
+      );
+      setProfOk(true);
+      setProfMsg(t.profSaved);
+      return;
+    }
+    setProfSaving(true);
+    try {
+      const { data, error: err } = await sb.rpc('update_my_profile', {
+        p_identifier: identifier,
+        p_full_name: pf.full_name.trim() || null,
+        p_email: pf.email.trim() || null,
+        p_phone: pf.phone.trim() || null,
+        p_birth_date: pf.birth_date || null,
+        p_gender: pf.gender || null,
+        p_notes: pf.notes,
+      });
+      const res = data as (ProfileData & { ok?: boolean }) | null;
+      if (err || !res || res.ok === false) {
+        setProfOk(false);
+        setProfMsg(t.profFail);
+        return;
+      }
+      setProfile(res);
+      setProfOk(true);
+      setProfMsg(t.profSaved);
+      if (res.full_name) {
+        const first = res.full_name.split(' ')[0];
+        setSub((s) => (s ? { ...s, first_name: first } : s));
+      }
+      if (res.phone && res.phone.trim() !== '') {
+        setIdentifier(res.phone);
+        try {
+          localStorage.setItem('gf_id', res.phone);
+        } catch {
+          /* ignore */
+        }
+      }
+    } catch {
+      setProfOk(false);
+      setProfMsg(t.profFail);
+    } finally {
+      setProfSaving(false);
+    }
+  }
 
   async function reloadProgress() {
     if (!sb || demo) return;
@@ -1311,7 +1471,7 @@ export default function App() {
             </button>
           )}
           <div className="muted" style={{ textAlign: 'center', fontSize: 12, marginTop: 16 }}>
-            GymFlow Member v1.3.0
+            GymFlow Member v1.4.0
           </div>
         </div>
       </div>
@@ -1659,6 +1819,89 @@ export default function App() {
                 ))}
               </div>
             )}
+          </div>
+
+          <div className="card-g rise" style={{ animationDelay: '0.34s' }}>
+            <h3>🪪 {t.profTitle}</h3>
+            <div className="muted" style={{ fontSize: 13, lineHeight: 1.55 }}>
+              {t.profHint}
+            </div>
+            <div className="form-col" style={{ marginTop: 12 }}>
+              <input
+                className="input-g"
+                value={pf.full_name}
+                onChange={(e) => setPf({ ...pf, full_name: e.target.value })}
+                placeholder={t.profName}
+                aria-label={t.profName}
+              />
+              <input
+                className="input-g"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={pf.email}
+                onChange={(e) => setPf({ ...pf, email: e.target.value })}
+                placeholder={t.profEmail}
+                aria-label={t.profEmail}
+              />
+              <input
+                className="input-g"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={pf.phone}
+                onChange={(e) => setPf({ ...pf, phone: e.target.value })}
+                placeholder={t.profPhone}
+                aria-label={t.profPhone}
+              />
+              <input
+                className="input-g"
+                type="date"
+                value={pf.birth_date}
+                onChange={(e) => setPf({ ...pf, birth_date: e.target.value })}
+                aria-label={t.profBirth}
+              />
+              <div className="chip-row" role="group" aria-label={t.profGender}>
+                {(
+                  [
+                    ['', t.profGenderNone],
+                    ['male', t.profMale],
+                    ['female', t.profFemale],
+                    ['other', t.profOther],
+                  ] as [string, string][]
+                ).map(([g, lbl]) => (
+                  <button
+                    key={g || 'none'}
+                    type="button"
+                    className={`chip-filter${pf.gender === g ? ' active' : ''}`}
+                    onClick={() => setPf({ ...pf, gender: g })}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+              <input
+                className="input-g"
+                value={pf.notes}
+                onChange={(e) => setPf({ ...pf, notes: e.target.value })}
+                placeholder={t.profNotes}
+                aria-label={t.profNotes}
+              />
+              <button
+                type="button"
+                className="btn-primary btn-block"
+                disabled={profSaving}
+                onClick={() => void saveProfile()}
+              >
+                {profSaving ? '…' : t.save}
+              </button>
+              {profMsg &&
+                (profOk ? (
+                  <div className="toast-msg">{profMsg}</div>
+                ) : (
+                  <div className="error-box">{profMsg}</div>
+                ))}
+            </div>
           </div>
         </div>
       )}

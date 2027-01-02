@@ -668,6 +668,114 @@ end;
 $$;
 revoke all on function public.log_workout(text, text, text) from public;
 grant execute on function public.log_workout(text, text, text) to anon, authenticated;
+-- ----------------------------------------------------------------------------
+-- member self-service profile (member app): read + update own row.
+-- Same identifier auth as check_subscription (phone or member code).
+-- Only whitelisted fields can change; updated_at bumps so the desktop
+-- pull (remote-wins upsert) overwrites the local copy on next sync —
+-- data the owner left blank can be completed by the member from the phone.
+-- ----------------------------------------------------------------------------
+create or replace function public.member_profile(p_identifier text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_id text := nullif(btrim(coalesce(p_identifier, '')), '');
+  v_m public.members%rowtype;
+begin
+  if v_id is null then
+    return null;
+  end if;
+  select * into v_m
+  from public.members m
+  where m.deleted_at is null
+    and (
+      replace(coalesce(m.phone, ''), ' ', '') = replace(v_id, ' ', '')
+      or upper(coalesce(m.member_code, '')) = upper(v_id)
+    )
+  limit 1;
+  if not found then
+    return null;
+  end if;
+  return jsonb_build_object(
+    'full_name', v_m.full_name,
+    'phone', v_m.phone,
+    'email', v_m.email,
+    'birth_date', v_m.birth_date,
+    'gender', v_m.gender,
+    'notes', v_m.notes,
+    'member_code', v_m.member_code
+  );
+end;
+$$;
+
+create or replace function public.update_my_profile(
+  p_identifier text,
+  p_full_name text default null,
+  p_email text default null,
+  p_phone text default null,
+  p_birth_date date default null,
+  p_gender text default null,
+  p_notes text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_id text := nullif(btrim(coalesce(p_identifier, '')), '');
+  v_m public.members%rowtype;
+  v_gender text := nullif(lower(btrim(coalesce(p_gender, ''))), '');
+begin
+  if v_id is null then
+    return jsonb_build_object('ok', false, 'error', 'missing_identifier');
+  end if;
+  select * into v_m
+  from public.members m
+  where m.deleted_at is null
+    and (
+      replace(coalesce(m.phone, ''), ' ', '') = replace(v_id, ' ', '')
+      or upper(coalesce(m.member_code, '')) = upper(v_id)
+    )
+  limit 1;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'not_found');
+  end if;
+  update public.members set
+    full_name  = coalesce(nullif(btrim(p_full_name), ''), full_name),
+    email      = coalesce(nullif(btrim(p_email), ''), email),
+    phone      = coalesce(nullif(btrim(p_phone), ''), phone),
+    birth_date = coalesce(p_birth_date, birth_date),
+    gender     = case
+                   when v_gender is null then gender
+                   when v_gender in ('male', 'female', 'other') then v_gender
+                   else gender
+                 end,
+    notes      = coalesce(p_notes, notes),
+    updated_at = now()
+  where id = v_m.id
+  returning * into v_m;
+  return jsonb_build_object(
+    'ok', true,
+    'full_name', v_m.full_name,
+    'phone', v_m.phone,
+    'email', v_m.email,
+    'birth_date', v_m.birth_date,
+    'gender', v_m.gender,
+    'notes', v_m.notes,
+    'member_code', v_m.member_code
+  );
+end;
+$$;
+
+revoke all on function public.member_profile(text) from public;
+grant execute on function public.member_profile(text) to anon, authenticated;
+revoke all on function public.update_my_profile(text, text, text, text, date, text, text) from public;
+grant execute on function public.update_my_profile(text, text, text, text, date, text, text) to anon, authenticated;
+
 
 -- ----------------------------------------------------------------------------
 -- Realtime: stream gym_settings so the website open/closed badge is live.
