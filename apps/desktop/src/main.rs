@@ -1045,6 +1045,76 @@ fn install_crash_hook() {
     }));
 }
 
+
+// -- gym pairing QR (member app) -------------------------------------------------
+// Same GYMFLOW1: payload the member app scans (apps/member/src/lib/pairing.ts):
+// base64url(JSON {u,k}) of the gym's Supabase URL + anon key. The owner
+// generates it here, saves/prints the PNG and displays it at reception;
+// members scan it once in the app to link their phone to this gym.
+
+fn b64url_encode(data: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut out = String::with_capacity((data.len() + 2) / 3 * 4);
+    for chunk in data.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = *chunk.get(1).unwrap_or(&0) as u32;
+        let b2 = *chunk.get(2).unwrap_or(&0) as u32;
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[(n >> 18) as usize & 63] as char);
+        out.push(TABLE[(n >> 12) as usize & 63] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[(n >> 6) as usize & 63] as char);
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[n as usize & 63] as char);
+        }
+    }
+    out
+}
+
+fn gym_pairing_payload(url: &str, anon: &str) -> String {
+    let esc = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
+    let json = format!("{{\"u\":\"{}\",\"k\":\"{}\"}}", esc(url.trim()), esc(anon.trim()));
+    format!("GYMFLOW1:{}", b64url_encode(json.as_bytes()))
+}
+
+fn gym_payload_from_fields(
+    url: &str,
+    anon: &str,
+    slot: &Rc<RefCell<Option<String>>>,
+) -> Option<String> {
+    if url.trim().is_empty() || anon.trim().is_empty() {
+        return None;
+    }
+    let payload = gym_pairing_payload(url, anon);
+    *slot.borrow_mut() = Some(payload.clone());
+    Some(payload)
+}
+
+fn render_gym_qr(payload: &str) -> Option<slint::Image> {
+    let code = qrcode::QrCode::new(payload.as_bytes()).ok()?;
+    let img = code
+        .render::<image::Luma<u8>>()
+        .min_dimensions(512, 512)
+        .build();
+    let rgba = image::DynamicImage::ImageLuma8(img).into_rgba8();
+    let (w, h) = rgba.dimensions();
+    let mut buf = slint::SharedPixelBuffer::<u8>::new(w as usize, h as usize);
+    buf.make_mut_bytes().copy_from_slice(rgba.as_raw());
+    Some(slint::Image::from_rgba8(buf))
+}
+
+fn save_gym_qr_png(payload: &str) -> Option<std::path::PathBuf> {
+    let code = qrcode::QrCode::new(payload.as_bytes()).ok()?;
+    let img = code
+        .render::<image::Luma<u8>>()
+        .min_dimensions(1024, 1024)
+        .build();
+    let path = db::app_data_dir().join("gym-qr.png");
+    img.save(&path).ok()?;
+    Some(path)
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     install_crash_hook();
     // Single-instance guard: hold a loopback port for the process lifetime.
@@ -2226,6 +2296,91 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let stc = Rc::clone(&state);
         let weak = ui.as_weak();
+    let gym_qr_payload: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+    {
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        let qr = Rc::clone(&gym_qr_payload);
+        ui.on_gym_qr_generate(move || {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            if !require(&ui, &st, "link_supabase") { return; }
+            let url = ui.get_sb_url().to_string();
+            let anon = ui.get_sb_anon().to_string();
+            match gym_payload_from_fields(&url, &anon, &qr) {
+                Some(payload) => {
+                    if let Some(image) = render_gym_qr(&payload) {
+                        ui.set_gym_qr_image(image);
+                        ui.set_gym_qr_has_image(true);
+                    }
+                    ui.set_gym_qr_status(i18n::pick(st.lang, "QR prêt — enregistrez-le ou imprimez-le pour l'accueil.", "QR ready — save it or print it for reception.", "QR جاهز — احفظه أو اطبعه للاستقبال.", "QR listo — guárdalo o imprímelo para recepción.", "QR bereit — speichere ihn oder drucke ihn für den Empfang.").into());
+                }
+                None => {
+                    ui.set_gym_qr_status(i18n::pick(st.lang, "Saisissez d'abord l'URL Supabase et la clé anon, puis générez le QR.", "Enter the Supabase URL and anon key first, then generate the QR.", "أدخل رابط Supabase والمفتاح العام أولًا، ثم أنشئ الـQR.", "Introduce primero la URL de Supabase y la clave anon, y luego genera el QR.", "Gib zuerst die Supabase-URL und den Anon-Key ein und erstelle dann den QR.").into());
+                }
+            }
+        });
+    }
+    {
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        let qr = Rc::clone(&gym_qr_payload);
+        ui.on_gym_qr_save(move || {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            if !require(&ui, &st, "link_supabase") { return; }
+            let url = ui.get_sb_url().to_string();
+            let anon = ui.get_sb_anon().to_string();
+            let payload = qr.borrow().clone().or_else(|| gym_payload_from_fields(&url, &anon, &qr));
+            match payload {
+                Some(p) => match save_gym_qr_png(&p) {
+                    Some(path) => {
+                        let base = i18n::pick(st.lang, "Image QR enregistrée :", "QR image saved:", "حُفظت صورة QR في:", "Imagen QR guardada en:", "QR-Bild gespeichert:");
+                        ui.set_gym_qr_status(format!("{} {}", base, path.display()).into());
+                    }
+                    None => {
+                        ui.set_gym_qr_status(i18n::pick(st.lang, "Échec de la génération du QR.", "QR generation failed.", "فشل إنشاء الـQR.", "Error al generar el QR.", "QR-Erstellung fehlgeschlagen.").into());
+                    }
+                },
+                None => {
+                    ui.set_gym_qr_status(i18n::pick(st.lang, "Saisissez d'abord l'URL Supabase et la clé anon, puis générez le QR.", "Enter the Supabase URL and anon key first, then generate the QR.", "أدخل رابط Supabase والمفتاح العام أولًا، ثم أنشئ الـQR.", "Introduce primero la URL de Supabase y la clave anon, y luego genera el QR.", "Gib zuerst die Supabase-URL und den Anon-Key ein und erstelle dann den QR.").into());
+                }
+            }
+        });
+    }
+    {
+        let stc = Rc::clone(&state);
+        let weak = ui.as_weak();
+        let qr = Rc::clone(&gym_qr_payload);
+        ui.on_gym_qr_open(move || {
+            let ui = weak.unwrap();
+            let st = stc.borrow();
+            if !require(&ui, &st, "link_supabase") { return; }
+            let url = ui.get_sb_url().to_string();
+            let anon = ui.get_sb_anon().to_string();
+            let payload = qr.borrow().clone().or_else(|| gym_payload_from_fields(&url, &anon, &qr));
+            match payload {
+                Some(p) => match save_gym_qr_png(&p) {
+                    Some(path) => {
+                        let _ = std::process::Command::new("cmd")
+                            .arg("/C")
+                            .arg("start")
+                            .arg("")
+                            .arg(path.as_os_str())
+                            .spawn();
+                        let hint = i18n::pick(st.lang, "Imprimez-la depuis la visionneuse d'images (Ctrl+P).", "Print it from the image viewer (Ctrl+P).", "اطبعها من عارض الصور (Ctrl+P).", "Imprímela desde el visor de imágenes (Ctrl+P).", "Drucke sie aus dem Bildbetrachter (Strg+P).");
+                        ui.set_gym_qr_status(format!("{} ({})", hint, path.display()).into());
+                    }
+                    None => {
+                        ui.set_gym_qr_status(i18n::pick(st.lang, "Échec de la génération du QR.", "QR generation failed.", "فشل إنشاء الـQR.", "Error al generar el QR.", "QR-Erstellung fehlgeschlagen.").into());
+                    }
+                },
+                None => {
+                    ui.set_gym_qr_status(i18n::pick(st.lang, "Saisissez d'abord l'URL Supabase et la clé anon, puis générez le QR.", "Enter the Supabase URL and anon key first, then generate the QR.", "أدخل رابط Supabase والمفتاح العام أولًا، ثم أنشئ الـQR.", "Introduce primero la URL de Supabase y la clave anon, y luego genera el QR.", "Gib zuerst die Supabase-URL und den Anon-Key ein und erstelle dann den QR.").into());
+                }
+            }
+        });
+    }
         ui.on_test_supabase(move |url, service, anon| {
             let ui = weak.unwrap();
             let st = stc.borrow();

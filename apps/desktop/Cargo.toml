@@ -1,6 +1,6 @@
 [package]
 name = "gymflow-desktop"
-version = "2.1.0"
+version = "2.2.0"
 edition = "2021"
 description = "GymFlow — offline-first gym management desktop (Rust + Slint + SQLite)"
 license = "MIT"
@@ -17,6 +17,8 @@ reqwest = { version = "0.12", default-features = false, features = ["blocking", 
 dirs = "6"
 keyring = "3"
 rfd = "0.15"
+qrcode = { version = "0.14", features = ["image"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [build-dependencies]
 slint-build = "1"
@@ -28,5 +30,5 @@ opt-level = 3
 [package.metadata.bundle]
 name = "GymFlow"
 identifier = "app.gymflow.desktop"
-version = "2.1.0"
+version = "2.2.0"
 description = "GymFlow — offline-first gym management desktop (Rust + Slint + SQLite)"
