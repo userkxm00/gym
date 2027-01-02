@@ -1072,21 +1072,68 @@ fn b64url_encode(data: &[u8]) -> String {
     out
 }
 
-fn gym_pairing_payload(url: &str, anon: &str) -> String {
-    let esc = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
-    let json = format!("{{\"u\":\"{}\",\"k\":\"{}\"}}", esc(url.trim()), esc(anon.trim()));
-    format!("GYMFLOW1:{}", b64url_encode(json.as_bytes()))
+// MUST MATCH the member app (apps/member/src/lib/pairing.ts PAIRING_SECRET).
+const PAIRING_SECRET: &str = "gymflow-pairing-v2-secret-9f27c1";
+
+fn encrypt_gym_pairing(
+    url: &str,
+    anon: &str,
+    name: &str,
+    phone: &str,
+    whatsapp: &str,
+    facebook: &str,
+    instagram: &str,
+    maps: &str,
+) -> Option<String> {
+    use aes_gcm::aead::{Aead, KeyInit, OsRng};
+    use aes_gcm::aead::rand_core::RngCore;
+    use sha2::Digest;
+    let mut obj = serde_json::Map::new();
+    obj.insert("u".to_string(), serde_json::Value::String(url.trim().to_string()));
+    obj.insert("k".to_string(), serde_json::Value::String(anon.trim().to_string()));
+    for (key, val) in [
+        ("n", name),
+        ("p", phone),
+        ("w", whatsapp),
+        ("f", facebook),
+        ("i", instagram),
+        ("m", maps),
+    ] {
+        let v = val.trim();
+        if !v.is_empty() {
+            obj.insert(key.to_string(), serde_json::Value::String(v.to_string()));
+        }
+    }
+    let json = serde_json::Value::Object(obj).to_string();
+    let mut hasher = sha2::Sha256::new();
+    hasher.update(PAIRING_SECRET.as_bytes());
+    let key = hasher.finalize();
+    let cipher = aes_gcm::Aes256Gcm::new(aes_gcm::Key::<aes_gcm::Aes256Gcm>::from_slice(&key));
+    let mut iv = [0u8; 12];
+    OsRng.fill_bytes(&mut iv);
+    let ct = cipher
+        .encrypt(aes_gcm::Nonce::from_slice(&iv), json.as_bytes())
+        .ok()?;
+    let mut bytes = iv.to_vec();
+    bytes.extend_from_slice(&ct);
+    Some(format!("GYMFLOW2:{}", b64url_encode(&bytes)))
 }
 
 fn gym_payload_from_fields(
     url: &str,
     anon: &str,
+    name: &str,
+    phone: &str,
+    whatsapp: &str,
+    facebook: &str,
+    instagram: &str,
+    maps: &str,
     slot: &Rc<RefCell<Option<String>>>,
 ) -> Option<String> {
     if url.trim().is_empty() || anon.trim().is_empty() {
         return None;
     }
-    let payload = gym_pairing_payload(url, anon);
+    let payload = encrypt_gym_pairing(url, anon, name, phone, whatsapp, facebook, instagram, maps)?;
     *slot.borrow_mut() = Some(payload.clone());
     Some(payload)
 }
@@ -2301,7 +2348,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if !require(&ui, &st, "link_supabase") { return; }
             let url = ui.get_sb_url().to_string();
             let anon = ui.get_sb_anon().to_string();
-            match gym_payload_from_fields(&url, &anon, &qr) {
+            let name = ui.get_s_name().to_string();
+            let phone = ui.get_s_phone().to_string();
+            let wa = ui.get_s_whatsapp().to_string();
+            let fb = ui.get_s_facebook().to_string();
+            let ig = ui.get_s_instagram().to_string();
+            let maps = ui.get_s_maps().to_string();
+            match gym_payload_from_fields(&url, &anon, &name, &phone, &wa, &fb, &ig, &maps, &qr) {
                 Some(payload) => {
                     if let Some(image) = render_gym_qr(&payload) {
                         ui.set_gym_qr_image(image);
@@ -2325,7 +2378,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if !require(&ui, &st, "link_supabase") { return; }
             let url = ui.get_sb_url().to_string();
             let anon = ui.get_sb_anon().to_string();
-            let payload = qr.borrow().clone().or_else(|| gym_payload_from_fields(&url, &anon, &qr));
+            let name = ui.get_s_name().to_string();
+            let phone = ui.get_s_phone().to_string();
+            let wa = ui.get_s_whatsapp().to_string();
+            let fb = ui.get_s_facebook().to_string();
+            let ig = ui.get_s_instagram().to_string();
+            let maps = ui.get_s_maps().to_string();
+            let payload = qr.borrow().clone().or_else(|| gym_payload_from_fields(&url, &anon, &name, &phone, &wa, &fb, &ig, &maps, &qr));
             match payload {
                 Some(p) => match save_gym_qr_png(&p) {
                     Some(path) => {
@@ -2352,7 +2411,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if !require(&ui, &st, "link_supabase") { return; }
             let url = ui.get_sb_url().to_string();
             let anon = ui.get_sb_anon().to_string();
-            let payload = qr.borrow().clone().or_else(|| gym_payload_from_fields(&url, &anon, &qr));
+            let name = ui.get_s_name().to_string();
+            let phone = ui.get_s_phone().to_string();
+            let wa = ui.get_s_whatsapp().to_string();
+            let fb = ui.get_s_facebook().to_string();
+            let ig = ui.get_s_instagram().to_string();
+            let maps = ui.get_s_maps().to_string();
+            let payload = qr.borrow().clone().or_else(|| gym_payload_from_fields(&url, &anon, &name, &phone, &wa, &fb, &ig, &maps, &qr));
             match payload {
                 Some(p) => match save_gym_qr_png(&p) {
                     Some(path) => {

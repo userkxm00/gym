@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import qrcode from 'qrcode-generator';
 import { getConfig, saveConfig, resetConfig, type MemberConfig } from './lib/config';
-import { decodePairing, encodePairing, scanPairingQr, type PairingPayload } from './lib/pairing';
+import { decodePairingAny, encryptPairing, scanPairingQr, type PairingPayload } from './lib/pairing';
 import { getSupabase } from './lib/supabase';
 import {
   localize,
@@ -95,6 +95,7 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     pairFail: "Code non reconnu — réessayez ou collez le code.",
     pairShow: "QR de votre club (à afficher à l'accueil)",
     pairShowHint: "Les membres le scannent une fois pour lier leur téléphone à votre club.",
+    connGym: "Club connecté",
   },
   en: {
     tagline: "Your subscription, programs and progress — in your pocket.",
@@ -166,6 +167,7 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     pairFail: "Code not recognized — try again or paste it.",
     pairShow: "Your gym QR (display it at reception)",
     pairShowHint: "Members scan it once to link their phone to your gym.",
+    connGym: "Connected gym",
   },
   ar: {
     tagline: "اشتراكك وبرامجك وتقدمك — في جيبك.",
@@ -237,6 +239,7 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     pairFail: "رمز غير معروف — أعد المحاولة أو الصقه يدويًا.",
     pairShow: "QR صالتك (اعرضه في الاستقبال)",
     pairShowHint: "يمسحه الأعضاء مرة واحدة لربط هواتفهم بصالتك.",
+    connGym: "الصالة المرتبطة",
   },
   es: {
     tagline: "Tu suscripción, programas y progreso — en tu bolsillo.",
@@ -308,6 +311,7 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     pairFail: "Código no reconocido — inténtalo de nuevo o pégalo.",
     pairShow: "QR de tu club (muéstralo en recepción)",
     pairShowHint: "Los miembros lo escanean una vez para vincular su móvil a tu club.",
+    connGym: "Club vinculado",
   },
   de: {
     tagline: "Dein Abo, Pläne und Fortschritt — in deiner Tasche.",
@@ -379,6 +383,7 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     pairFail: "Code nicht erkannt — erneut versuchen oder einfügen.",
     pairShow: "Dein Club-QR (am Empfang anzeigen)",
     pairShowHint: "Mitglieder scannen ihn einmal, um ihr Handy mit deinem Club zu verbinden.",
+    connGym: "Verbundenes Studio",
   },
 };
 
@@ -1092,9 +1097,45 @@ export default function App() {
     const [pairBusy, setPairBusy] = useState(false);
     const [pairOk, setPairOk] = useState(false);
     const [pairMsg, setPairMsg] = useState<string | null>(null);
+    const [myQr, setMyQr] = useState('');
+    useEffect(() => {
+      let alive = true;
+      if (cfg.url && cfg.anonKey) {
+        void encryptPairing({
+          url: cfg.url,
+          anonKey: cfg.anonKey,
+          gymName: cfg.gymName,
+          phone: cfg.phone,
+          whatsapp: cfg.whatsapp,
+          facebook: cfg.facebook,
+          instagram: cfg.instagram,
+          maps: cfg.maps,
+        })
+          .then((v) => {
+            if (alive) setMyQr(v);
+          })
+          .catch(() => {
+            if (alive) setMyQr('');
+          });
+      } else {
+        setMyQr('');
+      }
+      return () => {
+        alive = false;
+      };
+    }, [cfg]);
 
     function applyPairing(pl: PairingPayload) {
-      const next = { url: pl.url.trim(), anonKey: pl.anonKey.trim() };
+      const next: MemberConfig = {
+        url: pl.url.trim(),
+        anonKey: pl.anonKey.trim(),
+        gymName: pl.gymName,
+        phone: pl.phone,
+        whatsapp: pl.whatsapp,
+        facebook: pl.facebook,
+        instagram: pl.instagram,
+        maps: pl.maps,
+      };
       saveConfig(next);
       setCfg(next);
       setUrl(next.url);
@@ -1150,8 +1191,8 @@ export default function App() {
               <button
                 type="button"
                 className="btn-ghost"
-                onClick={() => {
-                  const pl = decodePairing(pairCode);
+                onClick={async () => {
+                  const pl = await decodePairingAny(pairCode);
                   if (pl) applyPairing(pl);
                   else {
                     setPairOk(false);
@@ -1168,12 +1209,12 @@ export default function App() {
               ) : (
                 <div className="error-box">{pairMsg}</div>
               ))}
-            {cfg.url && cfg.anonKey && (
+            {myQr && (
               <div style={{ marginTop: 18, textAlign: 'center' }}>
                 <div className="muted" style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, textAlign: 'start' }}>
                   🖨️ {t.pairShow}
                 </div>
-                <QrBox value={encodePairing(cfg.url, cfg.anonKey)} />
+                <QrBox value={myQr} />
                 <div className="muted" style={{ fontSize: 12.5, marginTop: 8, lineHeight: 1.5 }}>
                   {t.pairShowHint}
                 </div>
@@ -1270,7 +1311,7 @@ export default function App() {
             </button>
           )}
           <div className="muted" style={{ textAlign: 'center', fontSize: 12, marginTop: 16 }}>
-            GymFlow Member v1.2.0
+            GymFlow Member v1.3.0
           </div>
         </div>
       </div>
@@ -1292,6 +1333,50 @@ export default function App() {
           <div className="muted" style={{ fontSize: 15, maxWidth: 300 }}>
             {t.tagline}
           </div>
+
+          {(cfg.gymName || cfg.phone || cfg.whatsapp) && (
+            <div className="card-g" style={{ marginTop: 18, width: '100%', textAlign: 'center' }}>
+              <div className="muted" style={{ fontSize: 12.5, fontWeight: 700 }}>
+                🔗 {t.connGym}
+              </div>
+              {cfg.gymName && (
+                <div style={{ fontSize: 18, fontWeight: 900, marginTop: 2 }}>{cfg.gymName}</div>
+              )}
+              <div className="chip-row" style={{ justifyContent: 'center', marginTop: 10 }}>
+                {cfg.phone && (
+                  <a className="chip-g" href={`tel:${cfg.phone}`} style={{ textDecoration: 'none' }}>
+                    📞 {cfg.phone}
+                  </a>
+                )}
+                {cfg.whatsapp && (
+                  <a
+                    className="chip-g"
+                    href={`https://wa.me/${cfg.whatsapp.replace(/[^0-9]/g, '')}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    💬 WhatsApp
+                  </a>
+                )}
+                {cfg.facebook && (
+                  <a className="chip-g" href={cfg.facebook} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>
+                    👍 Facebook
+                  </a>
+                )}
+                {cfg.instagram && (
+                  <a className="chip-g" href={cfg.instagram} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>
+                    📸 Instagram
+                  </a>
+                )}
+                {cfg.maps && (
+                  <a className="chip-g" href={cfg.maps} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>
+                    📍 Maps
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="lang-row">
             {(Object.keys(LANG_LABELS) as Lang[]).map((l) => (

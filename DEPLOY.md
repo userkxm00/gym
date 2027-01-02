@@ -73,8 +73,12 @@ own Supabase project from the in-app Settings screen (⚙ gear).
   QR** (camera) or paste the code → their phone is linked to your gym
   permanently, no per-gym build needed. The desktop app (Settings → Supabase
   tab) can generate, save and print the same QR from its own stored URL +
-  anon key. The anon key is public by design
-  (RLS-protected); display the QR only inside the gym.
+  anon key. Since member app v1.3.0 the QR is **encrypted** (`GYMFLOW2:`
+  AES-256-GCM — only the GymFlow app can read it, so a photo of the printed
+  QR leaks nothing readable) and also carries the gym's name, phone,
+  WhatsApp and social links, which the member app shows on its gate screen.
+  The anon key is public by design (RLS-protected); display the QR only
+  inside the gym.
 - **Build it yourself**: Actions → *Android GymFlow Member APK* → Run workflow,
   or locally: `cd apps/member && npm install && npm run cap:sync`, then open
   `android/` in Android Studio (JDK 17 + Android SDK 34) → Build APK.
