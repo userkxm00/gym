@@ -7,7 +7,7 @@
 <p align="center">
   <strong>Free &amp; open-source gym management software — for gyms everywhere.</strong><br>
   Windows desktop app (works 100% offline) · Member website · Optional cloud sync<br>
-  Français · English · العربية · Español
+  Français · English · العربية · Español · Deutsch
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.ar.md">العربية</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a>
+  <strong>English</strong> · <a href="README.ar.md">العربية</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a>
 </p>
 
 <p align="center">
@@ -55,7 +55,7 @@ the internet goes down. **GymFlow is different:**
   internet? No problem. The gym keeps working.
 - **Your data stays yours** — optional sync goes to *your own* Supabase
   project with keys *you* control. No vendor lock-in, no monthly rent.
-- **Built for the real world** — multi-language (FR/EN/AR/ES), multi-branch
+- **Built for the real world** — multi-language (FR/EN/AR/ES/DE), multi-branch
   chains, cash-first payments, WhatsApp reminders, barcode check-ins.
 - **Modern & fast** — native Rust desktop app (no Electron), fluent UI,
   command palette, keyboard-first, animated dashboard.
@@ -94,9 +94,9 @@ the internet goes down. **GymFlow is different:**
 - **Booking form** — free trial or class reservation; requests land in the desktop app's inbox
 - **Photo gallery**, dark/light mode, 8 color presets + the gym's own primary color
 - **Online payment button** — shown when the gym configures a payment link (Stripe Payment Links or any provider)
-- **4 languages with automatic detection** + real language subpaths (`/fr`, `/en`, `/ar`, `/es`) with RTL for Arabic
+- **5 languages with automatic detection** + real language subpaths (`/fr`, `/en`, `/ar`, `/es`, `/de`) with RTL for Arabic
 - **PWA-ready**, SEO complete (sitemap, robots, OpenGraph, JSON-LD, hreflang)
-- **Privacy, Terms & Support pages** in all four languages
+- **Privacy, Terms & Support pages** in all five languages
 - Runs free on Vercel — see [DEPLOY.md](DEPLOY.md)
 
 ### ☁️ Cloud sync (optional, Supabase)
@@ -133,7 +133,7 @@ flowchart LR
         ST[("Storage<br/>gym-media bucket")]
     end
     subgraph WEB["Member website — Vercel"]
-        SITE["Next.js site<br/>4 languages"]
+        SITE["Next.js site<br/>5 languages"]
     end
     OB -->|"push / pull<br/>(service_role key)"| PG
     SITE -->|"anon key: read-only<br/>+ booking inserts"| PG
@@ -217,14 +217,14 @@ apps/desktop/          Rust + Slint Windows app
   src/main.rs          wiring, handlers, updates, crash reporting
   src/db.rs            SQLite source of truth (+ migrations, tests)
   src/sync.rs          Supabase outbox sync (push/pull, paginated)
-  src/i18n.rs          money formatting + tr() dictionary (FR/EN/AR/ES)
+  src/i18n.rs          money formatting + tr() dictionary (FR/EN/AR/ES/DE)
   ui/app.slint         the whole UI (13 pages, command palette, lock…)
   ui/icons/            35 stroke SVG icons
 apps/web/              Next.js member website
   app/                 routes incl. /book, /privacy, /terms, /support
   components/          Header, Home, Plans, Schedule, BookingForm…
-  lib/i18n.ts          4-language dictionary (FR/EN/AR/ES)
-  middleware.ts        /fr /en /ar /es language subpaths
+  lib/i18n.ts          5-language dictionary (FR/EN/AR/ES/DE)
+  middleware.ts        /fr /en /ar /es /de language subpaths
 supabase/schema.sql    the frozen DB contract (apply once in SQL Editor)
 packaging/             NSIS installer (FR/EN/AR/ES) + icons/artwork
 .github/workflows/     CI (tests + web build) and test-gated releases
@@ -233,17 +233,17 @@ DEPLOY.md              step-by-step deployment guide
 
 ## 🌍 Internationalization
 
-The apps speak **Français, English, العربية, Español** — and the dictionary
+The apps speak **Français, English, العربية, Español, Deutsch** — and the dictionary
 design makes adding a language a one-file change:
 
 - **Desktop:** every label goes through `root.tr(lang, "English key")`.
   Keys live in one match-based dictionary (`lookup()` in
   `apps/desktop/src/i18n.rs`) with a column per language. Rust-side messages
-  use `pick(lang, fr, en, ar, es)`.
+  use `pick(lang, fr, en, ar, es, de)`.
 - **Website:** a typed dictionary in `lib/i18n.ts` — TypeScript refuses to
   build if a key is missing in any language.
-- **Docs:** this README exists in English, العربية, 简体中文, Français and
-  Español (see the switcher at the top).
+- **Docs:** this README exists in English, العربية, 简体中文, Français,
+  Español and Deutsch (see the switcher at the top).
 
 **Want GymFlow in your language?** Open a PR adding your column — we'd love
 to ship it. 🌍
