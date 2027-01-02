@@ -1092,16 +1092,10 @@ fn gym_payload_from_fields(
 }
 
 fn render_gym_qr(payload: &str) -> Option<slint::Image> {
-    let code = qrcode::QrCode::new(payload.as_bytes()).ok()?;
-    let img = code
-        .render::<image::Luma<u8>>()
-        .min_dimensions(512, 512)
-        .build();
-    let rgba = image::DynamicImage::ImageLuma8(img).into_rgba8();
-    let (w, h) = rgba.dimensions();
-    let mut buf = slint::SharedPixelBuffer::<u8>::new(w as usize, h as usize);
-    buf.make_mut_bytes().copy_from_slice(rgba.as_raw());
-    Some(slint::Image::from_rgba8(buf))
+    // Save the PNG first, then let Slint decode it for display — avoids
+    // fighting SharedPixelBuffer's pixel-type API across Slint versions.
+    let path = save_gym_qr_png(payload)?;
+    slint::Image::load_from_path(&path).ok()
 }
 
 fn save_gym_qr_png(payload: &str) -> Option<std::path::PathBuf> {
